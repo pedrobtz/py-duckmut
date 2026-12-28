@@ -1,0 +1,1102 @@
+[
+ {
+  "id": "ea7615c12de0",
+  "set": "dbt",
+  "query": "dim_date",
+  "line": 59,
+  "operator": "arithmetic",
+  "change": "+ -> -",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "quarter_end_date comes out as the day before the previous quarter began (2023-09-30 for January 2024 instead of 2024-03-31) on every row; the unit tests only check the fiscal columns.",
+  "witness": "CREATE SCHEMA staging; CREATE TABLE staging.stg_fx_rates ( rate_date DATE ); INSERT INTO staging.stg_fx_rates VALUES ('2024-01-15');",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "quarter_end_date falls two quarters early (2023-09-30 for 2024-01-01) on every row; no test asserts the column, and any date shows it."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "030bbca0614f",
+  "set": "dbt",
+  "query": "dim_date",
+  "line": 72,
+  "operator": "arithmetic",
+  "change": "- -> +",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "iso_week_start_date moves forward instead of back for every day but Monday (Tuesday 2 January 2024 gives 3 January, not 1 January); no test looks at that column.",
+  "witness": "CREATE SCHEMA staging; CREATE TABLE staging.stg_fx_rates ( rate_date DATE ); INSERT INTO staging.stg_fx_rates VALUES ('2024-01-15');",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "iso_week_start_date is after the day instead of its Monday for every day but Monday; no test asserts the column, and any date shows it."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "8a1b4c6662dd",
+  "set": "dbt",
+  "query": "dim_retail_customer",
+  "line": 63,
+  "operator": "aggregate",
+  "change": "count(DISTINCT x) -> count(x)",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A cancellation invoice with two lines counts as two cancellations instead of one; no test checks n_cancellations.",
+  "witness": "CREATE SCHEMA staging; CREATE TABLE staging.stg_retail_lines ( invoice VARCHAR, invoice_type VARCHAR, stock_code VARCHAR, item_type VARCHAR, description VARCHAR, quantity BIGINT, line_amount_gbp DOUBLE, customer_id VARCHAR, country VARCHAR, country_iso3 VARCHAR, invoice_ts TIMESTAMP, invoice_date DATE, invoice_month VARCHAR, is_revenue_line BOOLEAN ); INSERT INTO staging.stg_retail_lines BY NAME SELECT * FROM (VALUES ('1','sale','A',5,50.0,TIMESTAMP '2024-01-01 09:00',DATE '2024-01-01','2024-01'),('C2','cancellation','A',-1,-10.0,TIMESTAMP '2024-01-05 09:00',DATE '2024-01-05','2024-01'),('C2','cancellation','B',-2,-20.0,TIMESTAMP '2024-01-05 09:00',DATE '2024-01-05','2024-01')) v(invoice,invoice_type,stock_code,quantity,line_amount_gbp,invoice_ts,invoice_date,invoice_month) , (SELECT 'C1' AS customer_id,'product' AS item_type,'France' AS country,'FRA' AS country_iso3,true AS is_revenue_line);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A cancellation invoice with two lines counts as two cancellations; no test asserts n_cancellations."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "422b0792d0e9",
+  "set": "dbt",
+  "query": "dim_retail_customer",
+  "line": 69,
+  "operator": "aggregate",
+  "change": "sum() -> avg()",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A customer with two or more returned revenue lines gets their average instead of their sum in returned_gbp and return_rate_pct; every tested customer has at most one.",
+  "witness": "CREATE SCHEMA staging; CREATE TABLE staging.stg_retail_lines ( invoice VARCHAR, invoice_type VARCHAR, stock_code VARCHAR, item_type VARCHAR, description VARCHAR, quantity BIGINT, line_amount_gbp DOUBLE, customer_id VARCHAR, country VARCHAR, country_iso3 VARCHAR, invoice_ts TIMESTAMP, invoice_date DATE, invoice_month VARCHAR, is_revenue_line BOOLEAN ); INSERT INTO staging.stg_retail_lines BY NAME SELECT * FROM (VALUES ('1','sale','A',5,50.0,TIMESTAMP '2024-01-01 09:00',DATE '2024-01-01','2024-01'),('C2','cancellation','A',-1,-10.0,TIMESTAMP '2024-01-05 09:00',DATE '2024-01-05','2024-01'),('C2','cancellation','B',-2,-20.0,TIMESTAMP '2024-01-05 09:00',DATE '2024-01-05','2024-01')) v(invoice,invoice_type,stock_code,quantity,line_amount_gbp,invoice_ts,invoice_date,invoice_month) , (SELECT 'C1' AS customer_id,'product' AS item_type,'France' AS country,'FRA' AS country_iso3,true AS is_revenue_line);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A customer with two returned lines gets the average instead of the total returned, which also changes return_rate_pct; the fixture customer has one revenue return line."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "0a39835cf966",
+  "set": "dbt",
+  "query": "fct_cbam_exposure",
+  "line": 10,
+  "operator": "distinct_add",
+  "change": "add DISTINCT",
+  "label": "equivalent",
+  "depends_on": "unique test on cbam_goods.good_key",
+  "reason": "DISTINCT can only remove identical cbam_goods rows, and the dbt unique test on good_key says there are none; without that uniqueness a duplicated good would fan out the original and not the mutant.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "DISTINCT over whole rows removes nothing while good_key is unique; that rests on the dbt unique test, not a constraint, and a fully duplicated goods row would separate the two."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "ea351558d3e5",
+  "set": "dbt",
+  "query": "fct_co2_estimate_versions",
+  "line": 10,
+  "operator": "distinct_add",
+  "change": "add DISTINCT",
+  "label": "equivalent",
+  "depends_on": "unique test on dim_country.country_iso3",
+  "reason": "The versions CTE has one row per (country_iso3, year) and both are selected, so output rows can repeat only if the left join matches two dim_country rows, which the dbt unique test on country_iso3 rules out.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The CTE has one row per (country_iso3, year) and the join keeps that grain while dim_country.country_iso3 is unique, so DISTINCT removes nothing; that rests on the dbt unique test, not a constraint."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "a61669a876d4",
+  "set": "dbt",
+  "query": "fct_country_weather_year",
+  "line": 29,
+  "operator": "comparison",
+  "change": "< -> =",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Any day below zero stops counting as a frost day, and only days at exactly 0 count; no test checks frost_days.",
+  "witness": "CREATE SCHEMA staging; CREATE TABLE staging.stg_weather_daily ( country_iso3 VARCHAR, weather_date DATE, temp_mean_c DOUBLE, temp_max_c DOUBLE, temp_min_c DOUBLE, hdd_c DOUBLE, hdd_minmax_c DOUBLE, cdd_c DOUBLE, heating_base_c DOUBLE, cooling_base_c DOUBLE, precipitation_mm DOUBLE, wind_speed_max_kmh DOUBLE, solar_radiation_mj_m2 DOUBLE, grid_distance_km DOUBLE ); INSERT INTO staging.stg_weather_daily (country_iso3,weather_date,temp_min_c) VALUES ('DEU','2024-01-01',-3.0);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "frost_days counts days at exactly 0 degrees instead of days below 0; no fixture gives temp_min_c and no test asserts frost_days."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3d65dd0db956",
+  "set": "dbt",
+  "query": "fct_fx_rates_daily",
+  "line": 10,
+  "operator": "filter_drop",
+  "change": "drop WHERE",
+  "label": "equivalent",
+  "depends_on": "the definition of dim_currency, an upstream model",
+  "reason": "An unquoted currency has no published dates in dim_currency (is_quoted is `p.currency_code is not null`, from the same left join as the dates), so it drops out of the BETWEEN join anyway. Both readers said neither, without having seen dim_currency.",
+  "witness": null,
+  "reader_a": {
+   "label": "neither",
+   "confidence": "low"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "low",
+   "reason": "Differs only for a currency with is_quoted = false that still has published dates; the comments speak of a 'quoted lifetime' and of rows up to when a currency leaves the panel, which suggests unquoted currencies have NULL dates and drop out at the BETWEEN. dim_currency's definition is not shown: if is_quoted means 'quoted today', this is a hole."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "f7aadedc1cba",
+  "set": "dbt",
+  "query": "fct_fx_rates_periods",
+  "line": 42,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "'year' >= 'half' is true, so yearly rows are keyed on the half-year start and a year with fixings in both halves splits into two 'year' rows; every test fixture stays in the first half of the year.",
+  "witness": "CREATE SCHEMA marts; CREATE TABLE marts.fct_fx_rates_published ( rate_date DATE, currency_code VARCHAR, base_currency VARCHAR, units_per_eur DOUBLE, eur_per_unit DOUBLE ); CREATE TABLE marts.dim_date ( date_day DATE, year INTEGER, quarter INTEGER, month INTEGER, year_start_date TIMESTAMP, quarter_start_date TIMESTAMP, month_start_date TIMESTAMP, half VARCHAR, half_start_date DATE ); INSERT INTO marts.fct_fx_rates_published VALUES ('2024-03-01','TST','EUR',2.0,0.5),('2024-09-02','TST','EUR',4.0,0.25); INSERT INTO marts.dim_date BY NAME SELECT DATE '2024-03-01' AS date_day,2024 AS year,1 AS quarter,3 AS month,DATE '2024-03-01' AS month_start_date,DATE '2024-01-01' AS quarter_start_date,'S1' AS half,DATE '2024-01-01' AS half_start_date,DATE '2024-01-01' AS year_start_date UNION ALL SELECT '2024-09-02',2024,3,9,'2024-09-01','2024-07-01','S2','2024-07-01','2024-01-01';",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "'year' sorts after 'half', so a year row for a July to December date starts on 1 July and ends the next June, and a full year splits into two rows; all fixture dates are in the first half."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "813dd5fa9395",
+  "set": "dbt",
+  "query": "fct_retail_customer_cohorts",
+  "line": 10,
+  "operator": "logic",
+  "change": "AND -> OR",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Cancellation lines (and anonymous sales) now count as purchase activity, so a customer who only returned something in a month is counted as retained.",
+  "witness": "CREATE SCHEMA marts; CREATE SCHEMA staging; CREATE TABLE marts.dim_retail_customer ( customer_id VARCHAR, cohort_month VARCHAR, net_revenue_gbp DOUBLE, is_left_censored_cohort BOOLEAN ); CREATE TABLE staging.stg_retail_lines ( invoice_type VARCHAR, description VARCHAR, quantity BIGINT, line_amount_gbp DOUBLE, customer_id VARCHAR, invoice_month VARCHAR, is_revenue_line BOOLEAN ); INSERT INTO marts.dim_retail_customer VALUES ('C1','2024-01',NULL,false); INSERT INTO staging.stg_retail_lines (invoice_type,quantity,line_amount_gbp,customer_id,invoice_month,is_revenue_line) VALUES ('sale',5,50.0,'C1','2024-01',true),('cancellation',-1,-10.0,'C1','2024-02',true);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A cancellation in a later month makes the customer count as active then and extends the last month of data; the fixtures hold only positive sales."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "b60f7a36e55f",
+  "set": "dbt",
+  "query": "fct_retail_customer_cohorts",
+  "line": 18,
+  "operator": "distinct_drop",
+  "change": "drop DISTINCT",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A customer with two purchase lines in one month has two activity rows, so that customer's monthly net revenue is added twice; every fixture has one line per customer and month.",
+  "witness": "CREATE SCHEMA marts; CREATE SCHEMA staging; CREATE TABLE marts.dim_retail_customer ( customer_id VARCHAR, cohort_month VARCHAR, net_revenue_gbp DOUBLE, is_left_censored_cohort BOOLEAN ); CREATE TABLE staging.stg_retail_lines ( invoice_type VARCHAR, description VARCHAR, quantity BIGINT, line_amount_gbp DOUBLE, customer_id VARCHAR, invoice_month VARCHAR, is_revenue_line BOOLEAN ); INSERT INTO marts.dim_retail_customer VALUES ('C1','2024-01',NULL,false); INSERT INTO staging.stg_retail_lines (invoice_type,quantity,line_amount_gbp,customer_id,invoice_month,is_revenue_line) VALUES ('sale',5,50.0,'C1','2024-01',true),('sale',1,10.0,'C1','2024-01',true);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A customer with two sale lines in one month joins the monthly revenue twice and doubles net_revenue_gbp; every fixture customer has one line per month."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "46954d6454e9",
+  "set": "dbt",
+  "query": "fct_retail_returns",
+  "line": 5,
+  "operator": "distinct_add",
+  "change": "add DISTINCT",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "DISTINCT only removes rows identical in every column, including invoice and line_number, which together name one return line; that needs the same line loaded twice, which should not realistically occur, but no uniqueness test or constraint is shown.",
+  "witness": "CREATE SCHEMA intermediate; CREATE SCHEMA marts; CREATE TABLE intermediate.int_retail_return_matches ( invoice VARCHAR, line_number BIGINT, customer_id VARCHAR, stock_code VARCHAR, description VARCHAR, country VARCHAR, country_iso3 VARCHAR, invoice_ts TIMESTAMP, invoice_date DATE, invoice_month VARCHAR, quantity_returned BIGINT, unit_price DOUBLE, return_amount_gbp DOUBLE, original_invoice VARCHAR, original_line_number BIGINT, original_invoice_date DATE, original_quantity BIGINT, original_unit_price DOUBLE, original_amount_gbp DOUBLE ); CREATE TABLE marts.dim_date ( date_day DATE, date_key INTEGER ); INSERT INTO marts.dim_date VALUES ('2024-01-10',20240110); INSERT INTO intermediate.int_retail_return_matches (invoice,line_number,invoice_date,quantity_returned) VALUES ('C1',1,'2024-01-10',1),('C1',1,'2024-01-10',1);",
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "Differs only if two return rows are identical in every column including invoice and line_number, which together identify a line; no uniqueness constraint or test is shown, so it is not provably equivalent, but such data would be a loading fault."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "ce80829cfd26",
+  "set": "dbt",
+  "query": "int_cbam_default_factors",
+  "line": 56,
+  "operator": "join_type",
+  "change": "INNER JOIN -> RIGHT JOIN",
+  "label": "equivalent",
+  "depends_on": "not_null test on cbam_default_values.good_key",
+  "reason": "priced_goods is built from the same defaults rows, so every non-null good_key finds a match and the RIGHT JOIN adds nothing; only a priced row with a null good_key, which the dbt not_null test excludes, would add a row.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "priced_goods is a subset of the good_key values of defaults, so every row on the right has a match and RIGHT JOIN adds nothing; only a NULL good_key would add an all-NULL row, and the dbt not_null test rules that out."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "39f6007a6e67",
+  "set": "dbt",
+  "query": "int_retail_return_matches",
+  "line": 30,
+  "operator": "comparison",
+  "change": "< -> <=",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "The two differ only for a cancelled product line with quantity exactly 0, which would appear as a return of 0 units; an invoice line for zero units is not realistic, though no constraint or range test on quantity excludes it.",
+  "witness": "CREATE SCHEMA staging; CREATE TABLE staging.stg_retail_lines ( invoice VARCHAR, line_number BIGINT, invoice_type VARCHAR, stock_code VARCHAR, item_type VARCHAR, description VARCHAR, quantity BIGINT, unit_price DOUBLE, line_amount_gbp DOUBLE, customer_id VARCHAR, country VARCHAR, country_iso3 VARCHAR, invoice_ts TIMESTAMP, invoice_date DATE, invoice_month VARCHAR ); INSERT INTO staging.stg_retail_lines (invoice,line_number,invoice_type,stock_code,item_type,quantity,unit_price,line_amount_gbp,customer_id,invoice_ts,invoice_date) VALUES ('C1',1,'cancellation','A','product',0,2.0,0.0,'C1','2024-01-10 09:00','2024-01-10');",
+  "reader_a": {
+   "label": "neither",
+   "confidence": "low"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "Differs only for a product cancellation line with quantity exactly 0, which returns nothing; a cancellation carries a negative quantity, so such a line would not realistically occur (a boundary test row would catch it if the maintainer cares)."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "78765a673927",
+  "set": "dbt",
+  "query": "stg_co2",
+  "line": 3,
+  "operator": "distinct_add",
+  "change": "add DISTINCT",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "DISTINCT only removes raw OWID rows identical in every column, that is a country-year loaded twice; the source has one row per country and year, though nothing shown declares it.",
+  "witness": "CREATE SCHEMA raw; CREATE TABLE raw.owid_co2 ( country VARCHAR, iso_code VARCHAR, year BIGINT, co2 DOUBLE, co2_per_capita DOUBLE, co2_per_gdp DOUBLE, share_global_co2 DOUBLE, coal_co2 DOUBLE, oil_co2 DOUBLE, gas_co2 DOUBLE, consumption_co2 DOUBLE, consumption_co2_per_capita DOUBLE, trade_co2 DOUBLE, trade_co2_share DOUBLE, cumulative_co2 DOUBLE, share_global_cumulative_co2 DOUBLE ); INSERT INTO raw.owid_co2 (country,iso_code,year,co2) VALUES ('Germany','DEU',2024,572.3),('Germany','DEU',2024,572.3);",
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "Differs only if the raw file holds two rows identical in every column; OWID has one row per country and year, and nobody would want a test that keeps the duplicate."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "25737b3d8903",
+  "set": "dbt",
+  "query": "stg_weather_daily",
+  "line": 96,
+  "operator": "arithmetic",
+  "change": "+ -> -",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The haversine-style sum becomes a difference, so grid_distance_km is wrong by thousands of km (11678.1 instead of 2.7 for Berlin); no test checks the column.",
+  "witness": "CREATE SCHEMA raw; CREATE SCHEMA staging; CREATE TABLE raw.om_weather_daily ( country_iso3 VARCHAR, weather_date DATE, grid_latitude DOUBLE, grid_longitude DOUBLE, elevation_m DOUBLE, temperature_2m_mean DOUBLE, temperature_2m_max DOUBLE, temperature_2m_min DOUBLE, precipitation_sum DOUBLE, wind_speed_10m_max DOUBLE, shortwave_radiation_sum DOUBLE ); CREATE TABLE staging.stg_country ( country_iso3 VARCHAR, longitude DOUBLE, latitude DOUBLE ); INSERT INTO staging.stg_country VALUES ('DEU',13.4115,52.5235); INSERT INTO raw.om_weather_daily (country_iso3,weather_date,grid_latitude,grid_longitude) VALUES ('DEU','2024-01-01',52.5,13.4);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The great-circle distance is wrong (11678.1 km instead of 2.7 km for Berlin); it already differs on the test's fixture, but no test asserts grid_distance_km."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "cbdf5a35a86c",
+  "set": "public",
+  "query": "active_service",
+  "line": 27,
+  "operator": "set_operation",
+  "change": "UNION -> UNION ALL",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "The UNION is the left side of EXCEPT, which itself removes duplicates, so whether the union keeps them cannot show in the result.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The union is the left side of EXCEPT, which removes duplicates itself, so the duplicates that UNION ALL keeps never reach the result."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "de203902b901",
+  "set": "public",
+  "query": "active_service",
+  "line": 30,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "Against the literal '1' the two operators differ only when exception_type is null, giving NULL or false, and WHERE rejects both.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "Compared with the constant '1', a NULL exception_type gives false instead of NULL, and WHERE drops the row either way."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "e44b2b2f7aa5",
+  "set": "public",
+  "query": "call_observation",
+  "line": 55,
+  "operator": "logic",
+  "change": "AND -> OR",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A first-stop departure whose last update is more than 60 s before the event, or whose tracking was lost, now counts as judged; the tests have only a first stop that passes both conditions.",
+  "witness": "CREATE TABLE scheduled_call AS SELECT DATE '2026-09-22' AS service_date,'t1' AS trip_id,'r' AS route_id,'0' AS direction_id,1 AS stop_sequence,'s1' AS stop_id,true AS is_first_stop,true AS is_boarding, TIMESTAMPTZ '2026-09-21 22:00+00' AS scheduled_arrival_utc,TIMESTAMPTZ '2026-09-21 22:00+00' AS scheduled_departure_utc; CREATE TABLE fact_trip AS SELECT DATE '2026-09-22' AS service_date,'t1' AS trip_id,'SCHEDULED' AS final_status,NULL::TIMESTAMPTZ AS first_canceled_at_utc; CREATE TABLE fact_trip_stop AS SELECT DATE '2026-09-22' AS service_date,'t1' AS trip_id,1 AS stop_sequence,'s1' AS stop_id,'SCHEDULED' AS schedule_relationship,true AS is_reliable,false AS lost_tracking, TIMESTAMPTZ '2026-09-21 21:30+00' AS last_update_at_utc,TIMESTAMPTZ '2026-09-21 22:01+00' AS final_predicted_arrival_utc,TIMESTAMPTZ '2026-09-21 22:01+00' AS final_predicted_departure_utc;",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A first-stop call with tracking kept but a last update more than 60 s before the predicted departure should not be judged, and becomes judged (likewise lost tracking with a fresh update)."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3d89a094bc13",
+  "set": "public",
+  "query": "headway",
+  "line": 36,
+  "operator": "distinct_add",
+  "change": "add DISTINCT",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Two equal observed headways in the same stop, route, direction and hour (three buses exactly 10 minutes apart) collapse to one row, which changes the headway count and sums downstream.",
+  "witness": "CREATE TABLE ordinary_route AS SELECT 'r' AS route_id; CREATE TABLE call_observation AS SELECT DATE '2026-09-22' AS service_date,'s1' AS stop_id,'r' AS route_id,'0' AS direction_id,8 AS service_hour, 't'||i AS trip_id,true AS is_boarding,'observed' AS call_status,TIMESTAMPTZ '2026-09-21 22:00+00'+to_minutes((10*i)::INTEGER) AS scheduled_departure_utc,TIMESTAMPTZ '2026-09-21 22:00+00'+to_minutes((10*i)::INTEGER) AS event_observed_utc FROM range(3) r(i);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Two equal observed headways in one stop, route, direction and hour, such as buses exactly 10 minutes apart twice, collapse into one and understate observed_headway_n and its sums."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "08839ac8784e",
+  "set": "public",
+  "query": "mart_stop_hour",
+  "line": 81,
+  "operator": "coalesce_drop",
+  "change": "COALESCE(x, ...) -> x",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A stop-hour cell with no scheduled headway, such as a last stop or a single departure, gives NULL instead of 0; the sample's own fixture already contains such cells, but no test reads the column there.",
+  "witness": "CREATE TABLE ordinary_route AS SELECT 'r' AS route_id; CREATE TABLE call_observation AS SELECT DATE '2026-09-22' AS service_date,'s1' AS stop_id,'r' AS route_id,'0' AS direction_id,8 AS service_hour, true AS is_boarding,'observed' AS call_status,true AS is_judged,0 AS delay_s,'1' AS timepoint; CREATE TABLE headway (service_date DATE,stop_id VARCHAR,route_id VARCHAR,direction_id VARCHAR,service_hour INTEGER,basis VARCHAR,headway_s DOUBLE);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A cell with no scheduled headway, such as the first or only trip at a stop, shows NULL instead of 0 in scheduled_headway_sq_s; the project's own fixtures already hold such cells, but no test asserts them."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "713facf026f7",
+  "set": "public",
+  "query": "mart_stop_hour",
+  "line": 86,
+  "operator": "coalesce_drop",
+  "change": "COALESCE(x, ...) -> x",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A stop-hour cell with no observed headway gives NULL instead of 0 for n_bunched; the sample's own fixture already contains such cells, but no test reads the column there.",
+  "witness": "CREATE TABLE ordinary_route AS SELECT 'r' AS route_id; CREATE TABLE call_observation AS SELECT DATE '2026-09-22' AS service_date,'s1' AS stop_id,'r' AS route_id,'0' AS direction_id,8 AS service_hour, true AS is_boarding,'observed' AS call_status,true AS is_judged,0 AS delay_s,'1' AS timepoint; CREATE TABLE headway (service_date DATE,stop_id VARCHAR,route_id VARCHAR,direction_id VARCHAR,service_hour INTEGER,basis VARCHAR,headway_s DOUBLE);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A cell with no observed headway shows NULL instead of 0 in n_bunched; the project's own fixtures already hold such cells, but no test asserts them."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "671c3a79c57e",
+  "set": "public",
+  "query": "mart_trip",
+  "line": 22,
+  "operator": "filter_drop",
+  "change": "drop FILTER",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "The last stop's arrival is the trip's latest arrival unless the timetable has an earlier stop arriving after the last one, which would be an invalid GTFS trip.",
+  "witness": "CREATE TABLE ordinary_route AS SELECT 'r' AS route_id; CREATE TABLE fact_trip AS SELECT DATE '2026-09-22' AS service_date,'t1' AS trip_id,'SCHEDULED' AS final_status,0 AS canceled_polls,NULL::TIMESTAMPTZ AS first_canceled_at_utc,true AS had_vehicle; CREATE TABLE call_observation AS SELECT DATE '2026-09-22' AS service_date,'t1' AS trip_id,'r' AS route_id,'0' AS direction_id,true AS is_timetabled,n AS stop_sequence,n=1 AS is_first_stop,n=3 AS is_last_stop,a AS arrival_s,a AS departure_s, 'observed' AS call_status,true AS is_judged,0 AS delay_s,TIMESTAMPTZ '2026-09-21 22:00+00' AS scheduled_departure_utc FROM (VALUES (1,28800),(2,30600),(3,29400)) v(n,a);",
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "Differs only if an earlier stop's arrival time is later than the last stop's (or the last stop has no arrival time), which a valid GTFS timetable does not contain: times must not decrease along a trip and the last stop must have one."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "4692049b4fe6",
+  "set": "public",
+  "query": "ordinary_route",
+  "line": 7,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "Against the literal '700' the two operators differ only when route_type is null, giving NULL or false, and WHERE rejects both.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "Compared with the constant '700', a NULL route_type gives false instead of NULL, and under AND in WHERE the row is dropped either way."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "0f2980a6862d",
+  "set": "public",
+  "query": "period",
+  "line": 5,
+  "operator": "between",
+  "change": "BETWEEN excludes its lower bound",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Hour 9 is labelled 'night' instead of 'inter_peak' whatever the data; the test checks hours 5, 8, 14, 17, 21 and 25 but not 9.",
+  "witness": "-- the query reads no tables; compare the row with service_hour = 9",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Hour 9 is labelled 'night' instead of 'inter_peak'; the period test checks hours 5, 8, 14, 17, 21 and 25 but not 9, 15 or 18."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3d8ebfd34022",
+  "set": "public",
+  "query": "route_clockface",
+  "line": 33,
+  "operator": "arithmetic",
+  "change": "- -> +",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A regular service whose first departure is not a multiple of the headway past midnight (10:10, 10:40, 11:10) is no longer clockface; the only clockface fixture starts at 10:30 with a 30-minute headway, where + and - agree.",
+  "witness": "CREATE TABLE ordinary_route AS SELECT 'r' AS route_id; CREATE TABLE period AS SELECT 10 AS service_hour,'inter_peak' AS period UNION ALL SELECT 11,'inter_peak'; CREATE TABLE scheduled_call AS SELECT DATE '2026-09-22' AS service_date,'r' AS route_id,'0' AS direction_id,true AS is_first_stop,d*60 AS departure_s FROM (VALUES (610),(640),(670)) v(d);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Adding the first departure minute instead of subtracting it breaks clock-face detection unless the first departure falls near a multiple of half the headway; 08:10 and 08:40 turn true into false."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "2008dfc3e843",
+  "set": "public",
+  "query": "route_clockface",
+  "line": 57,
+  "operator": "coalesce_drop",
+  "change": "COALESCE(x, ...) -> x",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "The expression can only be null when direction_id is null, because the USING joins then find no match; with a direction present, a single departure or an unlisted headway already gives false, and this feed's trips all carry a direction although GTFS makes it optional.",
+  "witness": "CREATE TABLE ordinary_route AS SELECT 'r' AS route_id; CREATE TABLE period AS SELECT 10 AS service_hour,'inter_peak' AS period UNION ALL SELECT 11,'inter_peak'; CREATE TABLE scheduled_call AS SELECT DATE '2026-09-22' AS service_date,'r' AS route_id,NULL::VARCHAR AS direction_id,true AS is_first_stop,d*60 AS departure_s FROM (VALUES (600),(630),(660)) v(d);",
+  "reader_a": {
+   "label": "neither",
+   "confidence": "low"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "With direction_id set the expression is never NULL (a lone departure gives NULL AND false = false); it differs only for a NULL direction_id, where the USING joins fail and the original's false is itself a default, so NULL instead of false on data these marts already assume away."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "ad1986a4b94b",
+  "set": "public",
+  "query": "route_context",
+  "line": 100,
+  "operator": "filter_drop",
+  "change": "drop FILTER",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The upper quartile of walking population becomes the largest upper quartile of the three measures, usually the distance in metres (1000 instead of 70); no test checks the q75 columns.",
+  "witness": "CREATE TABLE ordinary_route AS SELECT 'r' AS route_id; CREATE TABLE scheduled_call AS SELECT 'r' AS route_id,'0' AS direction_id,'s1' AS stop_id; CREATE TABLE stop_geography AS SELECT 's1' AS stop_id,900.0::DOUBLE AS irsd_score,2::SMALLINT AS irsd_state_decile,1000.0::DOUBLE AS distance_to_nearest_centre_m; CREATE TABLE stop_catchment AS SELECT 's1' AS stop_id,70::HUGEINT AS walk_population_800m;",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "walk_population q75 becomes the largest q75 of all three measures, for example a distance of 1000 m or a SEIFA score; it already differs on the project's fixtures, but no test reads that column."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "640e423a8dde",
+  "set": "public",
+  "query": "route_league",
+  "line": 67,
+  "operator": "join_type",
+  "change": "INNER JOIN -> FULL JOIN",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "An ordinary route with no term-weekday service, such as a withdrawn one, appears as an extra row of nulls; the sample's own fixture already gives 5 rows instead of 3, but the tests filter on one route.",
+  "witness": "CREATE TABLE ordinary_route AS SELECT 'r_old' AS route_id,'401' AS route_short_name; CREATE TABLE service_day AS SELECT DATE '2026-09-22' AS service_date,'term_weekday' AS day_type; CREATE TABLE period AS SELECT 8 AS service_hour,'am_peak' AS period; CREATE TABLE mart_stop_hour (service_date DATE,route_id VARCHAR,direction_id VARCHAR,service_hour INTEGER,n_scheduled_calls BIGINT,n_judged BIGINT,n_on_time BIGINT,n_no_prediction BIGINT,n_absent BIGINT,scheduled_headway_n BIGINT,scheduled_headway_sum_s DOUBLE,scheduled_headway_sq_s DOUBLE,observed_headway_n BIGINT,observed_headway_sum_s DOUBLE,observed_headway_sq_s DOUBLE); CREATE TABLE mart_trip (service_date DATE,route_id VARCHAR,direction_id VARCHAR,start_service_hour INTEGER,status VARCHAR,first_stop_delay_s INTEGER);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Every ordinary route with no term-weekday service adds a league row with NULL measures; it already happens on the project's fixtures, but the tests only read route r_bus."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "9b89850c840f",
+  "set": "public",
+  "query": "scheduled_trip",
+  "line": 4,
+  "operator": "join_type",
+  "change": "INNER JOIN -> LEFT JOIN",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "An active service without trips adds only a row with a null trip_id, which the inner join to dim_trip drops, and in DuckDB a (date, null) pair in the IN list leaves is_timetabled false rather than null.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "medium",
+   "reason": "The LEFT JOIN only adds rows with a NULL trip_id, which the final inner join on trip_id drops; they also sit in the IN list for is_timetabled, but DuckDB compares a row value holding a NULL as false, not NULL, so that column does not change (standard SQL would give NULL here)."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "578583f12342",
+  "set": "public",
+  "query": "stop_catchment",
+  "line": 6,
+  "operator": "coalesce_drop",
+  "change": "COALESCE(x, ...) -> x",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A stop with no routed mesh block within 800 m gets NULL instead of 0 for walk_population_800m, and route_context then leaves that stop out of its weighted mean; the only fixture stop has routed blocks.",
+  "witness": "CREATE TABLE stop_meshblock (stop_id VARCHAR,straight_line_distance_m DOUBLE,network_distance_m DOUBLE,routing_status VARCHAR,person_count INTEGER); INSERT INTO stop_meshblock VALUES ('s1',700,NULL,'unroutable',10);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A stop with no routed mesh block within 800 m reads NULL instead of 0, and route_context's unpivot then drops that stop from its weighted averages."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "0e36d27b63b8",
+  "set": "public",
+  "query": "stop_catchment",
+  "line": 7,
+  "operator": "logic",
+  "change": "AND -> OR",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "People in a mesh block that is routed but more than 800 m away on foot are counted in the 800 m catchment; every routed block in the fixture is within 800 m.",
+  "witness": "CREATE TABLE stop_meshblock (stop_id VARCHAR,straight_line_distance_m DOUBLE,network_distance_m DOUBLE,routing_status VARCHAR,person_count INTEGER); INSERT INTO stop_meshblock VALUES ('s1',700,950,'routed',10);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A routed mesh block more than 800 m away on foot is counted in the 800 m population; the fixture has no routed block beyond 800 m."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "edf2d92e9821",
+  "set": "public",
+  "query": "stop_frequency",
+  "line": 8,
+  "operator": "join_type",
+  "change": "INNER JOIN -> LEFT JOIN",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Boarding calls of school, rail-replacement or other excluded routes are counted in the stop's departures and routes; no excluded route runs in the fixture.",
+  "witness": "CREATE TABLE ordinary_route AS SELECT 'r' AS route_id; CREATE TABLE scheduled_call AS SELECT 's1' AS stop_id,DATE '2026-09-22' AS service_date,8 AS service_hour,x AS route_id,true AS is_boarding FROM (VALUES ('r'),('r_school')) v(x);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Departures of school and rail-replacement routes are counted in a stop's frequency; the fixture's non-ordinary routes have no calls."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "e6f002eaaba6",
+  "set": "tpch",
+  "query": "q02",
+  "line": 33,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The minimum cost is taken over all parts with a key up to this one, so a part is lost when a lower-numbered part has a cheaper European supplier; in the fixture the lower-numbered part is dearer.",
+  "witness": "CREATE TABLE region ( r_regionkey INTEGER PRIMARY KEY, r_name VARCHAR NOT NULL DEFAULT '', r_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE nation ( n_nationkey INTEGER PRIMARY KEY, n_name VARCHAR NOT NULL DEFAULT '', n_regionkey INTEGER NOT NULL DEFAULT 0, n_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE supplier ( s_suppkey BIGINT PRIMARY KEY, s_name VARCHAR NOT NULL DEFAULT '', s_address VARCHAR NOT NULL DEFAULT '', s_nationkey INTEGER NOT NULL DEFAULT 0, s_phone VARCHAR NOT NULL DEFAULT '', s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, s_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE part ( p_partkey BIGINT PRIMARY KEY, p_name VARCHAR NOT NULL DEFAULT '', p_mfgr VARCHAR NOT NULL DEFAULT '', p_brand VARCHAR NOT NULL DEFAULT '', p_type VARCHAR NOT NULL DEFAULT '', p_size INTEGER NOT NULL DEFAULT 1, p_container VARCHAR NOT NULL DEFAULT '', p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0, p_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE partsupp ( ps_partkey BIGINT NOT NULL, ps_suppkey BIGINT NOT NULL, ps_availqty BIGINT NOT NULL DEFAULT 0, ps_supplycost DECIMAL(15, 2) NOT NULL DEFAULT 0, ps_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (ps_partkey, ps_suppkey) ); INSERT INTO region (r_regionkey,r_name) VALUES (1,'EUROPE'); INSERT INTO nation (n_nationkey,n_name,n_regionkey) VALUES (1,'FRANCE',1); INSERT INTO supplier (s_suppkey,s_name,s_nationkey) VALUES (1,'S1',1); INSERT INTO part (p_partkey,p_type,p_size) VALUES (1,'SMALL BRASS',15),(2,'LARGE BRASS',15); INSERT INTO partsupp (ps_partkey,ps_suppkey,ps_supplycost) VALUES (1,1,5),(2,1,8);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The minimum cost is taken over every part with a key up to this one, so a cheaper offer for a lower-numbered part makes the real cheapest supplier vanish; the fixture has no lower-numbered part that is cheaper."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "e00b7203c138",
+  "set": "tpch",
+  "query": "q04",
+  "line": 20,
+  "operator": "order_drop",
+  "change": "drop ORDER BY key 1",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The query promises order by priority; without it DuckDB returned the groups in order of first appearance when the orders were not inserted in priority order.",
+  "witness": "CREATE TABLE orders ( o_orderkey BIGINT PRIMARY KEY, o_custkey BIGINT NOT NULL DEFAULT 0, o_orderstatus VARCHAR NOT NULL DEFAULT 'O', o_totalprice DECIMAL(15, 2) NOT NULL DEFAULT 0, o_orderdate DATE NOT NULL DEFAULT '1995-01-01', o_orderpriority VARCHAR NOT NULL DEFAULT '3-MEDIUM', o_clerk VARCHAR NOT NULL DEFAULT '', o_shippriority INTEGER NOT NULL DEFAULT 0, o_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE lineitem ( l_orderkey BIGINT NOT NULL, l_partkey BIGINT NOT NULL DEFAULT 0, l_suppkey BIGINT NOT NULL DEFAULT 0, l_linenumber BIGINT NOT NULL, l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1, l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0, l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0, l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0, l_returnflag VARCHAR NOT NULL DEFAULT 'N', l_linestatus VARCHAR NOT NULL DEFAULT 'O', l_shipdate DATE NOT NULL DEFAULT '1995-01-01', l_commitdate DATE NOT NULL DEFAULT '1995-01-01', l_receiptdate DATE NOT NULL DEFAULT '1995-01-01', l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE', l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK', l_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (l_orderkey, l_linenumber) ); INSERT INTO orders (o_orderkey,o_orderdate,o_orderpriority) VALUES (1,'1993-08-01','2-HIGH'),(2,'1993-08-01','1-URGENT'),(3,'1993-08-01','5-LOW'),(4,'1993-08-01','3-MEDIUM'); INSERT INTO lineitem (l_orderkey,l_linenumber,l_commitdate,l_receiptdate) SELECT o_orderkey,1,'1993-08-10','1993-08-20' FROM orders;",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The query promises order by o_orderpriority; without it groups come out in whatever order the plan yields, usually first-seen, and the fixture inserts them already sorted."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "ec891c13fc41",
+  "set": "tpch",
+  "query": "q05",
+  "line": 3,
+  "operator": "aggregate",
+  "change": "sum() -> avg()",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A nation with two or more qualifying line items gets the average instead of the total revenue; the fixture has one per nation.",
+  "witness": "CREATE TABLE region ( r_regionkey INTEGER PRIMARY KEY, r_name VARCHAR NOT NULL DEFAULT '', r_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE nation ( n_nationkey INTEGER PRIMARY KEY, n_name VARCHAR NOT NULL DEFAULT '', n_regionkey INTEGER NOT NULL DEFAULT 0, n_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE supplier ( s_suppkey BIGINT PRIMARY KEY, s_name VARCHAR NOT NULL DEFAULT '', s_address VARCHAR NOT NULL DEFAULT '', s_nationkey INTEGER NOT NULL DEFAULT 0, s_phone VARCHAR NOT NULL DEFAULT '', s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, s_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE customer ( c_custkey BIGINT PRIMARY KEY, c_name VARCHAR NOT NULL DEFAULT '', c_address VARCHAR NOT NULL DEFAULT '', c_nationkey INTEGER NOT NULL DEFAULT 0, c_phone VARCHAR NOT NULL DEFAULT '', c_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, c_mktsegment VARCHAR NOT NULL DEFAULT '', c_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE orders ( o_orderkey BIGINT PRIMARY KEY, o_custkey BIGINT NOT NULL DEFAULT 0, o_orderstatus VARCHAR NOT NULL DEFAULT 'O', o_totalprice DECIMAL(15, 2) NOT NULL DEFAULT 0, o_orderdate DATE NOT NULL DEFAULT '1995-01-01', o_orderpriority VARCHAR NOT NULL DEFAULT '3-MEDIUM', o_clerk VARCHAR NOT NULL DEFAULT '', o_shippriority INTEGER NOT NULL DEFAULT 0, o_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE lineitem ( l_orderkey BIGINT NOT NULL, l_partkey BIGINT NOT NULL DEFAULT 0, l_suppkey BIGINT NOT NULL DEFAULT 0, l_linenumber BIGINT NOT NULL, l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1, l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0, l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0, l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0, l_returnflag VARCHAR NOT NULL DEFAULT 'N', l_linestatus VARCHAR NOT NULL DEFAULT 'O', l_shipdate DATE NOT NULL DEFAULT '1995-01-01', l_commitdate DATE NOT NULL DEFAULT '1995-01-01', l_receiptdate DATE NOT NULL DEFAULT '1995-01-01', l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE', l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK', l_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (l_orderkey, l_linenumber) ); INSERT INTO region (r_regionkey,r_name) VALUES (1,'ASIA'); INSERT INTO nation (n_nationkey,n_name,n_regionkey) VALUES (1,'JAPAN',1); INSERT INTO customer (c_custkey,c_nationkey) VALUES (1,1); INSERT INTO supplier (s_suppkey,s_nationkey) VALUES (1,1); INSERT INTO orders (o_orderkey,o_custkey,o_orderdate) VALUES (1,1,'1994-03-01'); INSERT INTO lineitem (l_orderkey,l_linenumber,l_suppkey,l_extendedprice) VALUES (1,1,1,100),(1,2,1,50);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "sum and avg agree only when each nation has one qualifying line; two qualifying lines of one nation separate them, and the fixture never has two."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "f36fc6e61395",
+  "set": "tpch",
+  "query": "q07",
+  "line": 29,
+  "operator": "between",
+  "change": "BETWEEN excludes its upper bound",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A line shipped on 1996-12-31, the last day of the range, is left out of revenue; the fixture has no line on that date.",
+  "witness": "CREATE TABLE nation ( n_nationkey INTEGER PRIMARY KEY, n_name VARCHAR NOT NULL DEFAULT '', n_regionkey INTEGER NOT NULL DEFAULT 0, n_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE supplier ( s_suppkey BIGINT PRIMARY KEY, s_name VARCHAR NOT NULL DEFAULT '', s_address VARCHAR NOT NULL DEFAULT '', s_nationkey INTEGER NOT NULL DEFAULT 0, s_phone VARCHAR NOT NULL DEFAULT '', s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, s_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE customer ( c_custkey BIGINT PRIMARY KEY, c_name VARCHAR NOT NULL DEFAULT '', c_address VARCHAR NOT NULL DEFAULT '', c_nationkey INTEGER NOT NULL DEFAULT 0, c_phone VARCHAR NOT NULL DEFAULT '', c_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, c_mktsegment VARCHAR NOT NULL DEFAULT '', c_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE orders ( o_orderkey BIGINT PRIMARY KEY, o_custkey BIGINT NOT NULL DEFAULT 0, o_orderstatus VARCHAR NOT NULL DEFAULT 'O', o_totalprice DECIMAL(15, 2) NOT NULL DEFAULT 0, o_orderdate DATE NOT NULL DEFAULT '1995-01-01', o_orderpriority VARCHAR NOT NULL DEFAULT '3-MEDIUM', o_clerk VARCHAR NOT NULL DEFAULT '', o_shippriority INTEGER NOT NULL DEFAULT 0, o_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE lineitem ( l_orderkey BIGINT NOT NULL, l_partkey BIGINT NOT NULL DEFAULT 0, l_suppkey BIGINT NOT NULL DEFAULT 0, l_linenumber BIGINT NOT NULL, l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1, l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0, l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0, l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0, l_returnflag VARCHAR NOT NULL DEFAULT 'N', l_linestatus VARCHAR NOT NULL DEFAULT 'O', l_shipdate DATE NOT NULL DEFAULT '1995-01-01', l_commitdate DATE NOT NULL DEFAULT '1995-01-01', l_receiptdate DATE NOT NULL DEFAULT '1995-01-01', l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE', l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK', l_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (l_orderkey, l_linenumber) ); INSERT INTO nation (n_nationkey,n_name) VALUES (1,'FRANCE'),(2,'GERMANY'); INSERT INTO supplier (s_suppkey,s_nationkey) VALUES (1,1); INSERT INTO customer (c_custkey,c_nationkey) VALUES (1,2); INSERT INTO orders (o_orderkey,o_custkey) VALUES (1,1); INSERT INTO lineitem (l_orderkey,l_linenumber,l_suppkey,l_extendedprice,l_shipdate) VALUES (1,1,1,100,'1996-12-31');",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A line shipped on 1996-12-31 belongs to the range and is lost; no fixture row sits on that day."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "8a76e6126ee3",
+  "set": "tpch",
+  "query": "q08",
+  "line": 34,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "p_type is NOT NULL and is compared with a literal, so the two operators always agree.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "p_type is NOT NULL by DDL and the other side is a constant, so = and IS NOT DISTINCT FROM agree on every row; even a NULL would only turn NULL into false, which WHERE drops alike."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "4affb6da8411",
+  "set": "tpch",
+  "query": "q10",
+  "line": 21,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "c_nationkey is NOT NULL and n_nationkey is a primary key, so the two operators always agree.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "c_nationkey and n_nationkey are both NOT NULL by DDL, so = and IS NOT DISTINCT FROM agree on every pair."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "28f480ee47d6",
+  "set": "tpch",
+  "query": "q11",
+  "line": 23,
+  "operator": "logic",
+  "change": "AND -> OR",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The threshold is computed over nearly a cross join, so it is far too high and German parts that pass the real 0.01% test disappear; the fixture is too small for the inflated threshold to drop a part.",
+  "witness": "CREATE TABLE nation ( n_nationkey INTEGER PRIMARY KEY, n_name VARCHAR NOT NULL DEFAULT '', n_regionkey INTEGER NOT NULL DEFAULT 0, n_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE supplier ( s_suppkey BIGINT PRIMARY KEY, s_name VARCHAR NOT NULL DEFAULT '', s_address VARCHAR NOT NULL DEFAULT '', s_nationkey INTEGER NOT NULL DEFAULT 0, s_phone VARCHAR NOT NULL DEFAULT '', s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, s_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE partsupp ( ps_partkey BIGINT NOT NULL, ps_suppkey BIGINT NOT NULL, ps_availqty BIGINT NOT NULL DEFAULT 0, ps_supplycost DECIMAL(15, 2) NOT NULL DEFAULT 0, ps_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (ps_partkey, ps_suppkey) ); INSERT INTO nation (n_nationkey,n_name) VALUES (1,'GERMANY'),(2,'FRANCE'); INSERT INTO supplier (s_suppkey,s_nationkey) VALUES (1,1),(2,2); INSERT INTO partsupp (ps_partkey,ps_suppkey,ps_availqty,ps_supplycost) VALUES (10,1,1,1),(11,2,1000,100);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The HAVING threshold becomes 0.0001 of a near cross product of all stock instead of Germany's stock, so with large non-German stock a German part that should be listed is dropped."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "1c5c8d703bf1",
+  "set": "tpch",
+  "query": "q12",
+  "line": 23,
+  "operator": "comparison",
+  "change": "< -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A line received exactly on its commit date is counted as late; the fixture has no such line.",
+  "witness": "CREATE TABLE orders ( o_orderkey BIGINT PRIMARY KEY, o_custkey BIGINT NOT NULL DEFAULT 0, o_orderstatus VARCHAR NOT NULL DEFAULT 'O', o_totalprice DECIMAL(15, 2) NOT NULL DEFAULT 0, o_orderdate DATE NOT NULL DEFAULT '1995-01-01', o_orderpriority VARCHAR NOT NULL DEFAULT '3-MEDIUM', o_clerk VARCHAR NOT NULL DEFAULT '', o_shippriority INTEGER NOT NULL DEFAULT 0, o_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE lineitem ( l_orderkey BIGINT NOT NULL, l_partkey BIGINT NOT NULL DEFAULT 0, l_suppkey BIGINT NOT NULL DEFAULT 0, l_linenumber BIGINT NOT NULL, l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1, l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0, l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0, l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0, l_returnflag VARCHAR NOT NULL DEFAULT 'N', l_linestatus VARCHAR NOT NULL DEFAULT 'O', l_shipdate DATE NOT NULL DEFAULT '1995-01-01', l_commitdate DATE NOT NULL DEFAULT '1995-01-01', l_receiptdate DATE NOT NULL DEFAULT '1995-01-01', l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE', l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK', l_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (l_orderkey, l_linenumber) ); INSERT INTO orders (o_orderkey,o_orderpriority) VALUES (1,'1-URGENT'); INSERT INTO lineitem (l_orderkey,l_linenumber,l_shipmode,l_shipdate,l_commitdate,l_receiptdate) VALUES (1,1,'MAIL','1994-02-01','1994-02-10','1994-02-10');",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A line received exactly on its commit date is not late but is counted; no fixture row has the two dates equal."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "d695f7cb4de1",
+  "set": "tpch",
+  "query": "q13",
+  "line": 11,
+  "operator": "like",
+  "change": "NOT LIKE '%special%requests%' -> '%special%requests'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "An order whose comment has text after 'special ... requests' is no longer excluded; the only such fixture comment ends in 'requests'.",
+  "witness": "CREATE TABLE customer ( c_custkey BIGINT PRIMARY KEY, c_name VARCHAR NOT NULL DEFAULT '', c_address VARCHAR NOT NULL DEFAULT '', c_nationkey INTEGER NOT NULL DEFAULT 0, c_phone VARCHAR NOT NULL DEFAULT '', c_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, c_mktsegment VARCHAR NOT NULL DEFAULT '', c_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE orders ( o_orderkey BIGINT PRIMARY KEY, o_custkey BIGINT NOT NULL DEFAULT 0, o_orderstatus VARCHAR NOT NULL DEFAULT 'O', o_totalprice DECIMAL(15, 2) NOT NULL DEFAULT 0, o_orderdate DATE NOT NULL DEFAULT '1995-01-01', o_orderpriority VARCHAR NOT NULL DEFAULT '3-MEDIUM', o_clerk VARCHAR NOT NULL DEFAULT '', o_shippriority INTEGER NOT NULL DEFAULT 0, o_comment VARCHAR NOT NULL DEFAULT '' ); INSERT INTO customer (c_custkey) VALUES (1); INSERT INTO orders (o_orderkey,o_custkey,o_comment) VALUES (1,1,'special packaging requests noted');",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A comment with text after 'requests' should be excluded but is counted; the only such fixture comment ends in 'requests'."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "6ef9f0d0af06",
+  "set": "tpch",
+  "query": "q15",
+  "line": 29,
+  "operator": "order_drop",
+  "change": "drop ORDER BY key 1",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The query promises order by s_suppkey; without it suppliers tied for top revenue came back in stored order when not inserted by key.",
+  "witness": "CREATE TABLE supplier ( s_suppkey BIGINT PRIMARY KEY, s_name VARCHAR NOT NULL DEFAULT '', s_address VARCHAR NOT NULL DEFAULT '', s_nationkey INTEGER NOT NULL DEFAULT 0, s_phone VARCHAR NOT NULL DEFAULT '', s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, s_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE lineitem ( l_orderkey BIGINT NOT NULL, l_partkey BIGINT NOT NULL DEFAULT 0, l_suppkey BIGINT NOT NULL DEFAULT 0, l_linenumber BIGINT NOT NULL, l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1, l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0, l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0, l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0, l_returnflag VARCHAR NOT NULL DEFAULT 'N', l_linestatus VARCHAR NOT NULL DEFAULT 'O', l_shipdate DATE NOT NULL DEFAULT '1995-01-01', l_commitdate DATE NOT NULL DEFAULT '1995-01-01', l_receiptdate DATE NOT NULL DEFAULT '1995-01-01', l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE', l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK', l_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (l_orderkey, l_linenumber) ); INSERT INTO supplier (s_suppkey,s_name) VALUES (3,'S3'),(1,'S1'),(2,'S2'); INSERT INTO lineitem (l_orderkey,l_linenumber,l_suppkey,l_extendedprice,l_shipdate) VALUES (1,1,3,100,'1996-02-01'),(1,2,1,100,'1996-02-01'),(1,3,2,100,'1996-02-01');",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "With suppliers tied on the maximum revenue the promised s_suppkey order is lost; the fixture inserts the tied suppliers already sorted."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "360dd3e69a4b",
+  "set": "tpch",
+  "query": "q16",
+  "line": 20,
+  "operator": "like",
+  "change": "LIKE '%Customer%Complaints%' -> '%Customer%Complaints'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A supplier whose comment has text after 'Customer ... Complaints' is no longer excluded; the only such fixture comment ends in 'Complaints'.",
+  "witness": "CREATE TABLE supplier ( s_suppkey BIGINT PRIMARY KEY, s_name VARCHAR NOT NULL DEFAULT '', s_address VARCHAR NOT NULL DEFAULT '', s_nationkey INTEGER NOT NULL DEFAULT 0, s_phone VARCHAR NOT NULL DEFAULT '', s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, s_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE part ( p_partkey BIGINT PRIMARY KEY, p_name VARCHAR NOT NULL DEFAULT '', p_mfgr VARCHAR NOT NULL DEFAULT '', p_brand VARCHAR NOT NULL DEFAULT '', p_type VARCHAR NOT NULL DEFAULT '', p_size INTEGER NOT NULL DEFAULT 1, p_container VARCHAR NOT NULL DEFAULT '', p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0, p_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE partsupp ( ps_partkey BIGINT NOT NULL, ps_suppkey BIGINT NOT NULL, ps_availqty BIGINT NOT NULL DEFAULT 0, ps_supplycost DECIMAL(15, 2) NOT NULL DEFAULT 0, ps_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (ps_partkey, ps_suppkey) ); INSERT INTO supplier (s_suppkey,s_comment) VALUES (1,'reliable'),(2,'Customer Complaints on file'); INSERT INTO part (p_partkey,p_brand,p_type,p_size) VALUES (1,'Brand#12','SMALL PLATED STEEL',14); INSERT INTO partsupp (ps_partkey,ps_suppkey) VALUES (1,1),(1,2);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A supplier whose comment continues after 'Complaints' should be excluded but is counted; the fixture's comment ends in 'Complaints'."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "31eec5c9e3d4",
+  "set": "tpch",
+  "query": "q16",
+  "line": 27,
+  "operator": "order_drop",
+  "change": "drop ORDER BY key 2",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Two brands with the same supplier count are ordered by type instead of brand; the fixture has no tie on supplier_cnt.",
+  "witness": "CREATE TABLE supplier ( s_suppkey BIGINT PRIMARY KEY, s_name VARCHAR NOT NULL DEFAULT '', s_address VARCHAR NOT NULL DEFAULT '', s_nationkey INTEGER NOT NULL DEFAULT 0, s_phone VARCHAR NOT NULL DEFAULT '', s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, s_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE part ( p_partkey BIGINT PRIMARY KEY, p_name VARCHAR NOT NULL DEFAULT '', p_mfgr VARCHAR NOT NULL DEFAULT '', p_brand VARCHAR NOT NULL DEFAULT '', p_type VARCHAR NOT NULL DEFAULT '', p_size INTEGER NOT NULL DEFAULT 1, p_container VARCHAR NOT NULL DEFAULT '', p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0, p_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE partsupp ( ps_partkey BIGINT NOT NULL, ps_suppkey BIGINT NOT NULL, ps_availqty BIGINT NOT NULL DEFAULT 0, ps_supplycost DECIMAL(15, 2) NOT NULL DEFAULT 0, ps_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (ps_partkey, ps_suppkey) ); INSERT INTO supplier (s_suppkey,s_comment) VALUES (1,'reliable'); INSERT INTO part (p_partkey,p_brand,p_type,p_size) VALUES (1,'Brand#12','SMALL PLATED TIN',14),(2,'Brand#23','LARGE PLATED TIN',14); INSERT INTO partsupp (ps_partkey,ps_suppkey) VALUES (1,1),(2,1);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Two brands with equal supplier_cnt are ordered by p_type instead of p_brand; the fixture has no tie on supplier_cnt."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "60df0e3d67e8",
+  "set": "tpch",
+  "query": "q17",
+  "line": 12,
+  "operator": "aggregate",
+  "change": "avg() -> sum()",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The limit becomes 20% of the part's total quantity instead of its average, so ordinary orders count as small; the fixture's quantities fall on the same side of both limits.",
+  "witness": "CREATE TABLE part ( p_partkey BIGINT PRIMARY KEY, p_name VARCHAR NOT NULL DEFAULT '', p_mfgr VARCHAR NOT NULL DEFAULT '', p_brand VARCHAR NOT NULL DEFAULT '', p_type VARCHAR NOT NULL DEFAULT '', p_size INTEGER NOT NULL DEFAULT 1, p_container VARCHAR NOT NULL DEFAULT '', p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0, p_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE lineitem ( l_orderkey BIGINT NOT NULL, l_partkey BIGINT NOT NULL DEFAULT 0, l_suppkey BIGINT NOT NULL DEFAULT 0, l_linenumber BIGINT NOT NULL, l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1, l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0, l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0, l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0, l_returnflag VARCHAR NOT NULL DEFAULT 'N', l_linestatus VARCHAR NOT NULL DEFAULT 'O', l_shipdate DATE NOT NULL DEFAULT '1995-01-01', l_commitdate DATE NOT NULL DEFAULT '1995-01-01', l_receiptdate DATE NOT NULL DEFAULT '1995-01-01', l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE', l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK', l_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (l_orderkey, l_linenumber) ); INSERT INTO part (p_partkey,p_brand,p_container) VALUES (1,'Brand#23','MED BOX'); INSERT INTO lineitem (l_orderkey,l_linenumber,l_partkey,l_quantity,l_extendedprice) VALUES (1,1,1,5,70),(2,1,1,10,140),(3,1,1,15,210);",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The cut-off becomes 0.2 times the part's total quantity, so lines between 0.2*avg and 0.2*sum are wrongly included; the fixture has no quantity between 4 and 16."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "75595233554a",
+  "set": "tpch",
+  "query": "q18",
+  "line": 23,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "o_orderkey is a primary key and l_orderkey is NOT NULL, so the two operators always agree.",
+  "witness": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "o_orderkey and l_orderkey are both NOT NULL by DDL, so = and IS NOT DISTINCT FROM agree on every pair."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "5282364e77fb",
+  "set": "tpch",
+  "query": "q19",
+  "line": 11,
+  "operator": "between",
+  "change": "BETWEEN excludes its upper bound",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A Brand#12 part of size 5, the top of the range, is left out of revenue; the fixture has sizes 3 and 6 only.",
+  "witness": "CREATE TABLE part ( p_partkey BIGINT PRIMARY KEY, p_name VARCHAR NOT NULL DEFAULT '', p_mfgr VARCHAR NOT NULL DEFAULT '', p_brand VARCHAR NOT NULL DEFAULT '', p_type VARCHAR NOT NULL DEFAULT '', p_size INTEGER NOT NULL DEFAULT 1, p_container VARCHAR NOT NULL DEFAULT '', p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0, p_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE lineitem ( l_orderkey BIGINT NOT NULL, l_partkey BIGINT NOT NULL DEFAULT 0, l_suppkey BIGINT NOT NULL DEFAULT 0, l_linenumber BIGINT NOT NULL, l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1, l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0, l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0, l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0, l_returnflag VARCHAR NOT NULL DEFAULT 'N', l_linestatus VARCHAR NOT NULL DEFAULT 'O', l_shipdate DATE NOT NULL DEFAULT '1995-01-01', l_commitdate DATE NOT NULL DEFAULT '1995-01-01', l_receiptdate DATE NOT NULL DEFAULT '1995-01-01', l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE', l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK', l_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (l_orderkey, l_linenumber) ); INSERT INTO part (p_partkey,p_brand,p_container,p_size) VALUES (1,'Brand#12','SM BOX',5); INSERT INTO lineitem (l_orderkey,l_linenumber,l_partkey,l_quantity,l_extendedprice,l_shipmode,l_shipinstruct) VALUES (1,1,1,5,100,'AIR','DELIVER IN PERSON');",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A Brand#12 part of size exactly 5 is dropped; the fixture has sizes 3 and 6 only."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "0defa4891197",
+  "set": "tpch",
+  "query": "q20",
+  "line": 34,
+  "operator": "order_drop",
+  "change": "drop ORDER BY key 1",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The query promises order by s_name; without it suppliers came back in stored order when not inserted by name.",
+  "witness": "CREATE TABLE nation ( n_nationkey INTEGER PRIMARY KEY, n_name VARCHAR NOT NULL DEFAULT '', n_regionkey INTEGER NOT NULL DEFAULT 0, n_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE supplier ( s_suppkey BIGINT PRIMARY KEY, s_name VARCHAR NOT NULL DEFAULT '', s_address VARCHAR NOT NULL DEFAULT '', s_nationkey INTEGER NOT NULL DEFAULT 0, s_phone VARCHAR NOT NULL DEFAULT '', s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, s_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE part ( p_partkey BIGINT PRIMARY KEY, p_name VARCHAR NOT NULL DEFAULT '', p_mfgr VARCHAR NOT NULL DEFAULT '', p_brand VARCHAR NOT NULL DEFAULT '', p_type VARCHAR NOT NULL DEFAULT '', p_size INTEGER NOT NULL DEFAULT 1, p_container VARCHAR NOT NULL DEFAULT '', p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0, p_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE partsupp ( ps_partkey BIGINT NOT NULL, ps_suppkey BIGINT NOT NULL, ps_availqty BIGINT NOT NULL DEFAULT 0, ps_supplycost DECIMAL(15, 2) NOT NULL DEFAULT 0, ps_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (ps_partkey, ps_suppkey) ); CREATE TABLE lineitem ( l_orderkey BIGINT NOT NULL, l_partkey BIGINT NOT NULL DEFAULT 0, l_suppkey BIGINT NOT NULL DEFAULT 0, l_linenumber BIGINT NOT NULL, l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1, l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0, l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0, l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0, l_returnflag VARCHAR NOT NULL DEFAULT 'N', l_linestatus VARCHAR NOT NULL DEFAULT 'O', l_shipdate DATE NOT NULL DEFAULT '1995-01-01', l_commitdate DATE NOT NULL DEFAULT '1995-01-01', l_receiptdate DATE NOT NULL DEFAULT '1995-01-01', l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE', l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK', l_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (l_orderkey, l_linenumber) ); INSERT INTO nation (n_nationkey,n_name) VALUES (1,'CANADA'); INSERT INTO supplier (s_suppkey,s_name,s_nationkey) VALUES (1,'Supplier C',1),(2,'Supplier A',1),(3,'Supplier B',1); INSERT INTO part (p_partkey,p_name) VALUES (1,'forest green'); INSERT INTO partsupp (ps_partkey,ps_suppkey,ps_availqty) VALUES (1,1,100),(1,2,100),(1,3,100); INSERT INTO lineitem (l_orderkey,l_linenumber,l_partkey,l_suppkey,l_quantity,l_shipdate) VALUES (1,1,1,1,10,'1994-03-01'),(1,2,1,2,10,'1994-03-01'),(1,3,1,3,10,'1994-03-01');",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The promised s_name order is lost; the fixture inserts suppliers already in name order."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "8043016e0e5e",
+  "set": "tpch",
+  "query": "q21",
+  "line": 13,
+  "operator": "filter_drop",
+  "change": "drop condition 4 of 8",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A supplier who delivered on time is counted as having kept the order waiting when no other supplier was late either; every fixture order has a late line from the counted supplier.",
+  "witness": "CREATE TABLE nation ( n_nationkey INTEGER PRIMARY KEY, n_name VARCHAR NOT NULL DEFAULT '', n_regionkey INTEGER NOT NULL DEFAULT 0, n_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE supplier ( s_suppkey BIGINT PRIMARY KEY, s_name VARCHAR NOT NULL DEFAULT '', s_address VARCHAR NOT NULL DEFAULT '', s_nationkey INTEGER NOT NULL DEFAULT 0, s_phone VARCHAR NOT NULL DEFAULT '', s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0, s_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE orders ( o_orderkey BIGINT PRIMARY KEY, o_custkey BIGINT NOT NULL DEFAULT 0, o_orderstatus VARCHAR NOT NULL DEFAULT 'O', o_totalprice DECIMAL(15, 2) NOT NULL DEFAULT 0, o_orderdate DATE NOT NULL DEFAULT '1995-01-01', o_orderpriority VARCHAR NOT NULL DEFAULT '3-MEDIUM', o_clerk VARCHAR NOT NULL DEFAULT '', o_shippriority INTEGER NOT NULL DEFAULT 0, o_comment VARCHAR NOT NULL DEFAULT '' ); CREATE TABLE lineitem ( l_orderkey BIGINT NOT NULL, l_partkey BIGINT NOT NULL DEFAULT 0, l_suppkey BIGINT NOT NULL DEFAULT 0, l_linenumber BIGINT NOT NULL, l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1, l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0, l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0, l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0, l_returnflag VARCHAR NOT NULL DEFAULT 'N', l_linestatus VARCHAR NOT NULL DEFAULT 'O', l_shipdate DATE NOT NULL DEFAULT '1995-01-01', l_commitdate DATE NOT NULL DEFAULT '1995-01-01', l_receiptdate DATE NOT NULL DEFAULT '1995-01-01', l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE', l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK', l_comment VARCHAR NOT NULL DEFAULT '', PRIMARY KEY (l_orderkey, l_linenumber) ); INSERT INTO nation (n_nationkey,n_name) VALUES (1,'SAUDI ARABIA'),(2,'FRANCE'); INSERT INTO supplier (s_suppkey,s_name,s_nationkey) VALUES (1,'Supplier 1',1),(2,'Supplier 2',2); INSERT INTO orders (o_orderkey,o_orderstatus) VALUES (1,'F'); INSERT INTO lineitem (l_orderkey,l_linenumber,l_suppkey,l_commitdate,l_receiptdate) VALUES (1,1,1,'1995-02-10','1995-02-05'),(1,2,2,'1995-02-10','1995-02-05');",
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A supplier that delivered on time in a multi-supplier F order where nobody was late is counted as having kept the order waiting."
+  },
+  "maintainer": "hole"
+ }
+]
