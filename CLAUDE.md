@@ -16,8 +16,8 @@ Don't copy its text here.
 
 ## Current state
 
-Scaffolded 2026-12-28. The plugin can list a suite's mutants (Stages 1 and 2),
-and does not run them yet.
+Scaffolded 2026-12-28. The plugin lists a suite's mutants, runs them and reports
+the survivors (Stages 1 to 3), in one process.
 Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
 `layer_a/results/`. The plugin is now built in Stages 1 to 8 of the
@@ -33,6 +33,7 @@ uv run ruff check .      # lint
 uv run ruff format .     # format
 uv build                 # sdist and wheel into dist/
 uv run pytest --duckmut-record --duckmut-json out.json   # what a suite's tests read
+uv run pytest --duckmut --duckmut-only main.v   # judge a suite, or one view of it
 uv run python -m pytest_duckmut.mutate q.sql --schema s.sql   # list a query's mutants
 uv run python -m layer_a.run dbt tpch        # judge them; --check compares instead
 uv run python -m layer_a.report --seed 20261230   # report.md, and new sample-*.md
@@ -61,8 +62,8 @@ so on 3.10 those tests are skipped.
 - `optimised_plan`: runs with statistics propagation off, or the plan, and so
   the equivalence filter, depends on the rows in the tables.
 
-`plugin.py` has the options and hooks. It imports DuckDB and `record.py` only when
-asked to record.
+`plugin.py` has the options and hooks. It imports DuckDB and the modules below only
+with `--duckmut` or `--duckmut-record`.
 
 - `record.py`: during a test it only notes each query's text and the catalog as
   that connection sees it. Views are resolved and mutants listed after the last test.
@@ -72,6 +73,20 @@ asked to record.
 - Never call `get_table_names()` or `execute()` on a test's connection while
   recording: the first can abort its transaction, the second drops the result being
   read. `Recorder.catalog` says when reading the catalog there is safe.
+
+- `sources.py`: the lines and `.sql` file of a query or view. It leaves out what is
+  not certain.
+- `change.py`: puts one changed query or view in the text of each call. A view is
+  written out in the statements that read it, never replaced in the catalog.
+  `Change.missed` says that a test may have read the original.
+- `judge.py`: reruns the tests. Before and after a query's mutants, its tests run with
+  the original put in place of itself, so that a verdict is about the change and not
+  about how it was made. Every fixture is torn down after each mutant.
+- `threads.py`: one DuckDB thread while tests are judged, also when they run with nothing
+  changed. The suite's own run and `--duckmut-record` keep the suite's setting.
+- `report.py`: the text and the JSON.
+- A mutant survives only if each test that read it passed, and is known to have read
+  the change. In any doubt it is "not judged", with the reason.
 
 `layer_a/` is the experiment, and is not part of the published package. Its
 committed results are evidence: never edit or regenerate them.

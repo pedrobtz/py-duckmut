@@ -329,11 +329,21 @@ def with_names_kept(con: duckdb.DuckDBPyConnection, tree: dict, new: dict, path:
     return new
 
 
+def names_argument(tree: dict, path: Path_, node: dict) -> bool:
+    """Whether this is `header = true` in read_csv('a.csv', header = true), not a comparison."""
+    if path[-4:-2] != ("function", "arguments") or node.get("type") != "COMPARE_EQUAL":
+        return False
+    in_table = get(tree, path[:-4]).get("type") == "TABLE_FUNCTION"
+    return in_table and node["left"]["type"] == "COLUMN_REF"
+
+
 def changed_trees(
     con: duckdb.DuckDBPyConnection, tree: dict
 ) -> Iterator[tuple[Path_, str, str, str, dict]]:
     """Every (path, family, operator, change, new tree), in a fixed order."""
     for path, node in walk(tree):
+        if names_argument(tree, path, node):
+            continue
         for family, operators in OPERATORS.items():
             for operator in operators:
                 for value, change in operator(tree, path, node):
@@ -348,11 +358,13 @@ def mutants(
     off: Collection[str] = OFF_BY_DEFAULT,
     rules: bool = True,
     schema: Schema | None = None,
+    lasting: Callable[[str], str] = str,
 ) -> list[Mutant]:
     """The mutants of one SELECT, in a fixed order, without repeats.
 
     The rules use the constraints of the tables in `schema`, or else of those that
     `con` has. A table it does not have only means that more mutants are kept.
+    `lasting` takes out of a text what differs between runs, before it counts for a name.
     """
     tree = parse(con, sql)
     if rules and schema is None:
@@ -367,7 +379,7 @@ def mutants(
         mutated = unparse(con, new)
         if mutated == original or mutated in found:
             continue
-        key = json.dumps([original, path, operator, change])
+        key = json.dumps([lasting(original), path, operator, lasting(change)])
         found[mutated] = Mutant(
             name=hashlib.sha256(key.encode()).hexdigest()[:12],
             family=family,
@@ -378,6 +390,15 @@ def mutants(
             sql=mutated,
         )
     return list(found.values())
+
+
+def lines(con: duckdb.DuckDBPyConnection, sql: str) -> dict[tuple[Path_, str, str], int]:
+    """The line in `sql` of each change, by the mutant's path, operator and change."""
+    tree, text = parse(con, sql), sql.encode()
+    return {
+        (path, operator, change): text[: location(tree, new, path)].count(b"\n") + 1
+        for path, _, operator, change, new in changed_trees(con, tree)
+    }
 
 
 # --- filters ---------------------------------------------------------------------------

@@ -464,3 +464,15 @@ def test_layout_does_not_change_the_names(con):
 def test_anything_but_one_select_is_an_error(con, sql):
     with pytest.raises(ValueError):
         every_mutant(con, sql)
+
+
+def test_a_named_argument_of_a_table_function_is_not_a_comparison(con):
+    sql = "SELECT * FROM read_csv('a.csv', header = true, delim = ',') WHERE x = 1"
+    assert {m.change for m in every_mutant(con, sql) if m.operator == "comparison"} == {
+        "= -> >=",
+        "= -> <=",
+    }
+    paths = {m.path for m in every_mutant(con, sql) if m.operator == "comparison"}
+    assert {path[-1] for path in paths} == {"where_clause"}
+    assert "comparison" in {m.operator for m in every_mutant(con, "SELECT coalesce(x = 1) FROM a")}
+    assert "comparison" in {m.operator for m in every_mutant(con, "FROM range(if(1 = 2, 3, 4))")}

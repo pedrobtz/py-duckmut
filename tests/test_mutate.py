@@ -1,0 +1,1136 @@
+"""`pytest --duckmut`, on small suites that pytest runs with the plugin."""
+
+import importlib
+import json
+import re
+import time
+import xml.etree.ElementTree as ElementTree
+
+import duckdb
+import pytest
+
+pytest_plugins = ["pytester"]
+
+OLD = int(duckdb.__version__.split(".")[0]) < 2
+pytestmark = pytest.mark.skipif(OLD, reason="--duckmut needs DuckDB 2.x")
+
+CONFTEST = """
+import duckdb
+import pytest
+
+@pytest.fixture
+def con():
+    con = duckdb.connect()
+    con.execute("CREATE TABLE t (x INTEGER, y INTEGER)")
+    con.execute("INSERT INTO t VALUES (1, 10), (2, 20), (3, 30)")
+    con.execute("CREATE VIEW v AS SELECT x FROM t WHERE x > 1")
+    con.execute("CREATE VIEW w AS SELECT x FROM v WHERE x < 3")
+    return con
+"""
+# The changes of `x > 1` in the view `v`, and what they give for x in 1, 2, 3.
+OF_V = {"drop WHERE": [1, 2, 3], "> -> >=": [1, 2, 3], "> -> =": [1]}
+
+
+class Found:
+    def __init__(self, result, path):
+        self.result = result
+        self.json = json.loads(path.read_text("utf-8"))
+        self.left_out = {k.split("::", 1)[1]: v for k, v in self.json["left_out"].items()}
+
+    def entry(self, **what):
+        ((key, value),) = what.items()
+        (entry,) = [e for e in self.json["recorded"] if e[key] == value]
+        return entry
+
+    def verdicts(self, **what):
+        return {m["change"]: m.get("verdict") for m in self.entry(**what)["mutants"]}
+
+    def reasons(self, **what):
+        return {m.get("reason") for m in self.entry(**what)["mutants"]}
+
+    @property
+    def text(self):
+        return self.result.stdout.str().partition("= duckmut =")[2]
+
+
+@pytest.fixture
+def mutate(pytester):
+    def run(test_file, *options, conftest=CONFTEST, **outcomes):
+        pytester.makeconftest(conftest)
+        pytester.makepyfile(test_file)
+        out = pytester.path / "out.json"
+        result = pytester.runpytest_inprocess("--duckmut", "--duckmut-json", str(out), *options)
+        result.assert_outcomes(**(outcomes or {"passed": test_file.count("def test_")}))
+        return Found(result, out)
+
+    return run
+
+
+def reads_v(body, before=""):
+    """A suite with one test, which gets the rows of `v` from `body` as `rows`."""
+    body = "\n    ".join(body.strip().splitlines())
+    return f"""
+import duckdb
+import pytest
+{before}
+
+def test_it(con):
+    {body}
+    assert sorted(rows) == [(2,), (3,)]
+"""
+
+
+def assert_killed(found, view="main.v"):
+    assert found.verdicts(view=view) == dict.fromkeys(OF_V, "killed")
+
+
+# --- verdicts ---------------------------------------------------------------------------
+
+
+def test_a_weak_suite_has_exactly_its_known_survivors(mutate):
+    found = mutate("""
+        def test_weak(con):
+            assert (3,) in con.execute("SELECT x FROM v").fetchall()
+
+        def test_query(con):
+            assert con.execute("SELECT y FROM t WHERE x >= 3").fetchall() == [(30,)]
+    """)
+    assert found.verdicts(view="main.v") == {
+        "drop WHERE": "survived",
+        "> -> >=": "survived",
+        "> -> =": "killed",
+    }
+    assert found.verdicts(sql="SELECT y FROM t WHERE x >= 3") == {
+        "drop WHERE": "killed",
+        ">= -> >": "killed",
+        ">= -> =": "survived",
+    }
+    assert found.json["counts"] == {"survived": 3, "killed": 3}
+    assert found.json["score"] == 50
+    assert found.result.ret == 0
+    found.result.stdout.fnmatch_lines(
+        [
+            "view main.v: 2 survived",
+            "  line 1: drop WHERE  [[]*",
+            "  line 1: > -> >=  [[]*",
+            "    test_*.py::test_weak",
+            "Score: 50.0%, 3 of 6 changes were noticed",
+            "     3  killed *",
+            "     3  survived *",
+        ]
+    )
+
+
+def test_a_strong_suite_has_no_survivor(mutate):
+    found = mutate("""
+        def test_strong(con):
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+            assert con.execute("SELECT x FROM w").fetchall() == [(2,)]
+            assert con.execute("SELECT y FROM t WHERE x > 2").fetchall() == [(30,)]
+    """)
+    assert found.json["score"] == 100
+    assert found.json["counts"] == {"killed": 9}
+
+
+def test_each_mutant_reruns_exactly_the_tests_that_read_it(mutate, pytester):
+    mutate("""
+        from pathlib import Path
+
+        import pytest
+
+        @pytest.fixture(autouse=True)
+        def log(request):
+            with Path("log.txt").open("a") as file:
+                file.write(request.node.name + "\\n")
+
+        def test_w(con):
+            con.execute("SELECT x FROM w")
+
+        def test_nothing(con):
+            con.execute("CREATE TABLE new (x INTEGER)")
+
+        def test_v(con):
+            con.execute("SELECT x FROM v")
+
+        def test_neither(con):
+            con.execute("SELECT x FROM t WHERE x = 1")
+    """)
+    ran = (pytester.path / "log.txt").read_text().split()
+    suite = ["test_w", "test_nothing", "test_v", "test_neither"]
+    again = ["test_w", "test_v", "test_neither"]
+    # Three mutants each, between two runs with the original.
+    w, v, query = ["test_w"] * 5, ["test_w", "test_v"] * 5, ["test_neither"] * 5
+    assert ran == [*suite, *again, *w, *v, *query]
+
+
+def test_a_killed_mutant_runs_no_more_tests(mutate, pytester):
+    test = """
+        def test_{}(con):
+            with open("log.txt", "a") as file:
+                file.write("ran\\n")
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+    """
+    assert_killed(mutate(test.format("one") + test.format("two")))
+    ran = (pytester.path / "log.txt").read_text().split()
+    assert len(ran) == 2 * 2 + 2 * 2 + 3 * 1
+
+
+def test_failure_error_and_timeout_are_apart(mutate):
+    joined = "FROM range(300000) a, range(300000) b WHERE a.range = b.range"
+    slow, hidden = f"SELECT count(*) {joined}", f"SELECT count(*), 1 {joined}"
+    found = mutate(
+        f"""
+        import duckdb
+
+        def test_failure(con):
+            assert con.execute("SELECT x FROM t WHERE x > 2").fetchall() == [(3,)]
+
+        def test_error(con):
+            con.execute("SELECT 1 / 1, CAST(if(x > 1, '1', 'no') AS INTEGER) FROM t WHERE x > 1")
+
+        def test_timeout(con):
+            assert con.sql("{slow}").fetchall() == [(300000,)]
+
+        def test_timeout_that_the_code_hides(con):
+            try:
+                con.execute("{hidden}")
+            except duckdb.InterruptException:
+                pass
+    """,
+        "--duckmut-timeout=0.3",
+    )
+    assert set(found.verdicts(sql="SELECT x FROM t WHERE x > 2").values()) == {"killed"}
+    errors = "SELECT 1 / 1, CAST(if(x > 1, '1', 'no') AS INTEGER) FROM t WHERE x > 1"
+    assert found.verdicts(sql=errors)["drop WHERE"] == "query error"
+    assert found.verdicts(sql=slow)["drop WHERE"] == "timeout"
+    assert found.verdicts(sql=hidden)["drop WHERE"] == "timeout"
+    assert found.json["counts"]["timeout"] >= 1
+    assert re.search(r"[1-9]  query error ", found.text)
+    assert re.search(r"[1-9]  timeout ", found.text)
+
+
+def test_the_timeout_can_be_longer_or_shorter(mutate, pytester):
+    joined = "FROM range(300000) a, range(300000) b WHERE a.range = b.range"
+    start = time.monotonic()
+    mutate(
+        f"""
+        def test_it(con):
+            assert con.sql("SELECT count(*) {joined}").fetchall() == [(300000,)]
+    """,
+        "--duckmut-timeout=0.3",
+    )
+    assert time.monotonic() - start < 9  # the default is 10
+
+
+def test_invalid_and_equivalent_mutants_are_dropped_first(mutate, pytester):
+    found = mutate("""
+        from pathlib import Path
+
+        def test_it(con):
+            before = con.execute("SELECT current_setting('disabled_optimizers')").fetchone()
+            assert before == ("",)
+            assert con.execute("SELECT 1 AS a WHERE 2 > 1").fetchall() == [(1,)]
+            assert con.execute("SELECT avg(d) FROM (SELECT DATE '2020-01-01' AS d)").fetchone()
+            with Path("log.txt").open("a") as file:
+                file.write("ran\\n")
+    """)
+    invalid = found.verdicts(sql="SELECT avg(d) FROM (SELECT DATE '2020-01-01' AS d)")
+    assert invalid == {"avg() -> sum()": "invalid"}
+    assert found.verdicts(sql="SELECT 1 AS a WHERE 2 > 1") == {
+        "drop WHERE": "equivalent",
+        "> -> >=": "equivalent",
+        "> -> =": "killed",
+    }
+    assert "Dropped before the tests: 1 that DuckDB refuses, 2 that it runs" in found.text
+    ran = (pytester.path / "log.txt").read_text().split()
+    # The suite twice; for the first query, two runs with the original, and one mutant that
+    # fails before this line; for the second, whose mutant is dropped, one run.
+    assert len(ran) == 2 + 2 + 1
+
+
+def test_a_change_equivalent_in_one_database_only_is_judged(mutate, pytester):
+    (pytester.path / "one.csv").write_text("x\n1\n")
+    found = mutate("""
+        import duckdb
+
+        def test_it():
+            for source in ("(SELECT 1 AS x)", "'one.csv'"):
+                con = duckdb.connect()
+                con.execute(f"CREATE VIEW one AS FROM {source}")
+                con.execute("CREATE VIEW v AS SELECT x FROM one WHERE 2 > 1")
+                assert con.execute("SELECT x FROM v").fetchall() == [(1,)]
+    """)
+    assert found.verdicts(view="main.v") == {
+        "drop WHERE": "survived",
+        "> -> >=": "survived",
+        "> -> =": "killed",
+    }
+
+
+def test_an_unchecked_mutant_that_does_not_bind_is_invalid(mutate):
+    found = mutate("""
+        def test_it(con):
+            days = con.sql("SELECT DATE '2020-01-01' AS d")
+            assert con.execute("SELECT avg(d) FROM days").fetchone()
+    """)
+    assert found.verdicts(sql="SELECT avg(d) FROM days") == {"avg() -> sum()": "invalid"}
+
+
+# --- queries ----------------------------------------------------------------------------
+
+
+def test_parameters_are_kept(mutate):
+    found = mutate("""
+        def test_it(con):
+            q = "SELECT x FROM t WHERE x > ? AND y < ?"
+            assert con.execute(q, [1, 30]).fetchall() == [(2,)]
+            q = "SELECT x FROM t WHERE y < $2 AND x > $1"
+            assert con.sql(q, params=(1, 30)).fetchall() == [(2,)]
+            q = "SELECT x FROM t WHERE x > $low AND y < $high AND x > $low - 1"
+            assert con.execute(q, parameters={"low": 1, "high": 30}).fetchall() == [(2,)]
+            q = "SELECT x FROM t WHERE x > ? AND y <> ?"
+            assert con.executemany(q, [[5, 1], [1, 30]]).fetchall() == [(2,)]
+    """)
+    for entry in found.json["recorded"]:
+        verdicts = {m["change"]: m["verdict"] for m in entry["mutants"]}
+        assert verdicts["drop condition 1 of 2" if "$low" not in entry["sql"] else "AND -> OR"]
+        assert "query error" not in verdicts.values(), entry["sql"]
+    two = found.verdicts(sql="SELECT x FROM t WHERE x > ? AND y < ?")
+    assert set(two.values()) == {"killed"}
+    numbered = found.verdicts(sql="SELECT x FROM t WHERE y < $2 AND x > $1")
+    assert set(numbered.values()) == {"killed"}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "rows = con.execute(Q).fetchall()",
+        "rows = con.cursor().execute(Q).fetchall()",
+        "rows = duckdb.sql(Q, connection=con).fetchall()",
+        "rows = con.execute(query='INSERT INTO t VALUES (0, 0); ' + Q).fetchall()",
+        "rows = con.execute(*con.extract_statements(Q)).fetchall()",
+        "data = con.sql('SELECT x FROM t'); rows = con.execute(Q.replace('t W', 'data W')).fetchall()",
+        "rows = con.sql(Q); con.execute('SELECT 1').fetchall(); rows = rows.filter('true').fetchall()",
+        "con.begin(); rows = con.execute(Q).fetchall(); con.rollback()",
+    ],
+)
+def test_each_way_to_run_a_query_gets_the_change(mutate, body):
+    found = mutate(reads_v(body, before="Q = 'SELECT x FROM t WHERE x > 1'"))
+    (entry,) = [e for e in found.json["recorded"] if "WHERE" in e["sql"]]
+    assert {m["change"]: m["verdict"] for m in entry["mutants"]} == dict.fromkeys(OF_V, "killed")
+
+
+def test_comments_between_statements(mutate):
+    found = mutate("""
+        def test_it(con):
+            rows = con.execute("SELECT 1 -- one\\n; SELECT x FROM v -- two").fetchall()
+            assert rows == [(2,), (3,)]
+    """)
+    assert_killed(found)
+
+
+def test_a_view_whose_rows_nobody_gets_is_not_judged(mutate):
+    found = mutate("""
+        def test_it(con):
+            con.execute("SELECT x FROM v; SELECT 1")
+    """)
+    assert not [e for e in found.json["recorded"] if e["view"]]
+
+
+def test_result_columns_keep_their_names(mutate):
+    found = mutate("""
+        def test_it(con):
+            rows = con.execute("SELECT sum(x), x + 1, count(y) FROM t WHERE x = 1 GROUP BY ALL")
+            assert [c[0] for c in rows.description] == ["sum(x)", "(x + 1)", "count(y)"]
+    """)
+    (entry,) = found.json["recorded"]
+    verdicts = {m["change"]: m["verdict"] for m in entry["mutants"]}
+    assert verdicts["sum() -> avg()"] == verdicts["count(x) -> count(*)"] == "survived"
+
+
+# --- views ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "rows = con.execute('SELECT x FROM v').fetchall()",
+        "rows = con.execute('SELECT V.x FROM memory.main.V').fetchall()",
+        "rows = con.execute('SELECT q.a FROM v AS q(a)').fetchall()",
+        "rows = con.execute('WITH v AS (SELECT x + 1 AS x FROM v) SELECT x - 1 FROM v').fetchall()",
+        "rows = con.table('v').fetchall()",
+        "rows = con.view('main.v').filter('v.x > 0').fetchall()",
+        "rows = con.sql('SELECT x FROM v'); con.sql('SHOW TABLES').fetchall(); rows = rows.fetchall()",
+        "con.execute('CREATE TABLE new AS FROM v'); rows = con.table('new').fetchall()",
+        "con.execute('CREATE TABLE new AS SELECT * FROM v; SELECT 1').fetchall(); rows = con.table('new').fetchall()",
+        "con.execute('DELETE FROM t WHERE x NOT IN (FROM v)'); rows = con.sql('SELECT x FROM t').fetchall()",
+        "con.execute('PREPARE p AS SELECT x FROM v'); rows = con.execute('EXECUTE p').fetchall()",
+        "con.begin(); rows = con.cursor().execute('SELECT x FROM v').fetchall(); con.rollback()",
+        "con.begin(); con.execute('SELECT 1'); rows = con.execute('FROM v').fetchall(); con.rollback()",
+        "con.execute('CREATE TEMP VIEW u AS SELECT x FROM v'); rows = con.execute('FROM u').fetchall()",
+        "con.execute('CREATE VIEW u(a) AS SELECT x FROM v'); rows = con.execute('SELECT a FROM u').fetchall()",
+        "con.execute('CREATE SCHEMA s; CREATE VIEW s.v AS SELECT 7 AS x WHERE 2 > 1; USE s')\n"
+        "assert con.execute('SELECT x FROM v').fetchall() == [(7,)]\n"
+        "rows = con.execute('SELECT x FROM main.v').fetchall()",
+    ],
+)  # fmt: skip
+def test_each_way_to_read_a_view_gets_the_change(mutate, body):
+    assert_killed(mutate(reads_v(body)))
+
+
+def test_the_catalog_and_the_database_stay_as_they_were(mutate, pytester):
+    found = mutate(
+        """
+        def test_it(request):
+            con = request.config.con
+            assert con.execute("SELECT x FROM kept").fetchall() == [(2,)]
+            listed = con.execute("SELECT view_name, temporary, sql FROM duckdb_views() WHERE NOT internal")
+            assert listed.fetchall() == [("kept", False, request.config.sql)]
+    """,
+        conftest="""
+import duckdb
+
+def pytest_configure(config):
+    config.con = duckdb.connect()
+    config.con.execute("CREATE TABLE t AS SELECT unnest([1, 2]) AS x")
+    config.con.execute("CREATE VIEW kept AS SELECT x FROM t WHERE x > 1")
+    config.sql = "CREATE VIEW kept AS SELECT x FROM t WHERE (x > 1);"
+
+def pytest_unconfigure(config):
+    rows = config.con.execute("SELECT x FROM kept").fetchall()
+    views = config.con.execute("SELECT sql FROM duckdb_views() WHERE NOT internal").fetchall()
+    query = config.con.execute("SELECT x FROM t WHERE x > 1").fetchall()
+    assert (rows, views, query) == ([(2,)], [(config.sql,)], [(2,)])
+    print("as it was")
+""",
+    )
+    assert_killed(found, view="main.kept")
+    assert "as it was" in found.result.stdout.str()
+
+
+def test_views_that_share_a_name_are_changed_apart(mutate):
+    found = mutate("""
+        def test_it(con):
+            con.execute("CREATE SCHEMA s")
+            con.execute("CREATE TABLE s.r AS FROM t")
+            con.execute("CREATE VIEW s.v AS SELECT x FROM r WHERE x < 2")
+            con.execute("CREATE VIEW s.u AS SELECT x FROM v")
+            assert con.execute("SELECT x FROM s.u").fetchall() == [(1,)]
+            con.execute("CREATE TEMP VIEW v AS SELECT x FROM t WHERE x = 3")
+            assert con.execute("SELECT x FROM v").fetchall() == [(3,)]
+            assert len(con.execute("SELECT x FROM memory.main.v").fetchall()) > 0
+    """)
+    assert found.verdicts(view="s.v")["drop WHERE"] == "killed"
+    assert found.verdicts(view="temp.v")["drop WHERE"] == "killed"
+    assert set(found.verdicts(view="main.v").values()) == {"survived"}
+
+
+def test_a_read_only_database(mutate):
+    found = mutate("""
+        import duckdb
+
+        def test_it(tmp_path):
+            file = str(tmp_path / "a.db")
+            with duckdb.connect(file) as con:
+                con.execute("CREATE VIEW kept AS SELECT x FROM range(1, 4) r(x) WHERE x > 1")
+            with duckdb.connect(file, read_only=True) as con:
+                assert con.execute("SELECT x FROM kept").fetchall() == [(2,), (3,)]
+    """)
+    assert_killed(found, view="main.kept")
+
+
+def test_a_view_made_again_in_the_test_is_the_new_one(mutate):
+    found = mutate("""
+        def test_it(con):
+            assert (3,) in con.execute("SELECT x FROM v").fetchall()
+            con.execute("CREATE OR REPLACE VIEW v AS SELECT 5 AS x WHERE 2 > 1")
+            assert con.execute("SELECT x FROM v").fetchall() == [(5,)]
+    """)
+    first, second = [e for e in found.json["recorded"] if e["view"] == "main.v"]
+    assert [m["verdict"] for m in first["mutants"]] == ["survived", "survived", "killed"]
+    assert {m["change"]: m["verdict"] for m in second["mutants"]}["> -> ="] == "killed"
+
+
+# --- what is not judged -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("body", "reason"),
+    [
+        ("con.execute('PIVOT v ON x USING count(*)').fetchall()", "such as a PIVOT"),
+        ("con.execute('PIVOT w ON x USING count(*)').fetchall()", "such as a PIVOT"),
+        ("con.execute(\"FROM query_table('v')\").fetchall()", "such as a PIVOT"),
+        (
+            "con.execute('CREATE MACRO m() AS TABLE FROM w'); con.sql('FROM m()').fetchall()",
+            "through a macro",
+        ),
+        (
+            "rows = con.execute('CREATE OR REPLACE VIEW v AS SELECT 5 AS x; SELECT x FROM v')\n"
+            "            assert rows.fetchall() == [(5,)]",
+            "may have changed before reading it",
+        ),
+        (
+            "con.execute('SELECT 1'); con.sql('SELECT x FROM v').fetchall",
+            "could not be recorded: ResourceInUse",
+        ),
+        ("con.execute('SELECT main.v.x FROM main.v').fetchall()", "writes the same query"),
+        ("con.execute(\"COPY t TO 'v.csv' -- not v\")", None),
+    ],
+)
+def test_a_view_that_may_be_read_unchanged_does_not_survive(mutate, body, reason):
+    found = mutate(f"""
+        def test_it(con):
+            assert (3,) in con.execute("SELECT x FROM v").fetchall()
+            {body}
+    """)
+    verdicts = found.verdicts(view="main.v")
+    if reason is None:
+        assert verdicts["drop WHERE"] == "survived"
+        return
+    assert verdicts["drop WHERE"] == "not judged"
+    assert verdicts["> -> ="] == ("not judged" if "same query" in reason else "killed")
+    assert any(reason in r for r in found.reasons(view="main.v") if r)
+    assert reason in found.text
+
+
+def test_a_way_that_only_a_mutant_takes_is_watched_too(mutate):
+    found = mutate("""
+        def test_it(con):
+            if (1,) in con.execute("SELECT x FROM v").fetchall():
+                con.execute("SELECT 1")
+                con.sql("SELECT x FROM v").fetchall
+    """)
+    assert found.verdicts(view="main.v") == dict.fromkeys(OF_V, "not judged")
+
+
+def test_a_test_that_only_reads_the_view_unseen_counts_too(mutate):
+    found = mutate("""
+        def test_seen(con):
+            assert (3,) in con.execute("SELECT x FROM v").fetchall()
+
+        def test_unseen(con):
+            assert con.execute("PIVOT v ON x USING count(*)").fetchall() == [(1, 1)]
+    """)
+    assert found.verdicts(view="main.v") == {
+        "drop WHERE": "not judged",
+        "> -> >=": "not judged",
+        "> -> =": "killed",
+    }
+    assert "::test_unseen" in found.text.partition("Not judged")[2]
+
+
+def test_a_result_kept_between_tests_is_not_judged(mutate):
+    found = mutate("""
+        import functools
+
+        @functools.cache
+        def rows():
+            import duckdb
+            return duckdb.connect().execute("SELECT x FROM range(3) r(x) WHERE x < 1").fetchall()
+
+        def test_it(con):
+            assert rows() == [(0,)]
+            con.execute("SELECT 2 AS b")
+    """)
+    query = "SELECT x FROM range(3) r(x) WHERE x < 1"
+    assert set(found.verdicts(sql=query).values()) == {"not judged"}
+    assert "it did not run the query again" in found.text
+    assert found.json["score"] is None
+    assert "Score: none" in found.text
+
+
+def test_fixtures_of_every_scope_are_new_for_each_mutant(mutate):
+    found = mutate("""
+        import duckdb
+        import pytest
+
+        @pytest.fixture(scope="session")
+        def shared():
+            con = duckdb.connect()
+            con.execute("CREATE TABLE t AS SELECT unnest([1, 2]) AS x")
+            con.execute("CREATE VIEW v AS SELECT x FROM t WHERE x > 1")
+            return con
+
+        def test_writes(shared):
+            shared.execute("INSERT INTO t SELECT x + 5 FROM v")
+            assert shared.execute("SELECT count(*) FROM v").fetchone() == (2,)
+
+        def test_reads(shared):
+            assert shared.execute("SELECT x FROM t").fetchall() == [(1,), (2,), (7,)]
+            assert shared.execute("SELECT count(*) FROM v").fetchone() == (2,)
+    """)
+    assert_killed(found)
+
+
+def test_what_a_change_leaves_behind_does_not_count(mutate):
+    found = mutate("""
+        import duckdb
+
+        con = duckdb.connect()
+        con.execute("CREATE TABLE log (x INTEGER)")
+
+        def test_it():
+            con.execute("INSERT INTO log SELECT 1 WHERE 2 < 1")
+            rows = con.execute("SELECT x FROM range(3) r(x) WHERE x > 2").fetchall()
+            con.executemany("INSERT INTO log VALUES (?)", rows or [[None]])
+            assert con.execute("SELECT count(x) FROM log").fetchone() == (0,)
+    """)
+    query = "SELECT x FROM range(3) r(x) WHERE x > 2"
+    assert set(found.verdicts(sql=query).values()) == {"not judged"}
+    assert "a change left something behind" in found.text
+
+
+def test_a_failed_test_does_not_keep_its_database_open(pytester):
+    pytester.makepyfile("""
+        from pathlib import Path
+        import duckdb
+
+        def test_it():
+            Path("fixed.db").unlink(missing_ok=True)
+            con = duckdb.connect("fixed.db")
+            con.execute("CREATE TABLE t AS SELECT unnest([1, 2, 3]) AS x")
+            assert con.execute("SELECT x FROM t WHERE x > 1").fetchall() == [(2,), (3,)]
+            con.close()
+    """)
+    # In this process pytester itself would keep every error.
+    result = pytester.runpytest_subprocess("--duckmut")
+    result.stdout.fnmatch_lines(["Score: 100.0%, 3 of 3 changes were noticed", "     3  killed *"])
+
+
+def test_recording_does_not_keep_a_failed_tests_database_open(pytester):
+    pytester.makepyfile("""
+        import gc
+        import duckdb
+
+        def test_fails():
+            con = duckdb.connect("kept.db")
+            con.execute("SELECT 1").fetchall()
+            con.execute("SELECT nothing")
+
+        def test_other_settings():
+            gc.collect()
+            duckdb.connect("kept.db", read_only=True)
+    """)
+    pytester.runpytest_subprocess("-p", "no:duckmut").assert_outcomes(passed=1, failed=1)
+    pytester.runpytest_subprocess("--duckmut").assert_outcomes(passed=1, failed=1)
+
+
+@pytest.mark.parametrize("scope", ["function", "module"])
+def test_a_broken_fixture_is_not_a_kill(mutate, scope):
+    found = mutate(f"""
+        import duckdb
+        import pytest
+
+        made = []
+
+        @pytest.fixture(scope="{scope}")
+        def breaks():
+            made.append(1)
+            assert len(made) not in (4, 5)  # the first two mutants
+
+        def test_it(request):
+            request.getfixturevalue("breaks")
+            duckdb.connect().execute("SELECT x FROM range(3) r(x) WHERE x < 1").fetchall()
+    """)
+    entry = found.entry(sql="SELECT x FROM range(3) r(x) WHERE x < 1")
+    assert [m["verdict"] for m in entry["mutants"]] == ["not judged", "not judged", "survived"]
+    assert entry["mutants"][0]["reason"] == "a fixture, setUp or tearDown failed"
+
+
+def test_a_broken_set_up_is_not_a_kill(mutate):
+    found = mutate("""
+        import unittest
+        import duckdb
+
+        class Test(unittest.TestCase):
+            made = []
+
+            def setUp(self):
+                self.made.append(1)
+                assert len(self.made) != 4  # the first mutant
+
+            def test_it(self):
+                duckdb.connect().execute("SELECT x FROM range(3) r(x) WHERE x < 1").fetchall()
+    """)
+    entry = found.entry(sql="SELECT x FROM range(3) r(x) WHERE x < 1")
+    assert [m["verdict"] for m in entry["mutants"]] == ["not judged", "survived", "survived"]
+
+
+def test_a_crash_of_the_plugin_is_not_a_verdict(mutate, monkeypatch):
+    change = importlib.import_module("pytest_duckmut.change")
+
+    def broken(self, call):
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr(change.Change, "changed", broken)
+    found = mutate(reads_v("rows = con.execute('SELECT x FROM v').fetchall()"))
+    assert set(found.verdicts(view="main.v").values()) == {"not judged"}
+    assert found.reasons(view="main.v") == {"could not be recorded: RuntimeError: a bug"}
+
+
+def test_an_interrupt_stops_the_run_and_the_rest_is_not_judged(pytester):
+    pytester.makeconftest(CONFTEST)
+    pytester.makepyfile("""
+        runs = []
+
+        def test_it(con):
+            rows = con.execute("SELECT x FROM v").fetchall()
+            runs.append(1)
+            if len(runs) == 5:
+                raise KeyboardInterrupt
+            assert rows == [(2,), (3,)]
+    """)
+    out = pytester.path / "out.json"
+    result = pytester.runpytest_inprocess(
+        "--duckmut", "--duckmut-json", str(out), "--pdb", no_reraise_ctrlc=True
+    )
+    assert result.ret == pytest.ExitCode.INTERRUPTED
+    found = Found(result, out)
+    assert set(found.verdicts(view="main.v").values()) == {"not judged"}
+    assert "the run was stopped" in found.text
+
+
+def test_a_test_that_fails_the_second_time_is_named_and_left_out(mutate):
+    found = mutate("""
+        runs = []
+
+        def test_flaky(con):
+            runs.append(1)
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+            assert len(runs) != 2
+
+        def test_steady(con):
+            assert (3,) in con.execute("SELECT x FROM v").fetchall()
+    """)
+    assert list(found.left_out) == ["test_flaky"]
+    assert "::test_flaky: it does not pass a second time with nothing changed" in found.text
+    assert found.verdicts(view="main.v")["drop WHERE"] == "survived"
+    assert "1 more read it but were left out" in found.text
+
+
+def test_a_suite_that_fails_unchanged_says_so(mutate):
+    found = mutate(
+        """
+        def test_fails(con):
+            assert con.execute("SELECT x FROM v").fetchall() == []
+
+        def test_passes(con):
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+    """,
+        passed=1,
+        failed=1,
+    )
+    assert found.result.ret == pytest.ExitCode.TESTS_FAILED
+    assert "THE SUITE FAILS WITH NOTHING CHANGED: 1 failed" in found.text
+    assert found.left_out == {"test_fails": "it does not pass with nothing changed"}
+    assert_killed(found)
+
+
+# --- threads ----------------------------------------------------------------------------
+
+
+BY_K = "SELECT k FROM big WHERE i >= 0 GROUP BY k"
+
+
+@pytest.mark.parametrize("config", ["", "config={'threads': 8}"])
+def test_verdicts_do_not_depend_on_the_order_that_threads_give(mutate, pytester, config):
+    (pytester.path / "big.py").write_text(f"""
+import duckdb
+
+def big():
+    con = duckdb.connect({config})
+    con.execute("CREATE TABLE big AS SELECT i, i % 50000 AS k FROM range(1000000) t(i)")
+    return con
+""")
+    suite = """
+        from big import big
+
+        runs = []
+
+        def test_it():
+            con = big()
+            rows = con.execute("SELECT k FROM big WHERE i >= 0 GROUP BY k").fetchall()
+            assert len(rows) == 50000
+            runs.append(1)
+            assert len(runs) == 1 or rows[0][0] % 2 == 0
+            with open("orders.txt", "a") as file:
+                file.write(f"{hash(tuple(rows))}\\n")
+    """
+    orders = set()
+    for _ in range(4):
+        (pytester.path / "orders.txt").unlink(missing_ok=True)
+        found = mutate(suite)
+        assert found.verdicts(sql=BY_K) == {
+            "drop WHERE": "survived",
+            ">= -> >": "killed",  # without the row with 0, the first row is another
+            ">= -> =": "killed",
+        }
+        orders |= set((pytester.path / "orders.txt").read_text().split()[1:])
+    assert len(orders) == 1
+
+
+def test_a_test_that_needs_threads_is_left_out(mutate):
+    found = mutate("""
+        def test_sets(con):
+            con.execute("SET threads = 3")
+            assert con.execute("SELECT current_setting('threads')").fetchone() == (3,)
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+
+        def test_does_not_look(con):
+            con.execute("SET threads = 3")
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+    """)
+    assert found.left_out == {
+        "test_sets": "it does not pass a second time with nothing changed, on one DuckDB thread"
+    }
+    assert_killed(found)
+
+
+def test_threads_set_after_a_relation_was_made(mutate, pytester):
+    mutate("""
+        def test_it(con):
+            rows = con.sql("SELECT current_setting('threads') FROM v")
+            con.execute("PRAGMA threads = 3")
+            with open("log.txt", "a") as file:
+                file.write(f"{rows.fetchall()[0][0]} ")
+    """)
+    assert set((pytester.path / "log.txt").read_text().split()[1:]) == {"1"}
+
+
+@pytest.mark.parametrize("state", ["pass", "con.begin()", "abort(con)", "pending(con)"])
+def test_threads_are_put_back_and_the_suites_own_run_keeps_them(mutate, pytester, state):
+    (pytester.path / "kept.py").write_text("""
+import duckdb
+
+def threads(con):
+    return con.cursor().execute("SELECT current_setting('threads')").fetchone()[0]
+
+def abort(con):
+    con.begin()
+    try:
+        con.execute("SELECT 1 / 0, error('no')")
+    except duckdb.Error:
+        pass
+
+def pending(con):
+    con.execute("FROM range(1000000)").fetchone()
+
+shared = duckdb.connect(config={"threads": 5})
+other = duckdb.connect(config={"threads": 6})  # only ever used through cursors
+duckdb.execute("SET threads = 7")
+file = duckdb.connect("kept.db")
+file.execute("SET threads = 4")
+same = duckdb.connect("kept.db")
+same.execute("SELECT 1")
+read = duckdb.connect(config={"threads": 3})
+closed = duckdb.connect()
+closed.execute("SELECT 1")
+closed.close()
+ASKS = "SELECT current_setting('threads')"
+made = [read.sql(ASKS), duckdb.sql(ASKS)]  # nothing else is called to read them
+""")
+    conftest = (
+        CONFTEST
+        + f"""
+import kept
+from kept import abort, pending
+
+def now():
+    numbers = [r.fetchall()[0][0] for r in kept.made]
+    return numbers + [kept.threads(c) for c in (kept.shared, kept.other, kept.file)]
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtestloop(session):
+    con = kept.shared
+    {state}
+    try:
+        return (yield)
+    finally:
+        with open("after.txt", "w") as file:
+            file.write(str(now()))
+
+@pytest.fixture(autouse=True)
+def log():
+    yield
+    with open("log.txt", "a") as file:
+        file.write(str(now()) + "\\n")
+"""
+    )
+    mutate(
+        """
+        import duckdb
+        import kept
+
+        def test_it(con):
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+            assert kept.other.cursor().execute("SELECT 1").fetchall()
+            assert duckdb.execute("SELECT 1").fetchall()
+            duckdb.connect("kept.db").execute("SELECT 1")
+    """,
+        conftest=conftest,
+    )
+    lines = (pytester.path / "log.txt").read_text().splitlines()
+    assert lines[0] == "[3, 7, 5, 6, 4]"
+    assert set(lines[1:]) == {"[1, 1, 1, 1, 1]"}
+    assert (pytester.path / "after.txt").read_text() == "[3, 7, 5, 6, 4]"
+
+
+# --- names and lines --------------------------------------------------------------------
+
+
+def test_a_view_over_a_temporary_file_keeps_its_names(mutate):
+    suite = """
+        import duckdb
+
+        def test_it(tmp_path):
+            file = tmp_path / "a.parquet"
+            con = duckdb.connect()
+            con.execute(f"COPY (SELECT unnest([1, 2, 3]) AS x) TO '{file}'")
+            con.execute(f"CREATE VIEW f AS SELECT x FROM '{file}' WHERE x > 1")
+            assert con.execute("SELECT x FROM f").fetchall() == [(2,), (3,)]
+            assert con.execute(f"SELECT x FROM '{file}' WHERE x < 2").fetchall() == [(1,)]
+            file.unlink()  # so that no later run can read this one's
+    """
+    runs = [mutate(suite), mutate(suite)]
+    names = [[m["name"] for e in r.json["recorded"] for m in e["mutants"]] for r in runs]
+    assert names[0] == names[1] and len(names[0]) == 6
+    assert_killed(runs[0], view="main.f")
+    assert runs[0].json["counts"] == {"killed": 6}
+
+
+def test_one_view_over_two_temporary_files_is_one_view(mutate):
+    found = mutate("""
+        import duckdb
+
+        def reads(tmp_path):
+            con = duckdb.connect()
+            con.execute(f"COPY (SELECT unnest([1, 2, 3]) AS x) TO '{tmp_path}/a.parquet'")
+            con.execute(f"CREATE VIEW f AS SELECT x FROM '{tmp_path}/a.parquet' WHERE x > 1")
+            return con.execute("SELECT x FROM f").fetchall()
+
+        def test_one(tmp_path):
+            assert len(reads(tmp_path)) == 2
+
+        def test_two(tmp_path):
+            assert (2,) in reads(tmp_path)
+    """)
+    assert len(found.entry(view="main.f")["tests"]) == 2
+    assert_killed(found, view="main.f")
+
+
+def test_two_temporary_folders_in_one_query_stay_apart(mutate):
+    found = mutate(
+        """
+        import duckdb
+        import pytest
+
+        @pytest.mark.parametrize("twice", [False, True])
+        def test_it(tmp_path_factory, twice):
+            con = duckdb.connect()
+            one, two = (tmp_path_factory.mktemp("a") for _ in range(2))
+            two = one if twice else two
+            con.execute(f"COPY (SELECT 1 AS x) TO '{one}/a.parquet'")
+            if not twice:
+                con.execute(f"COPY (SELECT 2 AS x) TO '{two}/a.parquet'")
+            query = f"FROM '{one}/a.parquet' a, '{two}/a.parquet' b SELECT a.x, b.x WHERE a.x < 2"
+            assert con.execute(query).fetchall() == [(1, 1 if twice else 2)]
+    """,
+        passed=2,
+    )
+    assert not found.left_out
+    assert len(found.json["recorded"]) == 2
+
+
+VIEW = """-- The rows that count.
+CREATE VIEW kept AS
+SELECT * EXCLUDE (y, x), x AS z
+FROM t
+WHERE x > 1
+  AND y < 90;
+"""
+READS_KEPT = """
+        from pathlib import Path
+
+        def test_it(con):
+            con.execute({})
+            assert con.execute("SELECT z FROM kept").fetchall() == [(2,), (3,)]
+"""
+
+
+@pytest.mark.parametrize(("copies", "file", "line"), [(1, "sql/a.sql", 6), (2, None, 4)])
+def test_a_view_names_its_line_and_sql_file(mutate, pytester, copies, file, line):
+    pytester.mkdir("sql")
+    pytester.mkdir("build")
+    for name in [*["sql/a.sql", "sql/b.sql"][:copies], "build/a.sql"]:
+        (pytester.path / name).write_text("SELECT 1;\n" + VIEW)
+    found = mutate(READS_KEPT.format("Path('sql/a.sql').read_text()"))
+    entry = found.entry(view="main.kept")
+    lines = {m["change"]: m["line"] for m in entry["mutants"]}
+    assert entry["file"] == file
+    assert (lines["> -> >="], lines["< -> <="]) == (line, line + 1)
+    where = f"{file}:{line + 1}" if file else f"line {line + 1}"
+    assert f"  {where}: < -> <=  [" in found.text
+
+
+def test_two_statements_for_one_view_give_no_line(mutate):
+    found = mutate(
+        """
+        import duckdb
+        import pytest
+
+        @pytest.mark.parametrize("space", [" ", "\\n"])
+        def test_it(space):
+            con = duckdb.connect()
+            con.execute(f"CREATE VIEW v AS{space}SELECT 1 AS x WHERE 1 < 2")
+            assert con.execute("SELECT x FROM v").fetchall() == [(1,)]
+    """,
+        passed=2,
+    )
+    assert {m["line"] for m in found.entry(view="main.v")["mutants"]} == {None}
+
+
+def test_a_view_with_exclude_has_its_line(mutate):
+    found = mutate("""
+        import duckdb
+
+        def test_it():
+            con = duckdb.connect()
+            con.execute("CREATE TABLE t AS SELECT 1 AS x, 2 AS a, 3 AS b, 4 AS c, 5 AS d")
+            for order in ("a, b, c, d", "d, c, b, a"):
+                name = "v_" + order[0]
+                con.execute(f"CREATE VIEW {name} AS\\nSELECT * EXCLUDE ({order}) FROM t WHERE x < 2")
+                assert con.execute(f"SELECT x FROM {name}").fetchall() == [(1,)]
+    """)
+    for view in ("main.v_a", "main.v_d"):
+        assert {m["line"] for m in found.entry(view=view)["mutants"]} == {2}
+
+
+def test_a_line_that_is_not_known_is_left_out(mutate):
+    suite = """
+        def test_relation(con):
+            con.sql("SELECT x FROM t WHERE x > 1").create_view("made")
+            con.execute("SELECT x FROM made")
+    """
+    found = mutate(suite)
+    assert {m["line"] for m in found.entry(view="main.made")["mutants"]} == {None}
+    assert "  line unknown: drop WHERE  [" in found.text
+    again = mutate(suite)  # DuckDB gives the relation another name
+    names = [[m["name"] for m in f.entry(view="main.made")["mutants"]] for f in (found, again)]
+    assert names[0] == names[1]
+
+
+# --- options ----------------------------------------------------------------------------
+
+TWO = """
+        def test_it(con):
+            assert con.execute("SELECT x FROM w").fetchall() == [(2,)]
+            assert con.execute("SELECT x FROM t WHERE x = 1").fetchall() == [(1,)]
+"""
+
+
+def judged(found):
+    return {
+        (e["view"] or e["sql"], m["change"])
+        for e in found.json["recorded"]
+        for m in e["mutants"]
+        if "verdict" in m
+    }
+
+
+def test_only_limits_the_run(mutate):
+    everything = mutate(TWO)
+    assert {what for what, _ in judged(mutate(TWO, "--duckmut-only=W"))} == {"main.w"}
+    of_v = {("main.v", change) for change in OF_V}
+    assert judged(mutate(TWO, "--duckmut-only=V")) == of_v
+    assert judged(mutate(TWO, "--duckmut-only=main.v")) == of_v
+    name = everything.entry(view="main.w")["mutants"][0]["name"]
+    both = judged(mutate(TWO, "--duckmut-only", name, "--duckmut-only", "from t"))
+    assert {what for what, _ in both} == {"main.w", "SELECT x FROM t WHERE x = 1"}
+    assert len(both) == 1 + len(everything.entry(sql="SELECT x FROM t WHERE x = 1")["mutants"])
+    nothing = mutate(TWO, "--duckmut-only=nope")
+    assert not judged(nothing)
+    assert "no recorded view, mutant or query matches 'nope'" in nothing.text
+
+
+def test_the_score_sets_the_exit_status(mutate):
+    weak = "def test_it(con):\n    assert (3,) in con.execute('SELECT x FROM v').fetchall()"
+    assert mutate(weak).result.ret == 0
+    assert mutate(weak, "--duckmut-fail-under=33").result.ret == 0
+    failed = mutate(weak, "--duckmut-fail-under=34")
+    assert failed.result.ret == pytest.ExitCode.TESTS_FAILED
+    assert "FAILED: the score is under --duckmut-fail-under=34" in failed.text
+    assert mutate(weak, "--duckmut-only=nope", "--duckmut-fail-under=0").result.ret == 1
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        (["--duckmut", "--duckmut-record"], "do not go together"),
+        (["--duckmut-only=v"], "--duckmut-only needs --duckmut"),
+        (["--duckmut-record", "--duckmut-timeout=1"], "--duckmut-timeout needs --duckmut"),
+        (["--duckmut-fail-under=0"], "--duckmut-fail-under needs --duckmut"),
+        (["--duckmut", "--duckmut-fail-under=101"], "invalid percentage value"),
+        (["--duckmut", "--duckmut-timeout=0"], "invalid seconds value"),
+    ],
+)
+def test_a_wrong_use_of_the_options_is_explained(pytester, options, message):
+    result = pytester.runpytest_inprocess(*options)
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    assert message in result.stderr.str()
+
+
+# --- the suite's own results ------------------------------------------------------------
+
+
+def test_reruns_stay_out_of_the_suites_own_results(mutate, pytester):
+    found = mutate(
+        """
+        import unittest
+        import warnings
+
+        import duckdb
+        import pytest
+
+        @pytest.mark.filterwarnings("default")
+        def test_warns(con, record_property, record_testsuite_property):
+            warnings.warn("only once")
+            record_testsuite_property("b", 2)
+            record_property("a", 1)
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+
+        class TestClass:
+            def test_method(self, con):
+                assert not hasattr(self, "used")
+                self.used = True
+                assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+
+        class TestCase(unittest.TestCase):
+            def setUp(self):
+                self.con = duckdb.connect()
+
+            def test_parts(self):
+                rows = self.con.execute("SELECT x FROM range(3) r(x) WHERE x < 1").fetchall()
+                with self.subTest("part"):
+                    self.assertEqual(rows, [(0,)])
+    """,
+        "--junitxml=junit.xml",
+        conftest=CONFTEST
+        + """
+def pytest_sessionfinish(session):
+    print("properties:", [item.user_properties for item in session.items])
+""",
+        passed=3,
+        warnings=2,  # the other is about record_property
+    )
+    assert found.json["counts"] == {"killed": 6}
+    assert "properties: [[('a', 1)], [], []]" in found.result.stdout.str()
+    assert found.left_out == {}
+    pytester.runpytest_inprocess("--junitxml=plain.xml")
+    with_, without = (
+        [
+            (case.tag, case.get("name"), case.get("tests"), case.get("failures"))
+            for case in ElementTree.parse(pytester.path / name).getroot().iter()
+        ]
+        for name in ("junit.xml", "plain.xml")
+    )
+    assert with_ == without
