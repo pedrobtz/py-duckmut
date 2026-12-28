@@ -1,0 +1,52 @@
+[project]
+name = "pytest-duckmut"
+version = "0.1.0.dev0"
+description = "Mutation testing for queries that run on DuckDB, as a pytest plugin."
+readme = "README.md"
+authors = [{ name = "pedrobtz" }]
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "duckdb>=1.4",
+    "pytest>=8.0",
+]
+keywords = ["duckdb", "mutation-testing", "pytest", "sql", "testing"]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Framework :: Pytest",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Database",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/pedrobtz/py-duckmut"
+Issues = "https://github.com/pedrobtz/py-duckmut/issues"
+Changelog = "https://github.com/pedrobtz/py-duckmut/blob/main/CHANGELOG.md"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+exclude = [".agents", ".github", "CLAUDE.md", "uv.lock", ".python-version"]
+
+[dependency-groups]
+dev = ["ruff>=0.6"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]  # line length is the formatter's job
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra"]
+filterwarnings = ["error"]
