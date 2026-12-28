@@ -189,8 +189,10 @@ class Suite:
         return found
 
     def as_text(self, item: pytest.Item) -> str:
-        asked = "\n".join(f"# {sql}" for sql in self.asked[item.name])
-        return f"{inspect.getsource(item.function).rstrip()}\n\n# It asks:\n{asked}"
+        """The test's code, and what it asks if a helper function writes the SQL."""
+        code = inspect.getsource(item.function).rstrip()
+        asked = "" if "select " in code else "\n\n# It asks:"
+        return code + "".join([asked, *(f"\n# {sql}" for sql in self.asked[item.name] if asked)])
 
 
 def judge_all(suite: Suite, parts: Path) -> None:
