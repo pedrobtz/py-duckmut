@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-import datetime
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import duckdb
 
 TIME_LIMIT = 5.0  # seconds, for one query of one test
-CONFIG = {"threads": 2, "memory_limit": "1GB", "max_temp_directory_size": "0GB"}
+# One thread, or rows without an ORDER BY come in a different order on each run.
+CONFIG = {"threads": 1, "memory_limit": "1GB", "max_temp_directory_size": "0GB"}
 
 
 @dataclass(frozen=True)
@@ -80,8 +81,6 @@ def plain(value: Any) -> Any:
         return float(f"{value:.10g}") + 0.0  # -0.0 is 0.0
     if isinstance(value, list | tuple):
         return tuple(plain(v) for v in value)
-    if isinstance(value, dict):
-        return tuple((k, plain(v)) for k, v in value.items())
     return value
 
 
@@ -94,10 +93,44 @@ def same_rows(got: list[tuple], expected: list[tuple], ordered: bool) -> bool:
 
 def literal(value: Any) -> str:
     """A value as someone would write it in a list of expected rows."""
-    if isinstance(value, datetime.date):
-        return f"'{value}'"
-    return "NULL" if value is None else repr(value)
+    if isinstance(value, bool) or value is None:
+        return {True: "true", False: "false", None: "NULL"}[value]
+    if isinstance(value, int | float | Decimal):
+        return str(value)
+    return "'" + str(value).replace("'", "''") + "'"
 
 
-def rows_as_text(rows: list[tuple]) -> str:
-    return "\n".join(f"({', '.join(map(literal, row))})" for row in rows) or "(no rows)"
+@dataclass(frozen=True)
+class RowTest:
+    """Load the fixtures, run the query, compare the rows."""
+
+    name: str
+    fixtures: str  # SQL that fills the tables
+    expected: list[tuple]
+    ordered: bool = False  # whether the test checks the order
+
+    def as_text(self) -> Test:
+        rows = [f"({', '.join(map(literal, row))})" for row in self.expected] or ["(no rows)"]
+        note = "-- compared in this order" if self.ordered else "-- compared in any order"
+        return Test(self.name, self.fixtures, "\n".join([*rows, note]))
+
+
+def row_query(
+    set_: str, name: str, sql: str, schema: str, tests: list[RowTest], limit: float = TIME_LIMIT
+) -> Query:
+    """A query whose tests are all RowTests, each with a database of its own."""
+    cons = [duckdb.connect(config=CONFIG) for _ in tests]
+    for con, test in zip(cons, tests, strict=True):
+        con.execute(schema + test.fixtures)
+
+    def check(con: duckdb.DuckDBPyConnection, test: RowTest, mutant: str) -> bool:
+        return same_rows(con.execute(mutant).fetchall(), test.expected, test.ordered)
+
+    def judge(mutant: str) -> dict[str, str]:
+        outcomes = {}
+        for con, test in zip(cons, tests, strict=True):
+            with time_limit(con, limit):
+                outcomes[test.name] = outcome(partial(check, con, test, mutant))
+        return outcomes
+
+    return Query(set_, name, sql, schema, [t.as_text() for t in tests], cons[0], judge)
