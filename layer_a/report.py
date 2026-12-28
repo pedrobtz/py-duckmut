@@ -93,6 +93,8 @@ def survivor(row: dict, query: dict) -> str:
         f"{row['operator']}, `{row['change']}`\n",
         "The change, in the query as DuckDB prints it:\n",
         code(row["diff"], "text"),
+        "Columns in the changed part, and whether they are known to be `NOT NULL`:\n",
+        "\n".join(f"- {c}" for c in row["columns"] or ["none"]) + "\n",
         "Original query:\n",
         code(numbered(query["sql"]), "text"),
         "Mutant, as DuckDB prints it:\n",
