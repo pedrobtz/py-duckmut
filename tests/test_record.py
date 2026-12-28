@@ -141,7 +141,7 @@ def test_the_originals_are_back_after_a_broken_conftest(pytester):
 @pytest.mark.parametrize(
     ("options", "message"),
     [
-        (["--duckmut-json", "x.json"], "--duckmut-json needs --duckmut-record"),
+        (["--duckmut-json", "x.json"], "--duckmut-json needs --duckmut or --duckmut-record"),
         (["--duckmut-record", "--duckmut-json", "no/x.json"], "no directory"),
         (["--duckmut-record", "--numprocesses", "2"], "pytest-xdist"),
     ],

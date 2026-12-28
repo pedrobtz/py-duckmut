@@ -4,11 +4,57 @@ A pytest plugin for mutation testing of queries that run on DuckDB. It
 reruns your tests against queries changed in one place, such as a join type,
 a comparison or a `DISTINCT`, and lists the changes that no test noticed.
 
-**Status: not usable yet.** The package is not on PyPI. So far
-`pytest --duckmut-record` lists the changes it could make and the tests that
-would have to notice them; it makes none. It needs DuckDB 2.x. See the
+**Status: early.** The package is not on PyPI. It needs DuckDB 2.x, and does not
+work with `pytest-xdist` yet. See the
 [design](https://github.com/pedrobtz/duckmut/blob/main/.agents/design.md) and
 [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md).
+
+## Use
+
+```sh
+pytest --duckmut
+```
+
+This runs your suite once and notes which queries each test runs and which views
+they read. Then it changes each query and view in one place at a time, reruns only
+the tests that read it, and reports what they noticed:
+
+```text
+view main.totals: 4 survived
+  sql/orders.sql:9: sum() -> avg()  [632e40555a5d]
+  sql/orders.sql:11: LEFT JOIN -> INNER JOIN  [7833aacd56fb]
+  sql/orders.sql:11: LEFT JOIN -> RIGHT JOIN  [a51d00522adb]
+  sql/orders.sql:11: LEFT JOIN -> FULL JOIN  [860629876a98]
+  Tests that read it and passed:
+    test_orders.py::test_totals
+
+Score: 33.3%, 2 of 6 changes were noticed
+     2  killed       a test failed
+     0  query error  a test failed because DuckDB raised an error
+     0  timeout      a test ran for too long, or out of memory
+     4  survived     every test passed
+```
+
+A change that survived is one that no test noticed. Here, every customer in the test
+data has exactly one order that counts, and every order has a customer, so neither the
+kind of join nor `sum` matters. With a customer who has no order, one who has two, and
+an order without a customer, all four would be noticed.
+
+The report also names the changes that could not be judged and the tests that had to
+be left out, with the reason. Your database and your tests' own results stay as they
+are.
+
+| Option | |
+| --- | --- |
+| `--duckmut-only NAME` | Judge only this view or this one change (the name in brackets), or else the queries that contain this text. Can be given more than once. |
+| `--duckmut-fail-under PERCENT` | Fail if the score is lower, or if nothing could be judged. Without it, survivors do not fail the run. |
+| `--duckmut-timeout SECONDS` | Stop a test that takes this much longer with a change than without. The default is 10. |
+| `--duckmut-json FILE` | Also write everything to a file. |
+| `--duckmut-record` | Instead of `--duckmut`: only list the changes. |
+
+Each change gets new fixtures of every scope, so a slow session fixture is slow once
+per change. Only the queries that run in a test's body are changed, not those of its
+fixtures; a view that the body reads is, wherever it was created.
 
 ## License
 

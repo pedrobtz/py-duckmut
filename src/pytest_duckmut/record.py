@@ -2,7 +2,8 @@
 
 DuckDB's methods are replaced by wrappers. During a test a wrapper only notes the
 text of the query and what the catalog says; the mutants are listed after the last
-test, on a connection of our own.
+test, on a connection of our own. When the tests run again, `change` says what a
+wrapper runs instead.
 """
 
 from __future__ import annotations
@@ -11,11 +12,12 @@ import functools
 import re
 import threading
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
+from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import duckdb
 
@@ -23,6 +25,9 @@ from pytest_duckmut.calls import _duckmut_wrapper
 from pytest_duckmut.columns import Ask, Schema, Table
 from pytest_duckmut.mutate import Mutant, mutants
 from pytest_duckmut.tree import parse, tables, unparse
+
+if TYPE_CHECKING:
+    from pytest_duckmut.change import Change
 
 RUNS_NOW = ("execute", "executemany")
 QUERIES = (*RUNS_NOW, "sql", "query", "from_query")
@@ -42,6 +47,7 @@ RAISED = "raised an error"
 NOT_LAST = "a SELECT that is not the last statement of its string"
 CHANGED = "a view that the same string may have changed before reading it"
 NOT_TEXT = "not given as text"
+NOT_CHANGED = "it may also read the view in a statement that duckmut cannot change, such as a PIVOT"
 
 SELECTS = ("SELECT", "MULTI")  # DuckDB makes several statements of a PIVOT
 # Statements after which a name still means what it did.
@@ -49,13 +55,20 @@ KEEP_NAMES = {"SELECT", "INSERT", "UPDATE", "DELETE", "MERGE_INTO", "EXPLAIN"}
 
 # Where the SELECT of a CREATE TABLE AS or an INSERT can start; creating a view reads nothing.
 STARTS = re.compile(r"\b(?:with|select|from)\b", re.I)
-READS_NOTHING = re.compile(
-    r"\s*create\s+(?:or\s+replace\s+)?(?:temp(?:orary)?\s+)?(?:view|macro|function)\b", re.I
-)
+COMMENTS = r"(?:\s|--[^\n]*(?:\n|$)|/\*.*?\*/)*"
+CREATE = r"\bcreate\s+(?:or\s+replace\s+)?(?:temp(?:orary)?\s+)?"
+READS_NOTHING = re.compile(rf"{COMMENTS}{CREATE}(?:view|macro|function)\b", re.I | re.S)
+CREATES_VIEW = re.compile(rf"{CREATE}view\b", re.I)
+CREATES = re.compile(rf"{CREATE}(?:view|macro|function)\b", re.I)
+# These can name a view, but read no rows from it.
+NO_ROWS = {
+    "ALTER", "ANALYZE", "ATTACH", "DETACH", "DROP", "LOAD", "PRAGMA", "SET", "TRANSACTION",
+    "VACUUM", "VARIABLE_SET",
+}  # fmt: skip
 
 NAME = r'(?:"(?:[^"]|"")*"|[^\s".,()]+)'
 VIEW = re.compile(
-    rf"CREATE (?:TEMP )?VIEW {NAME}(?:\.{NAME})*(?: \({NAME}(?:, {NAME})*\))? AS (.*?);?", re.S
+    rf"CREATE (?:TEMP )?VIEW {NAME}(?:\.{NAME})*(?: \(({NAME}(?:, {NAME})*)\))? AS (.*?);?", re.S
 )
 
 
@@ -69,6 +82,34 @@ def split_name(name: str) -> list[str]:
     return [p[1:-1].replace('""', '"') if p[0] == '"' else p for p in parts]
 
 
+class Passing:
+    """What a query's text has only in this run: pytest's temporary folders, which are new
+    for each run and test, and the random names that DuckDB gives to relations."""
+
+    def __init__(self, folder: Callable[[], Path | None]) -> None:
+        self.folder = folder  # pytest's own, or None as long as no test asked for one
+
+    @property
+    def pattern(self) -> re.Pattern:
+        relation = "(unnamed_relation)_[0-9a-f]{16}"
+        folder = self.folder()
+        if folder is None:
+            return re.compile(relation)
+        either = "|".join(re.escape(p) for p in {str(folder), folder.as_posix()})
+        # Next in the path comes a test's name with a number.
+        return re.compile(rf"{relation}|(?:{either})(?:[/\\]+([^/\\'\"]*?)\d*(?=[/\\'\"]|$))?")
+
+    def without(self, text: str) -> str:
+        return self.pattern.sub(lambda found: f"<{'/'.join(filter(None, found.groups()))}>", text)
+
+    def moved(self, sql: str, before: str, now: str) -> str:
+        """`sql` with what is only in the text `now`, if it has what was only in `before`."""
+        pattern = self.pattern
+        old, new = ([m[0] for m in pattern.finditer(text)] for text in (before, now))
+        places = dict(zip(old, new, strict=True))
+        return pattern.sub(lambda found: places[found[0]], sql)
+
+
 Name = tuple[str, ...]  # in a query, with or without a schema and database
 
 
@@ -76,6 +117,7 @@ Name = tuple[str, ...]  # in a query, with or without a schema and database
 class View:
     name: str  # as its author wrote it, with its schema
     sql: str  # its SELECT
+    columns: tuple[str, ...] = ()  # the names it gives its columns, if it does
 
 
 class Catalog:
@@ -91,7 +133,8 @@ class Catalog:
             found = VIEW.fullmatch(sql)
             shown = f"{'temp' if database == 'temp' else schema}.{name}"
             key = (database.lower(), schema.lower(), name.lower())
-            self.views[key] = View(shown, found[1] if found else sql)
+            columns = tuple(split_name(found[1] or "")) if found else ()
+            self.views[key] = View(shown, found[2] if found else sql, columns)
         ((searched,),) = ask("SELECT current_setting('search_path')")
         database, _ = self.schema.searched[0]
         self.searched = [("temp", "main"), self.schema.searched[0]]
@@ -100,9 +143,10 @@ class Catalog:
             self.searched += [(where[0], last)] if where else [(database, last), (last, "main")]
         self.searched.append((database, "main"))
 
-    def is_table(self, name: Name) -> bool:
-        found = self.find(name)
-        return found is not None and found not in self.views
+    def unsure(self, names: tuple[Name, ...]) -> list[Name]:
+        """The names that a string may have changed the meaning of: all but those of tables."""
+        found = {name: self.find(name) for name in names}
+        return [name for name, key in found.items() if key is None or key in self.views]
 
     def find(self, name: Name, home: tuple[str, str] | None = None) -> Table | None:
         """The table or view that a name means, in a query or in a view of the schema `home`."""
@@ -124,6 +168,38 @@ class Parsed(NamedTuple):
     kind: str
     text: str
     names: tuple[Name, ...]  # the tables and views it reads, as it names them
+    start: int | None  # where its SELECT starts, if DuckDB serialises it
+
+
+def in_turn(statements: tuple[Parsed, ...]) -> Iterator[tuple[Parsed, bool]]:
+    """Each statement of a string, and whether names still mean what they did before it."""
+    sure = True
+    for statement in statements:
+        yield statement, sure
+        sure = sure and statement.kind in KEEP_NAMES
+
+
+@dataclass(frozen=True)
+class Call:
+    """One call of a wrapper."""
+
+    original: Callable
+    name: str
+    of_module: bool
+    args: tuple
+    kwargs: dict[str, Any]
+
+    @property
+    def text(self) -> Any:
+        """What it is asked to run or read."""
+        given = [*self.args[not self.of_module :], *(self.kwargs.get(k) for k in FIRST), None]
+        query = next((g for g in given if g is not None), None)
+        return query.query if isinstance(query, duckdb.Statement) else query
+
+    @property
+    def connection(self) -> duckdb.DuckDBPyConnection:
+        con = self.kwargs.get("connection") if self.of_module else self.args[0]
+        return con or duckdb.default_connection()
 
 
 @dataclass(frozen=True)
@@ -135,6 +211,7 @@ class Seen:
     test: str | None = None  # whose body ran it
     names: tuple[Name, ...] = ()
     catalog: Catalog | None = None  # None if it reads none, or if it is not known
+    unread: str = ""  # why it may read more than `names`, if it may
 
 
 @dataclass
@@ -143,17 +220,34 @@ class Recorded:
 
     view: str | None
     sql: str
+    normal: str  # without its layout
     tests: dict[str, None] = field(default_factory=dict)  # a set that keeps its order
     mutants: dict[str, Mutant] = field(default_factory=dict)
+    file: str | None = None  # the .sql file that has its text
+    lines: dict[str, int] = field(default_factory=dict)  # by mutant; in `file`, or in its text
+
+    @property
+    def title(self) -> str:
+        what = f"view {self.view}" if self.view else " ".join(self.sql.split())
+        return what if len(what) <= 60 else what[:57] + "..."
 
 
 class Recorder:
-    def __init__(self) -> None:
+    def __init__(self, passing: Passing) -> None:
+        self.passing = passing
         self.test: str | None = None  # whose body is running
+        self.raised: BaseException | None = None  # by a test's body
+        self.broken: list[BaseException] = []  # raised by fixtures
+        self.change: Change | None = None
+        self.listing = False  # or done with it, so that nothing more is recorded
+        self.creating: dict[str, None] = {}  # each text that creates a view or macro
         self.seen: dict[Seen, None] = {}
+        self.ran: dict[tuple[str, str], str] = {}  # by test and text, as Seen.unread
         self.not_mutated: Counter[tuple[str, str]] = Counter()  # by reason and text
         self.recorded: dict[tuple[str | None, str], Recorded] = {}
         self.parsed: dict[str, tuple[Parsed, ...]] = {}
+        self.read: dict[str, tuple[tuple[Name, ...], int | None]] = {}
+        self.normal: dict[str, str] = {}
         self.listed: dict[tuple[str, str], tuple[str, list[Mutant]]] = {}
         self.catalogs: dict[str, Catalog] = {}
         self.replaced: list[tuple[Any, str, Any, Any]] = []
@@ -171,8 +265,8 @@ class Recorder:
             for name in QUERIES + RELATIONS:
                 original = vars(owner).get(name)
                 if original:
-                    look = functools.partial(self.look, name, owner is duckdb)
-                    wrapper = _duckmut_wrapper(original, look, self.done)
+                    look = functools.partial(self.look, original, name, owner is duckdb)
+                    wrapper = _duckmut_wrapper(original, look)
                     setattr(owner, name, wrapper)
                     self.replaced.append((owner, name, original, wrapper))
 
@@ -182,28 +276,46 @@ class Recorder:
             owner, name, original, wrapper = self.replaced.pop()
             if vars(owner)[name] is wrapper:  # or something else has wrapped it since
                 setattr(owner, name, original)
+        self.connection.close()
 
     @contextmanager
     def during(self, test: str | None) -> Iterator[None]:
         before, self.test = self.test, test
         try:
             yield
+        except BaseException as error:
+            if self.listing:  # tests run again; before that, an error kept is a connection kept
+                if test is None:
+                    self.broken.append(error)
+                else:
+                    self.raised = error
+            raise
         finally:
             self.test = before
 
     # --- one call -----------------------------------------------------------------------
 
-    def look(self, name: str, of_module: bool, args: tuple, kwargs: dict) -> list[Seen]:
-        """What a call is about to run. Must not raise, or change anything a test can see."""
-        if not self.replaced:
-            return []
-        given = [*args[not of_module :], *(kwargs[k] for k in FIRST if k in kwargs), None]
-        query = given[0]
-        text = query.query if isinstance(query, duckdb.Statement) else query
+    def look(
+        self, original: Callable, name: str, of_module: bool, args: tuple, kwargs: dict
+    ) -> tuple[Callable | None, Callable[[Exception | None], None]]:
+        """What a wrapper asks. Must not raise, or change anything a test can see."""
+        call = Call(original, name, of_module, args, kwargs)
+        if self.change:
+            if self.test is not None:
+                return self.change.look(call)
+        elif self.replaced and not self.listing:
+            return None, functools.partial(self.done, self.note(call))
+        return None, lambda error: None
+
+    def note(self, call: Call) -> list[Seen]:
+        """What a call is about to run."""
+        name, text = call.name, call.text
         if name in RELATIONS:
             shown = f"{name}({text!r})" if isinstance(text, str) else f"{name}(...)"
         else:
             shown = text if isinstance(text, str) else repr(type(text))
+            if isinstance(text, str) and CREATES.search(text):
+                self.creating[text] = None
         if self.test is None:
             return [Seen(shown, OUTSIDE)]
         try:
@@ -215,43 +327,45 @@ class Recorder:
                 return [Seen(shown, NOT_TEXT, self.test)]
             else:
                 statements = self.statements(text)
-                names = statements[-1].names if statements else ()
+                names = tuple(name for s in statements for name in s.names)
             catalog = None
             if names:
-                con = kwargs.get("connection") if of_module else args[0]
-                catalog = self.catalog(con or duckdb.default_connection(), name in RUNS_NOW)
+                catalog = self.catalog(call.connection, name in RUNS_NOW)
             if name in RELATIONS:
                 return [Seen(shown, RELATION, self.test, names, catalog)]
             return self.script(statements, catalog)
         except duckdb.ParserException:
             return [Seen(shown, RAISED, self.test)]  # as the call itself is about to
         except Exception as error:
-            return [Seen(shown, unrecorded(error), self.test)]
+            return [Seen(shown, unrecorded(error), self.test, unread=unrecorded(error))]
 
     def done(self, seen: list[Seen], error: Exception | None) -> None:
         if error:
             text = "".join(s.text for s in seen)
             seen = [Seen(text, RAISED if self.test else OUTSIDE)] if seen else []
         for each in seen:
+            if each.test:
+                self.ran[each.test, each.text] = each.unread
             if each.reason:
                 self.not_mutated[each.reason, each.text] += 1
             if each.names or not each.reason:
                 self.seen[each] = None
 
     def script(self, statements: tuple[Parsed, ...], catalog: Catalog | None) -> list[Seen]:
-        """One Seen for each statement of a string. Only the last gives the caller rows."""
-        seen, kinds = [], set()
-        for kind, text, _ in statements[:-1]:
-            seen.append(Seen(text, NOT_LAST if kind in SELECTS else NOT_SELECT, self.test))
-            kinds.add(kind)
-        for kind, text, names in statements[-1:]:
-            if catalog and not kinds <= KEEP_NAMES:
-                # The catalog was read before the string ran, so only trust it on tables.
-                unsure = [n for n in names if not catalog.is_table(n)]
-                seen += [Seen(".".join(n), CHANGED, self.test) for n in unsure]
-                names, catalog = (), None
-            reason = None if kind in SELECTS else NOT_SELECT
-            seen.append(Seen(text, reason, self.test, names, catalog))
+        """One Seen for each statement of a string."""
+        seen = []
+        for statement, sure in in_turn(statements):
+            names, known = statement.names, catalog
+            if catalog and not sure:
+                unsure = catalog.unsure(names)
+                seen += [Seen(".".join(n), CHANGED, self.test, unread=CHANGED) for n in unsure]
+                names, known = (), None
+            reason = None if statement.kind in SELECTS else NOT_SELECT
+            if not reason and statement is not statements[-1]:
+                reason, names = NOT_LAST, ()  # nobody gets its rows
+            clear = statement.start is not None or statement.kind in NO_ROWS
+            unread = "" if clear or READS_NOTHING.match(statement.text) else NOT_CHANGED
+            seen.append(Seen(statement.text, reason, self.test, names, known, unread))
         return seen
 
     def statements(self, text: str) -> tuple[Parsed, ...]:
@@ -259,22 +373,33 @@ class Recorder:
             if text not in self.parsed:
                 found = self.connection.extract_statements(text)
                 self.parsed[text] = tuple(
-                    Parsed(s.type.name, s.query, self.names(s.query)) for s in found
+                    Parsed(s.type.name, s.query, *self.reads(s.query)) for s in found
                 )
             return self.parsed[text]
 
-    def names(self, text: str) -> tuple[Name, ...]:
+    def reads(self, text: str) -> tuple[tuple[Name, ...], int | None]:
         """The tables and views that a statement reads, as far as DuckDB's JSON tells.
 
         Its get_table_names() would bind the query, which on the test's connection can
         abort a transaction and on ours fails without the test's macros.
         """
-        if READS_NOTHING.match(text):
-            return ()
-        for start in (0, *(m.start() for m in STARTS.finditer(text))):
-            with suppress(ValueError):
-                return tuple(dict.fromkeys(tables(parse(self.own, text[start:]))))
-        return ()
+        if text not in self.read:
+            self.read[text] = (), None
+            starts = () if READS_NOTHING.match(text) else STARTS.finditer(text)
+            for start in (0, *(m.start() for m in starts)):
+                with suppress(ValueError):
+                    names = tuple(dict.fromkeys(tables(parse(self.own, text[start:]))))
+                    self.read[text] = names, start
+                    break
+        return self.read[text]
+
+    def names(self, text: str) -> tuple[Name, ...]:
+        return self.reads(text)[0]
+
+    def without_layout(self, sql: str) -> str:
+        if sql not in self.normal:
+            self.normal[sql] = unparse(self.own, parse(self.own, sql))
+        return self.normal[sql]
 
     def catalog(self, con: duckdb.DuckDBPyConnection, runs_now: bool) -> Catalog:
         """Read on the test's connection: only that one knows its temporary views.
@@ -285,23 +410,27 @@ class Recorder:
         answers = []
 
         def ask(query: str) -> list[tuple]:
-            try:
-                rows = self.sql(con, query).fetchall()
-            except duckdb.ResourceInUseException:
-                if not runs_now:
-                    raise
-                rows = self.execute(con, query).fetchall()
-            answers.append(rows)
-            return rows
+            answers.append(self.ask(con, runs_now, query))
+            return answers[-1]
 
         found = Catalog(ask)
         return self.catalogs.setdefault(repr(answers), found)
+
+    def ask(
+        self, con: duckdb.DuckDBPyConnection, runs_now: bool, query: str, values: Any = None
+    ) -> list[tuple]:
+        try:
+            return self.sql(con, query, params=values).fetchall()
+        except duckdb.ResourceInUseException:
+            if not runs_now:
+                raise
+            return self.execute(con, query, values).fetchall()
 
     # --- after the last test ------------------------------------------------------------
 
     def finish(self) -> None:
         """List the mutants of all that was seen."""
-        self.stop()
+        self.listing = True
         for seen in list(self.seen):
             if not seen.reason:
                 self.add(None, seen.text, seen)
@@ -315,7 +444,6 @@ class Recorder:
             for key in views:
                 view = seen.catalog.views[key]
                 self.add(view.name, view.sql, seen, key[:2])
-        self.connection.close()
 
     def add(
         self, view: str | None, sql: str, seen: Seen, home: tuple[str, str] | None = None
@@ -330,7 +458,8 @@ class Recorder:
         except Exception as error:
             self.not_mutated[unrecorded(error), sql] += 1
             return
-        recorded = self.recorded.setdefault((view, normal), Recorded(view, sql))
+        key = view, self.passing.without(normal)
+        recorded = self.recorded.setdefault(key, Recorded(view, sql, normal))
         recorded.tests[seen.test] = None
         for mutant in found:
             recorded.mutants.setdefault(mutant.name, mutant)
@@ -339,19 +468,23 @@ class Recorder:
         """The query without its layout, and its mutants. Without a schema no table is known."""
         key = sql, repr(schema and vars(schema))
         if key not in self.listed:
-            normal = unparse(self.own, parse(self.own, sql))
-            self.listed[key] = normal, mutants(self.own, sql, schema=schema)
+            found = mutants(self.own, sql, schema=schema, lasting=self.passing.without)
+            self.listed[key] = self.without_layout(sql), found
         return self.listed[key]
 
     def as_json(self) -> dict[str, Any]:
-        shown = ("name", "family", "operator", "change", "line")
+        shown = ("name", "family", "operator", "change")
         return {
             "recorded": [
                 {
                     "view": r.view,
                     "sql": r.sql,
+                    "file": r.file,
                     "tests": list(r.tests),
-                    "mutants": [{k: getattr(m, k) for k in shown} for m in r.mutants.values()],
+                    "mutants": [
+                        {k: getattr(m, k) for k in shown} | {"line": r.lines.get(m.name)}
+                        for m in r.mutants.values()
+                    ],
                 }
                 for r in self.recorded.values()
             ],
@@ -370,9 +503,10 @@ class Recorder:
             f" {sum(len(r.mutants) for r in found)} mutants"
         )
         for r in found:
-            what = f"view {r.view}" if r.view else " ".join(r.sql.split())
-            what = what if len(what) <= 60 else what[:57] + "..."
-            yield f"  {what:<60} {len(r.mutants):>4} mutants {len(r.tests):>4} tests"
+            yield f"  {r.title:<60} {len(r.mutants):>4} mutants {len(r.tests):>4} tests"
+        yield from self.reasons()
+
+    def reasons(self) -> Iterator[str]:
         reasons: Counter[str] = Counter()
         for (reason, _), count in self.not_mutated.items():
             reasons[reason] += count
