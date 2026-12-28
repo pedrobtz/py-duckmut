@@ -87,6 +87,7 @@ class Suite:
         """The tests' tables and the views, to bind mutants in and to describe."""
         con = Connection().con
         con.execute(ALSO_LOADED)
+        con.execute("SET TimeZone = 'UTC'")  # to print times alike on every machine
         world.build_inputs(con=con)
         # DuckDB cannot write out a plan that reads a CSV file, as this view does.
         con.execute(f"CREATE TABLE kept AS FROM {SEED}; DROP VIEW {SEED}")

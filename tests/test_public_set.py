@@ -32,7 +32,7 @@ create or replace view texts as
 select id::varchar as t from numbers where n = 5;
 
 create or replace view reader as
-select t || 'x' as t from texts;
+select t || 'x' as t from texts, times;
 """,
     "tests/__init__.py": "",
     "tests/analysis/__init__.py": "",
@@ -40,11 +40,12 @@ select t || 'x' as t from texts;
     "tests/analysis/conftest.py": """\
 import layer_a.public_set as plugin
 plugin.AS_BEFORE_2 = "SET VARIABLE set_by_harness = 7"
-plugin.ALSO_LOADED = "SELECT 1"
+plugin.ALSO_LOADED = "SET TimeZone = 'Asia/Tokyo'"
 """,
     "tests/analysis/world.py": """\
 def build_inputs(*, con):
     con.execute("create view calendar_exclusion_seed as select 1 as x")
+    con.execute("create table times as select timestamptz '2026-01-01 12:00+00' as at")
     con.execute("create table numbers (id integer, n integer)")
     con.executemany("insert into numbers values (?, ?)", [(1, 2), (2, 5)])
 """,
@@ -139,6 +140,7 @@ def test_a_reader_gets_the_tables_the_views_and_the_test(results):
     (test,) = shared["names"]["tests"]
     assert "assert len(rows) == 1" in test["expected"]
     assert "It asks" not in test["expected"]
+    assert "-- '2026-01-01 12:00:00+00:00'" in shared["reader"]["schema"]
     (test,) = shared["reader"]["tests"]
     assert test["expected"].endswith("# It asks:\n# select t from reader")
 
