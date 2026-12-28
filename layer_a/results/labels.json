@@ -19,7 +19,7 @@
    "confidence": "high",
    "reason": "quarter_end_date falls two quarters early (2023-09-30 for 2024-01-01) on every row; no test asserts the column, and any date shows it."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "030bbca0614f",
@@ -41,7 +41,7 @@
    "confidence": "high",
    "reason": "iso_week_start_date is after the day instead of its Monday for every day but Monday; no test asserts the column, and any date shows it."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "8a1b4c6662dd",
@@ -63,7 +63,7 @@
    "confidence": "high",
    "reason": "A cancellation invoice with two lines counts as two cancellations; no test asserts n_cancellations."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "422b0792d0e9",
@@ -85,7 +85,7 @@
    "confidence": "high",
    "reason": "A customer with two returned lines gets the average instead of the total returned, which also changes return_rate_pct; the fixture customer has one revenue return line."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "0a39835cf966",
@@ -107,7 +107,7 @@
    "confidence": "high",
    "reason": "DISTINCT over whole rows removes nothing while good_key is unique; that rests on the dbt unique test, not a constraint, and a fully duplicated goods row would separate the two."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "ea351558d3e5",
@@ -129,7 +129,7 @@
    "confidence": "high",
    "reason": "The CTE has one row per (country_iso3, year) and the join keeps that grain while dim_country.country_iso3 is unique, so DISTINCT removes nothing; that rests on the dbt unique test, not a constraint."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "a61669a876d4",
@@ -151,7 +151,7 @@
    "confidence": "high",
    "reason": "frost_days counts days at exactly 0 degrees instead of days below 0; no fixture gives temp_min_c and no test asserts frost_days."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "3d65dd0db956",
@@ -173,7 +173,7 @@
    "confidence": "low",
    "reason": "Differs only for a currency with is_quoted = false that still has published dates; the comments speak of a 'quoted lifetime' and of rows up to when a currency leaves the panel, which suggests unquoted currencies have NULL dates and drop out at the BETWEEN. dim_currency's definition is not shown: if is_quoted means 'quoted today', this is a hole."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "f7aadedc1cba",
@@ -195,7 +195,7 @@
    "confidence": "high",
    "reason": "'year' sorts after 'half', so a year row for a July to December date starts on 1 July and ends the next June, and a full year splits into two rows; all fixture dates are in the first half."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "813dd5fa9395",
@@ -217,7 +217,7 @@
    "confidence": "high",
    "reason": "A cancellation in a later month makes the customer count as active then and extends the last month of data; the fixtures hold only positive sales."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "b60f7a36e55f",
@@ -239,7 +239,7 @@
    "confidence": "high",
    "reason": "A customer with two sale lines in one month joins the monthly revenue twice and doubles net_revenue_gbp; every fixture customer has one line per month."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "46954d6454e9",
@@ -261,7 +261,7 @@
    "confidence": "medium",
    "reason": "Differs only if two return rows are identical in every column including invoice and line_number, which together identify a line; no uniqueness constraint or test is shown, so it is not provably equivalent, but such data would be a loading fault."
   },
-  "maintainer": null
+  "maintainer": "neither"
  },
  {
   "id": "ce80829cfd26",
@@ -283,7 +283,7 @@
    "confidence": "high",
    "reason": "priced_goods is a subset of the good_key values of defaults, so every row on the right has a match and RIGHT JOIN adds nothing; only a NULL good_key would add an all-NULL row, and the dbt not_null test rules that out."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "39f6007a6e67",
@@ -305,7 +305,7 @@
    "confidence": "medium",
    "reason": "Differs only for a product cancellation line with quantity exactly 0, which returns nothing; a cancellation carries a negative quantity, so such a line would not realistically occur (a boundary test row would catch it if the maintainer cares)."
   },
-  "maintainer": null
+  "maintainer": "neither"
  },
  {
   "id": "78765a673927",
@@ -327,7 +327,7 @@
    "confidence": "medium",
    "reason": "Differs only if the raw file holds two rows identical in every column; OWID has one row per country and year, and nobody would want a test that keeps the duplicate."
   },
-  "maintainer": null
+  "maintainer": "neither"
  },
  {
   "id": "25737b3d8903",
@@ -349,7 +349,7 @@
    "confidence": "high",
    "reason": "The great-circle distance is wrong (11678.1 km instead of 2.7 km for Berlin); it already differs on the test's fixture, but no test asserts grid_distance_km."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "cbdf5a35a86c",
@@ -371,7 +371,7 @@
    "confidence": "high",
    "reason": "The union is the left side of EXCEPT, which removes duplicates itself, so the duplicates that UNION ALL keeps never reach the result."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "de203902b901",
@@ -393,7 +393,7 @@
    "confidence": "high",
    "reason": "Compared with the constant '1', a NULL exception_type gives false instead of NULL, and WHERE drops the row either way."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "e44b2b2f7aa5",
@@ -415,7 +415,7 @@
    "confidence": "high",
    "reason": "A first-stop call with tracking kept but a last update more than 60 s before the predicted departure should not be judged, and becomes judged (likewise lost tracking with a fresh update)."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "3d89a094bc13",
@@ -437,7 +437,7 @@
    "confidence": "high",
    "reason": "Two equal observed headways in one stop, route, direction and hour, such as buses exactly 10 minutes apart twice, collapse into one and understate observed_headway_n and its sums."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "08839ac8784e",
@@ -459,7 +459,7 @@
    "confidence": "high",
    "reason": "A cell with no scheduled headway, such as the first or only trip at a stop, shows NULL instead of 0 in scheduled_headway_sq_s; the project's own fixtures already hold such cells, but no test asserts them."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "713facf026f7",
@@ -481,7 +481,7 @@
    "confidence": "high",
    "reason": "A cell with no observed headway shows NULL instead of 0 in n_bunched; the project's own fixtures already hold such cells, but no test asserts them."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "671c3a79c57e",
@@ -503,7 +503,7 @@
    "confidence": "medium",
    "reason": "Differs only if an earlier stop's arrival time is later than the last stop's (or the last stop has no arrival time), which a valid GTFS timetable does not contain: times must not decrease along a trip and the last stop must have one."
   },
-  "maintainer": null
+  "maintainer": "neither"
  },
  {
   "id": "4692049b4fe6",
@@ -525,7 +525,7 @@
    "confidence": "high",
    "reason": "Compared with the constant '700', a NULL route_type gives false instead of NULL, and under AND in WHERE the row is dropped either way."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "0f2980a6862d",
@@ -547,7 +547,7 @@
    "confidence": "high",
    "reason": "Hour 9 is labelled 'night' instead of 'inter_peak'; the period test checks hours 5, 8, 14, 17, 21 and 25 but not 9, 15 or 18."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "3d8ebfd34022",
@@ -569,7 +569,7 @@
    "confidence": "high",
    "reason": "Adding the first departure minute instead of subtracting it breaks clock-face detection unless the first departure falls near a multiple of half the headway; 08:10 and 08:40 turn true into false."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "2008dfc3e843",
@@ -591,7 +591,7 @@
    "confidence": "medium",
    "reason": "With direction_id set the expression is never NULL (a lone departure gives NULL AND false = false); it differs only for a NULL direction_id, where the USING joins fail and the original's false is itself a default, so NULL instead of false on data these marts already assume away."
   },
-  "maintainer": null
+  "maintainer": "neither"
  },
  {
   "id": "ad1986a4b94b",
@@ -613,7 +613,7 @@
    "confidence": "high",
    "reason": "walk_population q75 becomes the largest q75 of all three measures, for example a distance of 1000 m or a SEIFA score; it already differs on the project's fixtures, but no test reads that column."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "640e423a8dde",
@@ -635,7 +635,7 @@
    "confidence": "high",
    "reason": "Every ordinary route with no term-weekday service adds a league row with NULL measures; it already happens on the project's fixtures, but the tests only read route r_bus."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "9b89850c840f",
@@ -657,7 +657,7 @@
    "confidence": "medium",
    "reason": "The LEFT JOIN only adds rows with a NULL trip_id, which the final inner join on trip_id drops; they also sit in the IN list for is_timetabled, but DuckDB compares a row value holding a NULL as false, not NULL, so that column does not change (standard SQL would give NULL here)."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "578583f12342",
@@ -679,7 +679,7 @@
    "confidence": "high",
    "reason": "A stop with no routed mesh block within 800 m reads NULL instead of 0, and route_context's unpivot then drops that stop from its weighted averages."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "0e36d27b63b8",
@@ -701,7 +701,7 @@
    "confidence": "high",
    "reason": "A routed mesh block more than 800 m away on foot is counted in the 800 m population; the fixture has no routed block beyond 800 m."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "edf2d92e9821",
@@ -723,7 +723,7 @@
    "confidence": "high",
    "reason": "Departures of school and rail-replacement routes are counted in a stop's frequency; the fixture's non-ordinary routes have no calls."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "e6f002eaaba6",
@@ -745,7 +745,7 @@
    "confidence": "high",
    "reason": "The minimum cost is taken over every part with a key up to this one, so a cheaper offer for a lower-numbered part makes the real cheapest supplier vanish; the fixture has no lower-numbered part that is cheaper."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "e00b7203c138",
@@ -767,7 +767,7 @@
    "confidence": "high",
    "reason": "The query promises order by o_orderpriority; without it groups come out in whatever order the plan yields, usually first-seen, and the fixture inserts them already sorted."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "ec891c13fc41",
@@ -789,7 +789,7 @@
    "confidence": "high",
    "reason": "sum and avg agree only when each nation has one qualifying line; two qualifying lines of one nation separate them, and the fixture never has two."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "f36fc6e61395",
@@ -811,7 +811,7 @@
    "confidence": "high",
    "reason": "A line shipped on 1996-12-31 belongs to the range and is lost; no fixture row sits on that day."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "8a76e6126ee3",
@@ -833,7 +833,7 @@
    "confidence": "high",
    "reason": "p_type is NOT NULL by DDL and the other side is a constant, so = and IS NOT DISTINCT FROM agree on every row; even a NULL would only turn NULL into false, which WHERE drops alike."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "4affb6da8411",
@@ -855,7 +855,7 @@
    "confidence": "high",
    "reason": "c_nationkey and n_nationkey are both NOT NULL by DDL, so = and IS NOT DISTINCT FROM agree on every pair."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "28f480ee47d6",
@@ -877,7 +877,7 @@
    "confidence": "high",
    "reason": "The HAVING threshold becomes 0.0001 of a near cross product of all stock instead of Germany's stock, so with large non-German stock a German part that should be listed is dropped."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "1c5c8d703bf1",
@@ -899,7 +899,7 @@
    "confidence": "high",
    "reason": "A line received exactly on its commit date is not late but is counted; no fixture row has the two dates equal."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "d695f7cb4de1",
@@ -921,7 +921,7 @@
    "confidence": "high",
    "reason": "A comment with text after 'requests' should be excluded but is counted; the only such fixture comment ends in 'requests'."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "6ef9f0d0af06",
@@ -943,7 +943,7 @@
    "confidence": "high",
    "reason": "With suppliers tied on the maximum revenue the promised s_suppkey order is lost; the fixture inserts the tied suppliers already sorted."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "360dd3e69a4b",
@@ -965,7 +965,7 @@
    "confidence": "high",
    "reason": "A supplier whose comment continues after 'Complaints' should be excluded but is counted; the fixture's comment ends in 'Complaints'."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "31eec5c9e3d4",
@@ -987,7 +987,7 @@
    "confidence": "high",
    "reason": "Two brands with equal supplier_cnt are ordered by p_type instead of p_brand; the fixture has no tie on supplier_cnt."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "60df0e3d67e8",
@@ -1009,7 +1009,7 @@
    "confidence": "high",
    "reason": "The cut-off becomes 0.2 times the part's total quantity, so lines between 0.2*avg and 0.2*sum are wrongly included; the fixture has no quantity between 4 and 16."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "75595233554a",
@@ -1031,7 +1031,7 @@
    "confidence": "high",
    "reason": "o_orderkey and l_orderkey are both NOT NULL by DDL, so = and IS NOT DISTINCT FROM agree on every pair."
   },
-  "maintainer": null
+  "maintainer": "equivalent"
  },
  {
   "id": "5282364e77fb",
@@ -1053,7 +1053,7 @@
    "confidence": "high",
    "reason": "A Brand#12 part of size exactly 5 is dropped; the fixture has sizes 3 and 6 only."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "0defa4891197",
@@ -1075,7 +1075,7 @@
    "confidence": "high",
    "reason": "The promised s_name order is lost; the fixture inserts suppliers already in name order."
   },
-  "maintainer": null
+  "maintainer": "hole"
  },
  {
   "id": "8043016e0e5e",
@@ -1097,6 +1097,6 @@
    "confidence": "high",
    "reason": "A supplier that delivered on time in a multi-supplier F order where nobody was late is counted as having kept the order waiting."
   },
-  "maintainer": null
+  "maintainer": "hole"
  }
 ]

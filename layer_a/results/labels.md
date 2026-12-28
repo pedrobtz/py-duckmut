@@ -1,7 +1,7 @@
-# Labels proposed for the 50 survivors
+# Labels of the 50 survivors
 
-**Proposed, not final.** The maintainer checks them before the Stage 0 verdict.
-Change a label in `labels.json` through its `maintainer` field.
+**Accepted by the maintainer on 2026-12-28, all as proposed. Stage 0 passes.**
+The `maintainer` field in `labels.json` records it.
 
 - **hole**: plausible data makes the results differ, and a test should catch it.
 - **equivalent**: no data the tables can hold makes them differ.
@@ -35,7 +35,7 @@ it as a rough estimate.
 - One label was changed after the readers: 3d65dd0db956, from `neither` to
   `equivalent`, on reading the upstream model, which its sample does not show.
 
-## Check these 10 first
+## The 10 least certain
 
 A reader was less than sure, or the label rests on something outside the query.
 
