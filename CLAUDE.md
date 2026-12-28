@@ -19,8 +19,8 @@ Don't copy its text here.
 Scaffolded 2026-12-28. The plugin has no code, and no pytest entry point.
 **The work now is Stage 0** of the
 [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md).
-Its mutator and filters work; the query sets, the run and the verdict are still
-to do. It is the Layer A kill
+Its mutator, filters, run and report work, and the `tpch` query set has been
+run; the `dbt` and `public` sets, the labels and the verdict are still to do. It is the Layer A kill
 experiment on three query sets. Its exit criterion decides whether the
 project continues, so don't build plugin code before it passes. The
 maintainer still has to name their query set (§13, question 4).
@@ -34,6 +34,8 @@ uv run ruff check .      # lint
 uv run ruff format .     # format
 uv build                 # sdist and wheel into dist/
 uv run python -m layer_a.mutate q.sql --schema s.sql   # list a query's mutants
+uv run python -m layer_a.run tpch            # judge them; --check compares instead
+uv run python -m layer_a.report --seed 20261228   # report.md, and a new sample.md
 ```
 
 ## Architecture
@@ -48,6 +50,14 @@ so on 3.10 those tests are skipped.
   looks up `sum(x)` by name would kill `avg(x)` without checking a value.
 - `optimised_plan`: runs with statistics propagation off, or the plan, and so
   the equivalence filter, depends on the rows in the tables.
+
+A query set is a module whose `load()` returns `queries.Query` objects, listed in
+`run.SETS`. `Query.judge` runs its tests against one mutant. Results are in
+`layer_a/results/`; `report.py` uses every set it finds there.
+
+- `queries.CONFIG`: one DuckDB thread. With two, rows without an `ORDER BY`
+  change order between runs, and so do verdicts.
+- `tpch_tests.py`: written before any mutant was run. Don't tune it afterwards.
 
 ## Invariants that are easy to break
 
