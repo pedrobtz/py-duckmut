@@ -1,118 +1,19 @@
-# 25 survivors from `tpch`, seed 20261229
+# 17 survivors from `tpch`, seed 20261230
 
-## 9b2c6d82cba6
+## e6f002eaaba6
 
-Set `tpch`, query `q01`, line 20: order_drop, `drop ORDER BY key 1`
-
-The change, in the query as DuckDB prints it:
-
-```text
-GROUP BY l_returnflag, l_linestatus ORDER BY [-l_returnflag,-] {++} l_linestatus
-```
-
-Columns in the changed part, and whether they are known to be `NOT NULL`:
-
-- `l_returnflag`: NOT NULL (DDL) as `lineitem.l_returnflag`
-
-Original query:
-
-```text
-   1  SELECT
-   2      l_returnflag,
-   3      l_linestatus,
-   4      sum(l_quantity) AS sum_qty,
-   5      sum(l_extendedprice) AS sum_base_price,
-   6      sum(l_extendedprice * (1 - l_discount)) AS sum_disc_price,
-   7      sum(l_extendedprice * (1 - l_discount) * (1 + l_tax)) AS sum_charge,
-   8      avg(l_quantity) AS avg_qty,
-   9      avg(l_extendedprice) AS avg_price,
-  10      avg(l_discount) AS avg_disc,
-  11      count(*) AS count_order
-  12  FROM
-  13      lineitem
-  14  WHERE
-  15      l_shipdate <= CAST('1998-09-02' AS date)
-  16  GROUP BY
-  17      l_returnflag,
-  18      l_linestatus
-  19  ORDER BY
-  20      l_returnflag,
-  21      l_linestatus
-```
-
-Mutant, as DuckDB prints it:
-
-```sql
-SELECT l_returnflag, l_linestatus, sum(l_quantity) AS sum_qty, sum(l_extendedprice) AS sum_base_price, sum((l_extendedprice * (1 - l_discount))) AS sum_disc_price, sum(((l_extendedprice * (1 - l_discount)) * (1 + l_tax))) AS sum_charge, avg(l_quantity) AS avg_qty, avg(l_extendedprice) AS avg_price, avg(l_discount) AS avg_disc, count_star() AS count_order
-FROM lineitem
-WHERE (l_shipdate <= CAST('1998-09-02' AS date))
-GROUP BY l_returnflag, l_linestatus
-ORDER BY l_linestatus
-```
-
-Tables:
-
-```sql
-CREATE TABLE lineitem (
-    l_orderkey BIGINT NOT NULL, -- references orders
-    l_partkey BIGINT NOT NULL DEFAULT 0, -- references part, and partsupp with l_suppkey
-    l_suppkey BIGINT NOT NULL DEFAULT 0, -- references supplier
-    l_linenumber BIGINT NOT NULL,
-    l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1,
-    l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_returnflag VARCHAR NOT NULL DEFAULT 'N',
-    l_linestatus VARCHAR NOT NULL DEFAULT 'O',
-    l_shipdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_commitdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_receiptdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE',
-    l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK',
-    l_comment VARCHAR NOT NULL DEFAULT '',
-    PRIMARY KEY (l_orderkey, l_linenumber)
-);
-```
-
-Test `test_q01`, fixtures:
-
-```sql
-INSERT INTO lineitem (l_orderkey, l_linenumber, l_quantity, l_extendedprice, l_discount, l_tax,
-                      l_returnflag, l_linestatus, l_shipdate) VALUES
-    (1, 1, 10, 100, 0.10, 0.05, 'A', 'F', '1998-01-01'),
-    (1, 2, 30, 300, 0.00, 0.10, 'A', 'F', '1998-09-02'),
-    (2, 1, 5, 50, 0.00, 0.00, 'N', 'O', '1998-08-01'),
-    (2, 2, 99, 990, 0.00, 0.00, 'N', 'O', '1998-09-03');
-```
-
-Expected:
-
-```text
-('A', 'F', 40, 400, 390, 424.5, 20, 200, 0.05, 2)
-('N', 'O', 5, 50, 50, 50, 5, 50, 0, 1)
--- compared in this order
-```
-
-## 8931d17146c2
-
-Set `tpch`, query `q02`, line 39: distinct_add, `add DISTINCT`
+Set `tpch`, query `q02`, line 33: comparison, `= -> >=`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-SELECT [--] {+DISTINCT+} s_acctbal, s_name, n_name, p_partkey, p_mfgr, s_address,
+, nation , region WHERE ((p_partkey [-=-] {+>=+} ps_partkey) AND (s_suppkey = ps_suppkey) AND
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
 
-- `s_acctbal`: NOT NULL (DDL) as `supplier.s_acctbal`
-- `s_name`: NOT NULL (DDL) as `supplier.s_name`
-- `n_name`: NOT NULL (DDL) as `nation.n_name`
 - `p_partkey`: NOT NULL (DDL) as `part.p_partkey`
-- `p_mfgr`: NOT NULL (DDL) as `part.p_mfgr`
-- `s_address`: NOT NULL (DDL) as `supplier.s_address`
-- `s_phone`: NOT NULL (DDL) as `supplier.s_phone`
-- `s_comment`: NOT NULL (DDL) as `supplier.s_comment`
+- `ps_partkey`: NOT NULL (DDL) as `partsupp.ps_partkey`
 
 Original query:
 
@@ -165,11 +66,11 @@ Original query:
 Mutant, as DuckDB prints it:
 
 ```sql
-SELECT DISTINCT s_acctbal, s_name, n_name, p_partkey, p_mfgr, s_address, s_phone, s_comment
+SELECT s_acctbal, s_name, n_name, p_partkey, p_mfgr, s_address, s_phone, s_comment
 FROM part , supplier , partsupp , nation , region
 WHERE ((p_partkey = ps_partkey) AND (s_suppkey = ps_suppkey) AND (p_size = 15) AND (p_type ~~ '%BRASS') AND (s_nationkey = n_nationkey) AND (n_regionkey = r_regionkey) AND (r_name = 'EUROPE') AND (ps_supplycost = (SELECT min(ps_supplycost)
 FROM partsupp , supplier , nation , region
-WHERE ((p_partkey = ps_partkey) AND (s_suppkey = ps_suppkey) AND (s_nationkey = n_nationkey) AND (n_regionkey = r_regionkey) AND (r_name = 'EUROPE')))))
+WHERE ((p_partkey >= ps_partkey) AND (s_suppkey = ps_suppkey) AND (s_nationkey = n_nationkey) AND (n_regionkey = r_regionkey) AND (r_name = 'EUROPE')))))
 ORDER BY s_acctbal DESC, n_name, s_name, p_partkey
 LIMIT 100
 ```
@@ -246,141 +147,19 @@ Expected:
 -- compared in this order
 ```
 
-## 35aa49619382
+## e00b7203c138
 
-Set `tpch`, query `q03`, line 15: comparison, `> -> >=`
-
-The change, in the query as DuckDB prints it:
-
-```text
-< CAST('1995-03-15' AS date)) AND (l_shipdate [->-] {+>=+} CAST('1995-03-15' AS date))) GROUP BY l_orderkey,
-```
-
-Columns in the changed part, and whether they are known to be `NOT NULL`:
-
-- `l_shipdate`: NOT NULL (DDL) as `lineitem.l_shipdate`
-
-Original query:
-
-```text
-   1  SELECT
-   2      l_orderkey,
-   3      sum(l_extendedprice * (1 - l_discount)) AS revenue,
-   4      o_orderdate,
-   5      o_shippriority
-   6  FROM
-   7      customer,
-   8      orders,
-   9      lineitem
-  10  WHERE
-  11      c_mktsegment = 'BUILDING'
-  12      AND c_custkey = o_custkey
-  13      AND l_orderkey = o_orderkey
-  14      AND o_orderdate < CAST('1995-03-15' AS date)
-  15      AND l_shipdate > CAST('1995-03-15' AS date)
-  16  GROUP BY
-  17      l_orderkey,
-  18      o_orderdate,
-  19      o_shippriority
-  20  ORDER BY
-  21      revenue DESC,
-  22      o_orderdate
-  23  LIMIT 10
-```
-
-Mutant, as DuckDB prints it:
-
-```sql
-SELECT l_orderkey, sum((l_extendedprice * (1 - l_discount))) AS revenue, o_orderdate, o_shippriority
-FROM customer , orders , lineitem
-WHERE ((c_mktsegment = 'BUILDING') AND (c_custkey = o_custkey) AND (l_orderkey = o_orderkey) AND (o_orderdate < CAST('1995-03-15' AS date)) AND (l_shipdate >= CAST('1995-03-15' AS date)))
-GROUP BY l_orderkey, o_orderdate, o_shippriority
-ORDER BY revenue DESC, o_orderdate
-LIMIT 10
-```
-
-Tables:
-
-```sql
-CREATE TABLE customer (
-    c_custkey BIGINT PRIMARY KEY,
-    c_name VARCHAR NOT NULL DEFAULT '',
-    c_address VARCHAR NOT NULL DEFAULT '',
-    c_nationkey INTEGER NOT NULL DEFAULT 0, -- references nation
-    c_phone VARCHAR NOT NULL DEFAULT '',
-    c_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    c_mktsegment VARCHAR NOT NULL DEFAULT '',
-    c_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE orders (
-    o_orderkey BIGINT PRIMARY KEY,
-    o_custkey BIGINT NOT NULL DEFAULT 0, -- references customer
-    o_orderstatus VARCHAR NOT NULL DEFAULT 'O',
-    o_totalprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    o_orderdate DATE NOT NULL DEFAULT '1995-01-01',
-    o_orderpriority VARCHAR NOT NULL DEFAULT '3-MEDIUM',
-    o_clerk VARCHAR NOT NULL DEFAULT '',
-    o_shippriority INTEGER NOT NULL DEFAULT 0,
-    o_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE lineitem (
-    l_orderkey BIGINT NOT NULL, -- references orders
-    l_partkey BIGINT NOT NULL DEFAULT 0, -- references part, and partsupp with l_suppkey
-    l_suppkey BIGINT NOT NULL DEFAULT 0, -- references supplier
-    l_linenumber BIGINT NOT NULL,
-    l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1,
-    l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_returnflag VARCHAR NOT NULL DEFAULT 'N',
-    l_linestatus VARCHAR NOT NULL DEFAULT 'O',
-    l_shipdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_commitdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_receiptdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE',
-    l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK',
-    l_comment VARCHAR NOT NULL DEFAULT '',
-    PRIMARY KEY (l_orderkey, l_linenumber)
-);
-```
-
-Test `test_q03`, fixtures:
-
-```sql
-INSERT INTO customer (c_custkey, c_mktsegment) VALUES (1, 'BUILDING'), (2, 'AUTOMOBILE');
-INSERT INTO orders (o_orderkey, o_custkey, o_orderdate) VALUES
-    (10, 1, '1995-03-01'), (11, 1, '1995-03-10'), (12, 1, '1995-03-20'), (13, 2, '1995-03-01');
-INSERT INTO lineitem (l_orderkey, l_linenumber, l_extendedprice, l_discount, l_shipdate) VALUES
-    (10, 1, 100, 0.10, '1995-03-20'),
-    (10, 2, 200, 0.00, '1995-03-25'),
-    (10, 3, 999, 0.00, '1995-03-10'),
-    (11, 1, 1000, 0.50, '1995-04-01'),
-    (12, 1, 700, 0.00, '1995-04-01'),
-    (13, 1, 800, 0.00, '1995-04-01');
-```
-
-Expected:
-
-```text
-(11, 500, '1995-03-10', 0)
-(10, 290, '1995-03-01', 0)
--- compared in this order
-```
-
-## ea1d7af2d0bb
-
-Set `tpch`, query `q04`, line 15: null_as_value, `= -> IS NOT DISTINCT FROM`
+Set `tpch`, query `q04`, line 20: order_drop, `drop ORDER BY key 1`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-EXISTS(SELECT * FROM lineitem WHERE ((l_orderkey [-=-] {+IS NOT DISTINCT FROM+} o_orderkey) AND (l_commitdate < l_receiptdate)))) GROUP
+(l_commitdate < l_receiptdate)))) GROUP BY o_orderpriority [-ORDER BY o_orderpriority-] {++}
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
 
-- `l_orderkey`: NOT NULL (DDL) as `lineitem.l_orderkey`
-- `o_orderkey`: NOT NULL (DDL) as `orders.o_orderkey`
+- `o_orderpriority`: NOT NULL (DDL) as `orders.o_orderpriority`
 
 Original query:
 
@@ -414,10 +193,8 @@ SELECT o_orderpriority, count_star() AS order_count
 FROM orders
 WHERE ((o_orderdate >= CAST('1993-07-01' AS date)) AND (o_orderdate < CAST('1993-10-01' AS date)) AND EXISTS(SELECT *
 FROM lineitem
-WHERE ((l_orderkey IS NOT DISTINCT
-FROM o_orderkey) AND (l_commitdate < l_receiptdate))))
+WHERE ((l_orderkey = o_orderkey) AND (l_commitdate < l_receiptdate))))
 GROUP BY o_orderpriority
-ORDER BY o_orderpriority
 ```
 
 Tables:
@@ -626,171 +403,14 @@ Expected:
 -- compared in this order
 ```
 
-## 72d022bf609c
+## f36fc6e61395
 
-Set `tpch`, query `q07`, line 22: null_as_value, `= -> IS NOT DISTINCT FROM`
-
-The change, in the query as DuckDB prints it:
-
-```text
-AND (o_orderkey = l_orderkey) AND (c_custkey [-=-] {+IS NOT DISTINCT FROM+} o_custkey) AND (s_nationkey = n1.n_nationkey) AND
-```
-
-Columns in the changed part, and whether they are known to be `NOT NULL`:
-
-- `c_custkey`: NOT NULL (DDL) as `customer.c_custkey`
-- `o_custkey`: NOT NULL (DDL) as `orders.o_custkey`
-
-Original query:
-
-```text
-   1  SELECT
-   2      supp_nation,
-   3      cust_nation,
-   4      l_year,
-   5      sum(volume) AS revenue
-   6  FROM (
-   7      SELECT
-   8          n1.n_name AS supp_nation,
-   9          n2.n_name AS cust_nation,
-  10          extract(year FROM l_shipdate) AS l_year,
-  11          l_extendedprice * (1 - l_discount) AS volume
-  12      FROM
-  13          supplier,
-  14          lineitem,
-  15          orders,
-  16          customer,
-  17          nation n1,
-  18          nation n2
-  19      WHERE
-  20          s_suppkey = l_suppkey
-  21          AND o_orderkey = l_orderkey
-  22          AND c_custkey = o_custkey
-  23          AND s_nationkey = n1.n_nationkey
-  24          AND c_nationkey = n2.n_nationkey
-  25          AND ((n1.n_name = 'FRANCE'
-  26                  AND n2.n_name = 'GERMANY')
-  27              OR (n1.n_name = 'GERMANY'
-  28                  AND n2.n_name = 'FRANCE'))
-  29          AND l_shipdate BETWEEN CAST('1995-01-01' AS date)
-  30          AND CAST('1996-12-31' AS date)) AS shipping
-  31  GROUP BY
-  32      supp_nation,
-  33      cust_nation,
-  34      l_year
-  35  ORDER BY
-  36      supp_nation,
-  37      cust_nation,
-  38      l_year
-```
-
-Mutant, as DuckDB prints it:
-
-```sql
-SELECT supp_nation, cust_nation, l_year, sum(volume) AS revenue
-FROM (SELECT n1.n_name AS supp_nation, n2.n_name AS cust_nation, date_part('YEAR', l_shipdate) AS l_year, (l_extendedprice * (1 - l_discount)) AS volume
-FROM supplier , lineitem , orders , customer , nation AS n1 , nation AS n2
-WHERE ((s_suppkey = l_suppkey) AND (o_orderkey = l_orderkey) AND (c_custkey IS NOT DISTINCT
-FROM o_custkey) AND (s_nationkey = n1.n_nationkey) AND (c_nationkey = n2.n_nationkey) AND (((n1.n_name = 'FRANCE') AND (n2.n_name = 'GERMANY')) OR ((n1.n_name = 'GERMANY') AND (n2.n_name = 'FRANCE'))) AND (l_shipdate BETWEEN CAST('1995-01-01' AS date) AND CAST('1996-12-31' AS date)))) AS shipping
-GROUP BY supp_nation, cust_nation, l_year
-ORDER BY supp_nation, cust_nation, l_year
-```
-
-Tables:
-
-```sql
-CREATE TABLE nation (
-    n_nationkey INTEGER PRIMARY KEY,
-    n_name VARCHAR NOT NULL DEFAULT '',
-    n_regionkey INTEGER NOT NULL DEFAULT 0, -- references region
-    n_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE supplier (
-    s_suppkey BIGINT PRIMARY KEY,
-    s_name VARCHAR NOT NULL DEFAULT '',
-    s_address VARCHAR NOT NULL DEFAULT '',
-    s_nationkey INTEGER NOT NULL DEFAULT 0, -- references nation
-    s_phone VARCHAR NOT NULL DEFAULT '',
-    s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    s_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE customer (
-    c_custkey BIGINT PRIMARY KEY,
-    c_name VARCHAR NOT NULL DEFAULT '',
-    c_address VARCHAR NOT NULL DEFAULT '',
-    c_nationkey INTEGER NOT NULL DEFAULT 0, -- references nation
-    c_phone VARCHAR NOT NULL DEFAULT '',
-    c_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    c_mktsegment VARCHAR NOT NULL DEFAULT '',
-    c_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE orders (
-    o_orderkey BIGINT PRIMARY KEY,
-    o_custkey BIGINT NOT NULL DEFAULT 0, -- references customer
-    o_orderstatus VARCHAR NOT NULL DEFAULT 'O',
-    o_totalprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    o_orderdate DATE NOT NULL DEFAULT '1995-01-01',
-    o_orderpriority VARCHAR NOT NULL DEFAULT '3-MEDIUM',
-    o_clerk VARCHAR NOT NULL DEFAULT '',
-    o_shippriority INTEGER NOT NULL DEFAULT 0,
-    o_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE lineitem (
-    l_orderkey BIGINT NOT NULL, -- references orders
-    l_partkey BIGINT NOT NULL DEFAULT 0, -- references part, and partsupp with l_suppkey
-    l_suppkey BIGINT NOT NULL DEFAULT 0, -- references supplier
-    l_linenumber BIGINT NOT NULL,
-    l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1,
-    l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_returnflag VARCHAR NOT NULL DEFAULT 'N',
-    l_linestatus VARCHAR NOT NULL DEFAULT 'O',
-    l_shipdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_commitdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_receiptdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE',
-    l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK',
-    l_comment VARCHAR NOT NULL DEFAULT '',
-    PRIMARY KEY (l_orderkey, l_linenumber)
-);
-```
-
-Test `test_q07`, fixtures:
-
-```sql
-INSERT INTO nation (n_nationkey, n_name) VALUES (1, 'FRANCE'), (2, 'GERMANY'), (3, 'SPAIN');
-INSERT INTO supplier (s_suppkey, s_nationkey) VALUES (1, 1), (2, 2), (3, 3);
-INSERT INTO customer (c_custkey, c_nationkey) VALUES (1, 1), (2, 2);
-INSERT INTO orders (o_orderkey, o_custkey) VALUES (1, 2), (2, 1);
-INSERT INTO lineitem (l_orderkey, l_linenumber, l_suppkey, l_extendedprice, l_discount, l_shipdate)
-VALUES
-    (1, 1, 1, 100, 0.10, '1995-05-01'),
-    (1, 2, 1, 10, 0.00, '1995-07-01'),
-    (1, 3, 1, 200, 0.00, '1996-05-01'),
-    (1, 4, 2, 500, 0.00, '1995-05-01'),
-    (1, 5, 3, 600, 0.00, '1995-05-01'),
-    (2, 1, 2, 300, 0.50, '1995-06-01'),
-    (2, 2, 2, 700, 0.00, '1997-01-01');
-```
-
-Expected:
-
-```text
-('FRANCE', 'GERMANY', 1995, 100)
-('FRANCE', 'GERMANY', 1996, 200)
-('GERMANY', 'FRANCE', 1995, 150)
--- compared in this order
-```
-
-## ff2f81b03c05
-
-Set `tpch`, query `q07`, line 29: between, `BETWEEN excludes its lower bound`
+Set `tpch`, query `q07`, line 29: between, `BETWEEN excludes its upper bound`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-'GERMANY') AND (n2.n_name = 'FRANCE'))) AND [-(l_shipdate BETWEEN CAST('1995-01-01' AS date) AND CAST('1996-12-31' AS date))))-] {+((l_shipdate > CAST('1995-01-01' AS date)) AND (l_shipdate <= CAST('1996-12-31' AS date)))))+} AS shipping GROUP BY supp_nation, cust_nation,
+'GERMANY') AND (n2.n_name = 'FRANCE'))) AND [-(l_shipdate BETWEEN CAST('1995-01-01' AS date) AND CAST('1996-12-31' AS date))))-] {+((l_shipdate >= CAST('1995-01-01' AS date)) AND (l_shipdate < CAST('1996-12-31' AS date)))))+} AS shipping GROUP BY supp_nation, cust_nation,
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
@@ -846,7 +466,7 @@ Mutant, as DuckDB prints it:
 SELECT supp_nation, cust_nation, l_year, sum(volume) AS revenue
 FROM (SELECT n1.n_name AS supp_nation, n2.n_name AS cust_nation, date_part('YEAR', l_shipdate) AS l_year, (l_extendedprice * (1 - l_discount)) AS volume
 FROM supplier , lineitem , orders , customer , nation AS n1 , nation AS n2
-WHERE ((s_suppkey = l_suppkey) AND (o_orderkey = l_orderkey) AND (c_custkey = o_custkey) AND (s_nationkey = n1.n_nationkey) AND (c_nationkey = n2.n_nationkey) AND (((n1.n_name = 'FRANCE') AND (n2.n_name = 'GERMANY')) OR ((n1.n_name = 'GERMANY') AND (n2.n_name = 'FRANCE'))) AND ((l_shipdate > CAST('1995-01-01' AS date)) AND (l_shipdate <= CAST('1996-12-31' AS date))))) AS shipping
+WHERE ((s_suppkey = l_suppkey) AND (o_orderkey = l_orderkey) AND (c_custkey = o_custkey) AND (s_nationkey = n1.n_nationkey) AND (c_nationkey = n2.n_nationkey) AND (((n1.n_name = 'FRANCE') AND (n2.n_name = 'GERMANY')) OR ((n1.n_name = 'GERMANY') AND (n2.n_name = 'FRANCE'))) AND ((l_shipdate >= CAST('1995-01-01' AS date)) AND (l_shipdate < CAST('1996-12-31' AS date))))) AS shipping
 GROUP BY supp_nation, cust_nation, l_year
 ORDER BY supp_nation, cust_nation, l_year
 ```
@@ -938,19 +558,19 @@ Expected:
 -- compared in this order
 ```
 
-## 61a2b6487bad
+## 8a76e6126ee3
 
-Set `tpch`, query `q08`, line 32: between, `BETWEEN excludes its upper bound`
+Set `tpch`, query `q08`, line 34: null_as_value, `= -> IS NOT DISTINCT FROM`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-'AMERICA') AND (s_nationkey = n2.n_nationkey) AND [-(o_orderdate BETWEEN CAST('1995-01-01' AS date) AND CAST('1996-12-31' AS date))-] {+((o_orderdate >= CAST('1995-01-01' AS date)) AND (o_orderdate < CAST('1996-12-31' AS date)))+} AND (p_type = 'ECONOMY ANODIZED STEEL')))
+AND CAST('1996-12-31' AS date)) AND (p_type [-=-] {+IS NOT DISTINCT FROM+} 'ECONOMY ANODIZED STEEL'))) AS all_nations GROUP
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
 
-- `o_orderdate`: NOT NULL (DDL) as `orders.o_orderdate`
+- `p_type`: NOT NULL (DDL) as `part.p_type`
 
 Original query:
 
@@ -1001,7 +621,8 @@ Mutant, as DuckDB prints it:
 SELECT o_year, (sum(CASE  WHEN ((nation = 'BRAZIL')) THEN (volume) ELSE 0 END) / sum(volume)) AS mkt_share
 FROM (SELECT date_part('YEAR', o_orderdate) AS o_year, (l_extendedprice * (1 - l_discount)) AS volume, n2.n_name AS nation
 FROM part , supplier , lineitem , orders , customer , nation AS n1 , nation AS n2 , region
-WHERE ((p_partkey = l_partkey) AND (s_suppkey = l_suppkey) AND (l_orderkey = o_orderkey) AND (o_custkey = c_custkey) AND (c_nationkey = n1.n_nationkey) AND (n1.n_regionkey = r_regionkey) AND (r_name = 'AMERICA') AND (s_nationkey = n2.n_nationkey) AND ((o_orderdate >= CAST('1995-01-01' AS date)) AND (o_orderdate < CAST('1996-12-31' AS date))) AND (p_type = 'ECONOMY ANODIZED STEEL'))) AS all_nations
+WHERE ((p_partkey = l_partkey) AND (s_suppkey = l_suppkey) AND (l_orderkey = o_orderkey) AND (o_custkey = c_custkey) AND (c_nationkey = n1.n_nationkey) AND (n1.n_regionkey = r_regionkey) AND (r_name = 'AMERICA') AND (s_nationkey = n2.n_nationkey) AND (o_orderdate BETWEEN CAST('1995-01-01' AS date) AND CAST('1996-12-31' AS date)) AND (p_type IS NOT DISTINCT
+FROM 'ECONOMY ANODIZED STEEL'))) AS all_nations
 GROUP BY o_year
 ORDER BY o_year
 ```
@@ -1113,66 +734,68 @@ Expected:
 -- compared in this order
 ```
 
-## a889f84e28d1
+## 4affb6da8411
 
-Set `tpch`, query `q09`, line 23: null_as_value, `= -> IS NOT DISTINCT FROM`
+Set `tpch`, query `q10`, line 21: null_as_value, `= -> IS NOT DISTINCT FROM`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-AND (o_orderkey = l_orderkey) AND (s_nationkey [-=-] {+IS NOT DISTINCT FROM+} n_nationkey) AND (p_name ~~ '%green%'))) AS
+AND (l_returnflag = 'R') AND (c_nationkey [-=-] {+IS NOT DISTINCT FROM+} n_nationkey)) GROUP BY c_custkey, c_name, c_acctbal,
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
 
-- `s_nationkey`: NOT NULL (DDL) as `supplier.s_nationkey`
+- `c_nationkey`: NOT NULL (DDL) as `customer.c_nationkey`
 - `n_nationkey`: NOT NULL (DDL) as `nation.n_nationkey`
 
 Original query:
 
 ```text
    1  SELECT
-   2      nation,
-   3      o_year,
-   4      sum(amount) AS sum_profit
-   5  FROM (
-   6      SELECT
-   7          n_name AS nation,
-   8          extract(year FROM o_orderdate) AS o_year,
-   9          l_extendedprice * (1 - l_discount) - ps_supplycost * l_quantity AS amount
-  10      FROM
-  11          part,
-  12          supplier,
-  13          lineitem,
-  14          partsupp,
-  15          orders,
-  16          nation
-  17      WHERE
-  18          s_suppkey = l_suppkey
-  19          AND ps_suppkey = l_suppkey
-  20          AND ps_partkey = l_partkey
-  21          AND p_partkey = l_partkey
-  22          AND o_orderkey = l_orderkey
-  23          AND s_nationkey = n_nationkey
-  24          AND p_name LIKE '%green%') AS profit
-  25  GROUP BY
-  26      nation,
-  27      o_year
-  28  ORDER BY
-  29      nation,
-  30      o_year DESC
+   2      c_custkey,
+   3      c_name,
+   4      sum(l_extendedprice * (1 - l_discount)) AS revenue,
+   5      c_acctbal,
+   6      n_name,
+   7      c_address,
+   8      c_phone,
+   9      c_comment
+  10  FROM
+  11      customer,
+  12      orders,
+  13      lineitem,
+  14      nation
+  15  WHERE
+  16      c_custkey = o_custkey
+  17      AND l_orderkey = o_orderkey
+  18      AND o_orderdate >= CAST('1993-10-01' AS date)
+  19      AND o_orderdate < CAST('1994-01-01' AS date)
+  20      AND l_returnflag = 'R'
+  21      AND c_nationkey = n_nationkey
+  22  GROUP BY
+  23      c_custkey,
+  24      c_name,
+  25      c_acctbal,
+  26      c_phone,
+  27      n_name,
+  28      c_address,
+  29      c_comment
+  30  ORDER BY
+  31      revenue DESC
+  32  LIMIT 20
 ```
 
 Mutant, as DuckDB prints it:
 
 ```sql
-SELECT nation, o_year, sum(amount) AS sum_profit
-FROM (SELECT n_name AS nation, date_part('YEAR', o_orderdate) AS o_year, ((l_extendedprice * (1 - l_discount)) - (ps_supplycost * l_quantity)) AS amount
-FROM part , supplier , lineitem , partsupp , orders , nation
-WHERE ((s_suppkey = l_suppkey) AND (ps_suppkey = l_suppkey) AND (ps_partkey = l_partkey) AND (p_partkey = l_partkey) AND (o_orderkey = l_orderkey) AND (s_nationkey IS NOT DISTINCT
-FROM n_nationkey) AND (p_name ~~ '%green%'))) AS profit
-GROUP BY nation, o_year
-ORDER BY nation, o_year DESC
+SELECT c_custkey, c_name, sum((l_extendedprice * (1 - l_discount))) AS revenue, c_acctbal, n_name, c_address, c_phone, c_comment
+FROM customer , orders , lineitem , nation
+WHERE ((c_custkey = o_custkey) AND (l_orderkey = o_orderkey) AND (o_orderdate >= CAST('1993-10-01' AS date)) AND (o_orderdate < CAST('1994-01-01' AS date)) AND (l_returnflag = 'R') AND (c_nationkey IS NOT DISTINCT
+FROM n_nationkey))
+GROUP BY c_custkey, c_name, c_acctbal, c_phone, n_name, c_address, c_comment
+ORDER BY revenue DESC
+LIMIT 20
 ```
 
 Tables:
@@ -1184,33 +807,15 @@ CREATE TABLE nation (
     n_regionkey INTEGER NOT NULL DEFAULT 0, -- references region
     n_comment VARCHAR NOT NULL DEFAULT ''
 );
-CREATE TABLE supplier (
-    s_suppkey BIGINT PRIMARY KEY,
-    s_name VARCHAR NOT NULL DEFAULT '',
-    s_address VARCHAR NOT NULL DEFAULT '',
-    s_nationkey INTEGER NOT NULL DEFAULT 0, -- references nation
-    s_phone VARCHAR NOT NULL DEFAULT '',
-    s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    s_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE part (
-    p_partkey BIGINT PRIMARY KEY,
-    p_name VARCHAR NOT NULL DEFAULT '',
-    p_mfgr VARCHAR NOT NULL DEFAULT '',
-    p_brand VARCHAR NOT NULL DEFAULT '',
-    p_type VARCHAR NOT NULL DEFAULT '',
-    p_size INTEGER NOT NULL DEFAULT 1,
-    p_container VARCHAR NOT NULL DEFAULT '',
-    p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    p_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE partsupp (
-    ps_partkey BIGINT NOT NULL, -- references part
-    ps_suppkey BIGINT NOT NULL, -- references supplier
-    ps_availqty BIGINT NOT NULL DEFAULT 0,
-    ps_supplycost DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    ps_comment VARCHAR NOT NULL DEFAULT '',
-    PRIMARY KEY (ps_partkey, ps_suppkey)
+CREATE TABLE customer (
+    c_custkey BIGINT PRIMARY KEY,
+    c_name VARCHAR NOT NULL DEFAULT '',
+    c_address VARCHAR NOT NULL DEFAULT '',
+    c_nationkey INTEGER NOT NULL DEFAULT 0, -- references nation
+    c_phone VARCHAR NOT NULL DEFAULT '',
+    c_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0,
+    c_mktsegment VARCHAR NOT NULL DEFAULT '',
+    c_comment VARCHAR NOT NULL DEFAULT ''
 );
 CREATE TABLE orders (
     o_orderkey BIGINT PRIMARY KEY,
@@ -1244,134 +849,29 @@ CREATE TABLE lineitem (
 );
 ```
 
-Test `test_q09`, fixtures:
+Test `test_q10`, fixtures:
 
 ```sql
 INSERT INTO nation (n_nationkey, n_name) VALUES (1, 'FRANCE'), (2, 'JAPAN');
-INSERT INTO supplier (s_suppkey, s_nationkey) VALUES (1, 1), (2, 2);
-INSERT INTO part (p_partkey, p_name) VALUES (1, 'dark green lace'), (2, 'dark red lace');
-INSERT INTO partsupp (ps_partkey, ps_suppkey, ps_supplycost) VALUES (1, 1, 2), (1, 2, 3), (2, 1, 1);
-INSERT INTO orders (o_orderkey, o_orderdate) VALUES (1, '1995-06-01'), (2, '1996-06-01');
-INSERT INTO lineitem (l_orderkey, l_linenumber, l_partkey, l_suppkey, l_quantity, l_extendedprice,
-                      l_discount) VALUES
-    (1, 1, 1, 1, 10, 100, 0.10),
-    (1, 2, 1, 1, 1, 12, 0.00),
-    (1, 3, 1, 2, 5, 50, 0.00),
-    (1, 4, 2, 1, 1, 500, 0.00),
-    (2, 1, 1, 1, 1, 10, 0.00);
+INSERT INTO customer (c_custkey, c_name, c_address, c_nationkey, c_phone, c_acctbal, c_comment)
+VALUES
+    (1, 'Ann', 'Rue 1', 1, '16-1', 11, 'first'),
+    (2, 'Bob', 'Dori 2', 2, '22-2', 22, 'second');
+INSERT INTO orders (o_orderkey, o_custkey, o_orderdate) VALUES
+    (1, 1, '1993-10-15'), (2, 2, '1993-12-01'), (3, 1, '1994-01-01');
+INSERT INTO lineitem (l_orderkey, l_linenumber, l_extendedprice, l_discount, l_returnflag) VALUES
+    (1, 1, 100, 0.10, 'R'),
+    (1, 2, 10, 0.00, 'R'),
+    (1, 3, 500, 0.00, 'N'),
+    (2, 1, 300, 0.50, 'R'),
+    (3, 1, 600, 0.00, 'R');
 ```
 
 Expected:
 
 ```text
-('FRANCE', 1996, 8)
-('FRANCE', 1995, 80)
-('JAPAN', 1995, 35)
--- compared in this order
-```
-
-## 7f8a9b821e7d
-
-Set `tpch`, query `q11`, line 15: aggregate, `sum() -> avg()`
-
-The change, in the query as DuckDB prints it:
-
-```text
-= 'GERMANY')) GROUP BY ps_partkey HAVING [-(sum((ps_supplycost-] {+(avg((ps_supplycost+} * ps_availqty)) > (SELECT (sum((ps_supplycost *
-```
-
-Columns in the changed part, and whether they are known to be `NOT NULL`:
-
-- `ps_supplycost`: NOT NULL (DDL) as `partsupp.ps_supplycost`
-- `ps_availqty`: NOT NULL (DDL) as `partsupp.ps_availqty`
-
-Original query:
-
-```text
-   1  SELECT
-   2      ps_partkey,
-   3      sum(ps_supplycost * ps_availqty) AS value
-   4  FROM
-   5      partsupp,
-   6      supplier,
-   7      nation
-   8  WHERE
-   9      ps_suppkey = s_suppkey
-  10      AND s_nationkey = n_nationkey
-  11      AND n_name = 'GERMANY'
-  12  GROUP BY
-  13      ps_partkey
-  14  HAVING
-  15      sum(ps_supplycost * ps_availqty) > (
-  16          SELECT
-  17              sum(ps_supplycost * ps_availqty) * 0.0001000000
-  18          FROM
-  19              partsupp,
-  20              supplier,
-  21              nation
-  22          WHERE
-  23              ps_suppkey = s_suppkey
-  24              AND s_nationkey = n_nationkey
-  25              AND n_name = 'GERMANY')
-  26  ORDER BY
-  27      value DESC
-```
-
-Mutant, as DuckDB prints it:
-
-```sql
-SELECT ps_partkey, sum((ps_supplycost * ps_availqty)) AS "value"
-FROM partsupp , supplier , nation
-WHERE ((ps_suppkey = s_suppkey) AND (s_nationkey = n_nationkey) AND (n_name = 'GERMANY'))
-GROUP BY ps_partkey
-HAVING (avg((ps_supplycost * ps_availqty)) > (SELECT (sum((ps_supplycost * ps_availqty)) * 0.0001000000)
-FROM partsupp , supplier , nation
-WHERE ((ps_suppkey = s_suppkey) AND (s_nationkey = n_nationkey) AND (n_name = 'GERMANY'))))
-ORDER BY "value" DESC
-```
-
-Tables:
-
-```sql
-CREATE TABLE nation (
-    n_nationkey INTEGER PRIMARY KEY,
-    n_name VARCHAR NOT NULL DEFAULT '',
-    n_regionkey INTEGER NOT NULL DEFAULT 0, -- references region
-    n_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE supplier (
-    s_suppkey BIGINT PRIMARY KEY,
-    s_name VARCHAR NOT NULL DEFAULT '',
-    s_address VARCHAR NOT NULL DEFAULT '',
-    s_nationkey INTEGER NOT NULL DEFAULT 0, -- references nation
-    s_phone VARCHAR NOT NULL DEFAULT '',
-    s_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    s_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE partsupp (
-    ps_partkey BIGINT NOT NULL, -- references part
-    ps_suppkey BIGINT NOT NULL, -- references supplier
-    ps_availqty BIGINT NOT NULL DEFAULT 0,
-    ps_supplycost DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    ps_comment VARCHAR NOT NULL DEFAULT '',
-    PRIMARY KEY (ps_partkey, ps_suppkey)
-);
-```
-
-Test `test_q11`, fixtures:
-
-```sql
-INSERT INTO nation (n_nationkey, n_name) VALUES (1, 'GERMANY'), (2, 'FRANCE');
-INSERT INTO supplier (s_suppkey, s_nationkey) VALUES (1, 1), (2, 1), (3, 2);
-INSERT INTO partsupp (ps_partkey, ps_suppkey, ps_availqty, ps_supplycost) VALUES
-    (10, 1, 100, 2), (10, 2, 50, 1), (11, 1, 10, 10), (12, 2, 1, 0.01), (13, 3, 100, 100);
-```
-
-Expected:
-
-```text
-(10, 250)
-(11, 100)
+(2, 'Bob', 150, 22, 'JAPAN', 'Dori 2', '22-2', 'second')
+(1, 'Ann', 100, 11, 'FRANCE', 'Rue 1', '16-1', 'first')
 -- compared in this order
 ```
 
@@ -1483,19 +983,20 @@ Expected:
 -- compared in this order
 ```
 
-## b77a124835d6
+## 1c5c8d703bf1
 
-Set `tpch`, query `q12`, line 30: order_drop, `drop ORDER BY key 1`
+Set `tpch`, query `q12`, line 23: comparison, `< -> <=`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-CAST('1995-01-01' AS date))) GROUP BY l_shipmode [-ORDER BY l_shipmode-] {++}
+(l_shipmode IN ('MAIL', 'SHIP')) AND (l_commitdate [-<-] {+<=+} l_receiptdate) AND (l_shipdate < l_commitdate) AND
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
 
-- `l_shipmode`: NOT NULL (DDL) as `lineitem.l_shipmode`
+- `l_commitdate`: NOT NULL (DDL) as `lineitem.l_commitdate`
+- `l_receiptdate`: NOT NULL (DDL) as `lineitem.l_receiptdate`
 
 Original query:
 
@@ -1537,8 +1038,9 @@ Mutant, as DuckDB prints it:
 ```sql
 SELECT l_shipmode, sum(CASE  WHEN (((o_orderpriority = '1-URGENT') OR (o_orderpriority = '2-HIGH'))) THEN (1) ELSE 0 END) AS high_line_count, sum(CASE  WHEN (((o_orderpriority != '1-URGENT') AND (o_orderpriority != '2-HIGH'))) THEN (1) ELSE 0 END) AS low_line_count
 FROM orders , lineitem
-WHERE ((o_orderkey = l_orderkey) AND (l_shipmode IN ('MAIL', 'SHIP')) AND (l_commitdate < l_receiptdate) AND (l_shipdate < l_commitdate) AND (l_receiptdate >= CAST('1994-01-01' AS date)) AND (l_receiptdate < CAST('1995-01-01' AS date)))
+WHERE ((o_orderkey = l_orderkey) AND (l_shipmode IN ('MAIL', 'SHIP')) AND (l_commitdate <= l_receiptdate) AND (l_shipdate < l_commitdate) AND (l_receiptdate >= CAST('1994-01-01' AS date)) AND (l_receiptdate < CAST('1995-01-01' AS date)))
 GROUP BY l_shipmode
+ORDER BY l_shipmode
 ```
 
 Tables:
@@ -1697,113 +1199,19 @@ Expected:
 -- compared in this order
 ```
 
-## 4884a59480cf
+## 6ef9f0d0af06
 
-Set `tpch`, query `q14`, line 13: filter_drop, `drop condition 2 of 3`
-
-The change, in the query as DuckDB prints it:
-
-```text
-WHERE ((l_partkey = p_partkey) AND (l_shipdate [->= CAST('1995-09-01' AS date)) AND (l_shipdate-] {++} < CAST('1995-10-01' AS date)))
-```
-
-Columns in the changed part, and whether they are known to be `NOT NULL`:
-
-- `l_shipdate`: NOT NULL (DDL) as `lineitem.l_shipdate`
-
-Original query:
-
-```text
-   1  SELECT
-   2      100.00 * sum(
-   3          CASE WHEN p_type LIKE 'PROMO%' THEN
-   4              l_extendedprice * (1 - l_discount)
-   5          ELSE
-   6              0
-   7          END) / sum(l_extendedprice * (1 - l_discount)) AS promo_revenue
-   8  FROM
-   9      lineitem,
-  10      part
-  11  WHERE
-  12      l_partkey = p_partkey
-  13      AND l_shipdate >= date '1995-09-01'
-  14      AND l_shipdate < CAST('1995-10-01' AS date)
-```
-
-Mutant, as DuckDB prints it:
-
-```sql
-SELECT ((100.00 * sum(CASE  WHEN ((p_type ~~ 'PROMO%')) THEN ((l_extendedprice * (1 - l_discount))) ELSE 0 END)) / sum((l_extendedprice * (1 - l_discount)))) AS promo_revenue
-FROM lineitem , part
-WHERE ((l_partkey = p_partkey) AND (l_shipdate < CAST('1995-10-01' AS date)))
-```
-
-Tables:
-
-```sql
-CREATE TABLE part (
-    p_partkey BIGINT PRIMARY KEY,
-    p_name VARCHAR NOT NULL DEFAULT '',
-    p_mfgr VARCHAR NOT NULL DEFAULT '',
-    p_brand VARCHAR NOT NULL DEFAULT '',
-    p_type VARCHAR NOT NULL DEFAULT '',
-    p_size INTEGER NOT NULL DEFAULT 1,
-    p_container VARCHAR NOT NULL DEFAULT '',
-    p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    p_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE lineitem (
-    l_orderkey BIGINT NOT NULL, -- references orders
-    l_partkey BIGINT NOT NULL DEFAULT 0, -- references part, and partsupp with l_suppkey
-    l_suppkey BIGINT NOT NULL DEFAULT 0, -- references supplier
-    l_linenumber BIGINT NOT NULL,
-    l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1,
-    l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_returnflag VARCHAR NOT NULL DEFAULT 'N',
-    l_linestatus VARCHAR NOT NULL DEFAULT 'O',
-    l_shipdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_commitdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_receiptdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE',
-    l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK',
-    l_comment VARCHAR NOT NULL DEFAULT '',
-    PRIMARY KEY (l_orderkey, l_linenumber)
-);
-```
-
-Test `test_q14`, fixtures:
-
-```sql
-INSERT INTO part (p_partkey, p_type) VALUES (1, 'PROMO BRUSHED TIN'), (2, 'STANDARD BRUSHED TIN');
-INSERT INTO lineitem (l_orderkey, l_linenumber, l_partkey, l_extendedprice, l_discount, l_shipdate)
-VALUES
-    (1, 1, 1, 100, 0.10, '1995-09-01'),
-    (1, 2, 2, 210, 0.00, '1995-09-15'),
-    (2, 1, 1, 500, 0.00, '1995-10-01');
-```
-
-Expected:
-
-```text
-(30)
--- compared in any order
-```
-
-## c42ae24d89cb
-
-Set `tpch`, query `q15`, line 8: filter_drop, `drop condition 1 of 2`
+Set `tpch`, query `q15`, line 29: order_drop, `drop ORDER BY key 1`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-l_discount))) AS total_revenue FROM lineitem WHERE [-((l_shipdate >= CAST('1996-01-01' AS date)) AND (l_shipdate < CAST('1996-04-01' AS date)))-] {+(l_shipdate < CAST('1996-04-01' AS date))+} GROUP BY supplier_no) SELECT s_suppkey, s_name,
+(total_revenue = (SELECT max(total_revenue) FROM revenue))) [-ORDER BY s_suppkey-] {++}
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
 
-- `l_shipdate`: NOT NULL (DDL) as `lineitem.l_shipdate`
+- `s_suppkey`: NOT NULL (DDL) as `supplier.s_suppkey`
 
 Original query:
 
@@ -1844,12 +1252,11 @@ Mutant, as DuckDB prints it:
 ```sql
 WITH revenue AS (SELECT l_suppkey AS supplier_no, sum((l_extendedprice * (1 - l_discount))) AS total_revenue
 FROM lineitem
-WHERE (l_shipdate < CAST('1996-04-01' AS date))
+WHERE ((l_shipdate >= CAST('1996-01-01' AS date)) AND (l_shipdate < CAST('1996-04-01' AS date)))
 GROUP BY supplier_no) SELECT s_suppkey, s_name, s_address, s_phone, total_revenue
 FROM supplier , revenue
 WHERE ((s_suppkey = supplier_no) AND (total_revenue = (SELECT max(total_revenue)
 FROM revenue)))
-ORDER BY s_suppkey
 ```
 
 Tables:
@@ -2027,19 +1434,19 @@ Expected:
 -- compared in this order
 ```
 
-## 5c939c0cb9f4
+## 31eec5c9e3d4
 
-Set `tpch`, query `q16`, line 28: order_drop, `drop ORDER BY key 3`
+Set `tpch`, query `q16`, line 27: order_drop, `drop ORDER BY key 2`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-p_size ORDER BY supplier_cnt DESC, p_brand, [-p_type,-] {++} p_size
+p_type, p_size ORDER BY supplier_cnt DESC, [-p_brand,-] {++} p_type, p_size
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
 
-- `p_type`: NOT NULL (DDL) as `part.p_type`
+- `p_brand`: NOT NULL (DDL) as `part.p_brand`
 
 Original query:
 
@@ -2084,7 +1491,7 @@ WHERE ((p_partkey = ps_partkey) AND (p_brand != 'Brand#45') AND (p_type !~~ 'MED
 FROM supplier
 WHERE (s_comment ~~ '%Customer%Complaints%')))))
 GROUP BY p_brand, p_type, p_size
-ORDER BY supplier_cnt DESC, p_brand, p_size
+ORDER BY supplier_cnt DESC, p_type, p_size
 ```
 
 Tables:
@@ -2142,107 +1549,6 @@ Expected:
 ('Brand#12', 'SMALL PLATED STEEL', 14, 2)
 ('Brand#23', 'LARGE PLATED TIN', 49, 1)
 -- compared in this order
-```
-
-## 5e833e6e2142
-
-Set `tpch`, query `q17`, line 8: filter_drop, `drop condition 2 of 4`
-
-The change, in the query as DuckDB prints it:
-
-```text
-part WHERE ((p_partkey = l_partkey) AND [-(p_brand = 'Brand#23') AND-] {++} (p_container = 'MED BOX') AND (l_quantity
-```
-
-Columns in the changed part, and whether they are known to be `NOT NULL`:
-
-- `p_brand`: NOT NULL (DDL) as `part.p_brand`
-
-Original query:
-
-```text
-   1  SELECT
-   2      sum(l_extendedprice) / 7.0 AS avg_yearly
-   3  FROM
-   4      lineitem,
-   5      part
-   6  WHERE
-   7      p_partkey = l_partkey
-   8      AND p_brand = 'Brand#23'
-   9      AND p_container = 'MED BOX'
-  10      AND l_quantity < (
-  11          SELECT
-  12              0.2 * avg(l_quantity)
-  13          FROM
-  14              lineitem
-  15          WHERE
-  16              l_partkey = p_partkey)
-```
-
-Mutant, as DuckDB prints it:
-
-```sql
-SELECT (sum(l_extendedprice) / 7.0) AS avg_yearly
-FROM lineitem , part
-WHERE ((p_partkey = l_partkey) AND (p_container = 'MED BOX') AND (l_quantity < (SELECT (0.2 * avg(l_quantity))
-FROM lineitem
-WHERE (l_partkey = p_partkey))))
-```
-
-Tables:
-
-```sql
-CREATE TABLE part (
-    p_partkey BIGINT PRIMARY KEY,
-    p_name VARCHAR NOT NULL DEFAULT '',
-    p_mfgr VARCHAR NOT NULL DEFAULT '',
-    p_brand VARCHAR NOT NULL DEFAULT '',
-    p_type VARCHAR NOT NULL DEFAULT '',
-    p_size INTEGER NOT NULL DEFAULT 1,
-    p_container VARCHAR NOT NULL DEFAULT '',
-    p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    p_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE lineitem (
-    l_orderkey BIGINT NOT NULL, -- references orders
-    l_partkey BIGINT NOT NULL DEFAULT 0, -- references part, and partsupp with l_suppkey
-    l_suppkey BIGINT NOT NULL DEFAULT 0, -- references supplier
-    l_linenumber BIGINT NOT NULL,
-    l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1,
-    l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_returnflag VARCHAR NOT NULL DEFAULT 'N',
-    l_linestatus VARCHAR NOT NULL DEFAULT 'O',
-    l_shipdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_commitdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_receiptdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE',
-    l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK',
-    l_comment VARCHAR NOT NULL DEFAULT '',
-    PRIMARY KEY (l_orderkey, l_linenumber)
-);
-```
-
-Test `test_q17`, fixtures:
-
-```sql
-INSERT INTO part (p_partkey, p_brand, p_container) VALUES
-    (1, 'Brand#23', 'MED BOX'), (2, 'Brand#23', 'LG BOX');
-INSERT INTO lineitem (l_orderkey, l_linenumber, l_partkey, l_quantity, l_extendedprice) VALUES
-    (1, 1, 1, 1, 70),
-    (2, 1, 1, 2, 140),
-    (3, 1, 1, 30, 2100),
-    (4, 1, 1, 47, 3290),
-    (5, 1, 2, 1, 700),
-    (6, 1, 2, 99, 7000);
-```
-
-Expected:
-
-```text
-(30)
--- compared in any order
 ```
 
 ## 60df0e3d67e8
@@ -2346,19 +1652,20 @@ Expected:
 -- compared in any order
 ```
 
-## 02680b38beca
+## 75595233554a
 
-Set `tpch`, query `q18`, line 21: comparison, `> -> >=`
+Set `tpch`, query `q18`, line 23: null_as_value, `= -> IS NOT DISTINCT FROM`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-lineitem GROUP BY l_orderkey HAVING (sum(l_quantity) [->-] {+>=+} 300))) AND (c_custkey = o_custkey) AND
+AND (c_custkey = o_custkey) AND (o_orderkey [-=-] {+IS NOT DISTINCT FROM+} l_orderkey)) GROUP BY c_name, c_custkey, o_orderkey,
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
 
-- `l_quantity`: NOT NULL (DDL) as `lineitem.l_quantity`
+- `o_orderkey`: NOT NULL (DDL) as `orders.o_orderkey`
+- `l_orderkey`: NOT NULL (DDL) as `lineitem.l_orderkey`
 
 Original query:
 
@@ -2406,7 +1713,8 @@ FROM customer , orders , lineitem
 WHERE ((o_orderkey = ANY(SELECT l_orderkey
 FROM lineitem
 GROUP BY l_orderkey
-HAVING (sum(l_quantity) >= 300))) AND (c_custkey = o_custkey) AND (o_orderkey = l_orderkey))
+HAVING (sum(l_quantity) > 300))) AND (c_custkey = o_custkey) AND (o_orderkey IS NOT DISTINCT
+FROM l_orderkey))
 GROUP BY c_name, c_custkey, o_orderkey, o_orderdate, o_totalprice
 ORDER BY o_totalprice DESC, o_orderdate
 LIMIT 100
@@ -2529,123 +1837,6 @@ Mutant, as DuckDB prints it:
 SELECT sum((l_extendedprice * (1 - l_discount))) AS revenue
 FROM lineitem , part
 WHERE (((p_partkey = l_partkey) AND (p_brand = 'Brand#12') AND (p_container IN ('SM CASE', 'SM BOX', 'SM PACK', 'SM PKG')) AND (l_quantity >= 1) AND (l_quantity <= (1 + 10)) AND ((p_size >= 1) AND (p_size < 5)) AND (l_shipmode IN ('AIR', 'AIR REG')) AND (l_shipinstruct = 'DELIVER IN PERSON')) OR ((p_partkey = l_partkey) AND (p_brand = 'Brand#23') AND (p_container IN ('MED BAG', 'MED BOX', 'MED PKG', 'MED PACK')) AND (l_quantity >= 10) AND (l_quantity <= (10 + 10)) AND (p_size BETWEEN 1 AND 10) AND (l_shipmode IN ('AIR', 'AIR REG')) AND (l_shipinstruct = 'DELIVER IN PERSON')) OR ((p_partkey = l_partkey) AND (p_brand = 'Brand#34') AND (p_container IN ('LG CASE', 'LG BOX', 'LG PACK', 'LG PKG')) AND (l_quantity >= 20) AND (l_quantity <= (20 + 10)) AND (p_size BETWEEN 1 AND 15) AND (l_shipmode IN ('AIR', 'AIR REG')) AND (l_shipinstruct = 'DELIVER IN PERSON')))
-```
-
-Tables:
-
-```sql
-CREATE TABLE part (
-    p_partkey BIGINT PRIMARY KEY,
-    p_name VARCHAR NOT NULL DEFAULT '',
-    p_mfgr VARCHAR NOT NULL DEFAULT '',
-    p_brand VARCHAR NOT NULL DEFAULT '',
-    p_type VARCHAR NOT NULL DEFAULT '',
-    p_size INTEGER NOT NULL DEFAULT 1,
-    p_container VARCHAR NOT NULL DEFAULT '',
-    p_retailprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    p_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE lineitem (
-    l_orderkey BIGINT NOT NULL, -- references orders
-    l_partkey BIGINT NOT NULL DEFAULT 0, -- references part, and partsupp with l_suppkey
-    l_suppkey BIGINT NOT NULL DEFAULT 0, -- references supplier
-    l_linenumber BIGINT NOT NULL,
-    l_quantity DECIMAL(15, 2) NOT NULL DEFAULT 1,
-    l_extendedprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_discount DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_tax DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    l_returnflag VARCHAR NOT NULL DEFAULT 'N',
-    l_linestatus VARCHAR NOT NULL DEFAULT 'O',
-    l_shipdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_commitdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_receiptdate DATE NOT NULL DEFAULT '1995-01-01',
-    l_shipinstruct VARCHAR NOT NULL DEFAULT 'NONE',
-    l_shipmode VARCHAR NOT NULL DEFAULT 'TRUCK',
-    l_comment VARCHAR NOT NULL DEFAULT '',
-    PRIMARY KEY (l_orderkey, l_linenumber)
-);
-```
-
-Test `test_q19`, fixtures:
-
-```sql
-INSERT INTO part (p_partkey, p_brand, p_container, p_size) VALUES
-    (1, 'Brand#12', 'SM BOX', 3),
-    (2, 'Brand#23', 'MED BOX', 8),
-    (3, 'Brand#34', 'LG BOX', 12),
-    (4, 'Brand#12', 'SM BOX', 6);
-INSERT INTO lineitem (l_orderkey, l_linenumber, l_partkey, l_quantity, l_extendedprice, l_discount,
-                      l_shipmode, l_shipinstruct) VALUES
-    (1, 1, 1, 5, 100, 0.10, 'AIR', 'DELIVER IN PERSON'),
-    (1, 2, 2, 15, 200, 0.00, 'AIR REG', 'DELIVER IN PERSON'),
-    (1, 3, 3, 25, 300, 0.50, 'AIR', 'DELIVER IN PERSON'),
-    (2, 1, 1, 12, 1000, 0.00, 'AIR', 'DELIVER IN PERSON'),
-    (2, 2, 1, 5, 1000, 0.00, 'TRUCK', 'DELIVER IN PERSON'),
-    (2, 3, 2, 15, 1000, 0.00, 'AIR', 'COLLECT COD'),
-    (2, 4, 4, 5, 1000, 0.00, 'AIR', 'DELIVER IN PERSON');
-```
-
-Expected:
-
-```text
-(440)
--- compared in any order
-```
-
-## 69cc2104f7fc
-
-Set `tpch`, query `q19`, line 27: between, `BETWEEN excludes its lower bound`
-
-The change, in the query as DuckDB prints it:
-
-```text
-(l_quantity <= (20 + 10)) AND [-(p_size BETWEEN 1 AND 15)-] {+((p_size > 1) AND (p_size <= 15))+} AND (l_shipmode IN ('AIR', 'AIR REG'))
-```
-
-Columns in the changed part, and whether they are known to be `NOT NULL`:
-
-- `p_size`: NOT NULL (DDL) as `part.p_size`
-
-Original query:
-
-```text
-   1  SELECT
-   2      sum(l_extendedprice * (1 - l_discount)) AS revenue
-   3  FROM
-   4      lineitem,
-   5      part
-   6  WHERE (p_partkey = l_partkey
-   7      AND p_brand = 'Brand#12'
-   8      AND p_container IN ('SM CASE', 'SM BOX', 'SM PACK', 'SM PKG')
-   9      AND l_quantity >= 1
-  10      AND l_quantity <= 1 + 10
-  11      AND p_size BETWEEN 1 AND 5
-  12      AND l_shipmode IN ('AIR', 'AIR REG')
-  13      AND l_shipinstruct = 'DELIVER IN PERSON')
-  14      OR (p_partkey = l_partkey
-  15          AND p_brand = 'Brand#23'
-  16          AND p_container IN ('MED BAG', 'MED BOX', 'MED PKG', 'MED PACK')
-  17          AND l_quantity >= 10
-  18          AND l_quantity <= 10 + 10
-  19          AND p_size BETWEEN 1 AND 10
-  20          AND l_shipmode IN ('AIR', 'AIR REG')
-  21          AND l_shipinstruct = 'DELIVER IN PERSON')
-  22      OR (p_partkey = l_partkey
-  23          AND p_brand = 'Brand#34'
-  24          AND p_container IN ('LG CASE', 'LG BOX', 'LG PACK', 'LG PKG')
-  25          AND l_quantity >= 20
-  26          AND l_quantity <= 20 + 10
-  27          AND p_size BETWEEN 1 AND 15
-  28          AND l_shipmode IN ('AIR', 'AIR REG')
-  29          AND l_shipinstruct = 'DELIVER IN PERSON')
-```
-
-Mutant, as DuckDB prints it:
-
-```sql
-SELECT sum((l_extendedprice * (1 - l_discount))) AS revenue
-FROM lineitem , part
-WHERE (((p_partkey = l_partkey) AND (p_brand = 'Brand#12') AND (p_container IN ('SM CASE', 'SM BOX', 'SM PACK', 'SM PKG')) AND (l_quantity >= 1) AND (l_quantity <= (1 + 10)) AND (p_size BETWEEN 1 AND 5) AND (l_shipmode IN ('AIR', 'AIR REG')) AND (l_shipinstruct = 'DELIVER IN PERSON')) OR ((p_partkey = l_partkey) AND (p_brand = 'Brand#23') AND (p_container IN ('MED BAG', 'MED BOX', 'MED PKG', 'MED PACK')) AND (l_quantity >= 10) AND (l_quantity <= (10 + 10)) AND (p_size BETWEEN 1 AND 10) AND (l_shipmode IN ('AIR', 'AIR REG')) AND (l_shipinstruct = 'DELIVER IN PERSON')) OR ((p_partkey = l_partkey) AND (p_brand = 'Brand#34') AND (p_container IN ('LG CASE', 'LG BOX', 'LG PACK', 'LG PKG')) AND (l_quantity >= 20) AND (l_quantity <= (20 + 10)) AND ((p_size > 1) AND (p_size <= 15)) AND (l_shipmode IN ('AIR', 'AIR REG')) AND (l_shipinstruct = 'DELIVER IN PERSON')))
 ```
 
 Tables:
@@ -2863,19 +2054,20 @@ Expected:
 -- compared in this order
 ```
 
-## 9409ad34cd79
+## 8043016e0e5e
 
-Set `tpch`, query `q21`, line 32: null_as_value, `= -> IS NOT DISTINCT FROM`
+Set `tpch`, query `q21`, line 13: filter_drop, `drop condition 4 of 8`
 
 The change, in the query as DuckDB prints it:
 
 ```text
-AND (s_nationkey = n_nationkey) AND (n_name [-=-] {+IS NOT DISTINCT FROM+} 'SAUDI ARABIA')) GROUP BY s_name ORDER
+l1.l_orderkey) AND (o_orderstatus = 'F') AND [-(l1.l_receiptdate > l1.l_commitdate) AND-] {++} EXISTS(SELECT * FROM lineitem AS l2
 ```
 
 Columns in the changed part, and whether they are known to be `NOT NULL`:
 
-- `n_name`: NOT NULL (DDL) as `nation.n_name`
+- `l1.l_receiptdate`: NOT NULL (DDL) as `lineitem.l_receiptdate`
+- `l1.l_commitdate`: NOT NULL (DDL) as `lineitem.l_commitdate`
 
 Original query:
 
@@ -2925,12 +2117,11 @@ Mutant, as DuckDB prints it:
 ```sql
 SELECT s_name, count_star() AS numwait
 FROM supplier , lineitem AS l1 , orders , nation
-WHERE ((s_suppkey = l1.l_suppkey) AND (o_orderkey = l1.l_orderkey) AND (o_orderstatus = 'F') AND (l1.l_receiptdate > l1.l_commitdate) AND EXISTS(SELECT *
+WHERE ((s_suppkey = l1.l_suppkey) AND (o_orderkey = l1.l_orderkey) AND (o_orderstatus = 'F') AND EXISTS(SELECT *
 FROM lineitem AS l2
 WHERE ((l2.l_orderkey = l1.l_orderkey) AND (l2.l_suppkey != l1.l_suppkey))) AND (NOT EXISTS(SELECT *
 FROM lineitem AS l3
-WHERE ((l3.l_orderkey = l1.l_orderkey) AND (l3.l_suppkey != l1.l_suppkey) AND (l3.l_receiptdate > l3.l_commitdate)))) AND (s_nationkey = n_nationkey) AND (n_name IS NOT DISTINCT
-FROM 'SAUDI ARABIA'))
+WHERE ((l3.l_orderkey = l1.l_orderkey) AND (l3.l_suppkey != l1.l_suppkey) AND (l3.l_receiptdate > l3.l_commitdate)))) AND (s_nationkey = n_nationkey) AND (n_name = 'SAUDI ARABIA'))
 GROUP BY s_name
 ORDER BY numwait DESC, s_name
 LIMIT 100
@@ -3013,118 +2204,5 @@ Expected:
 ```text
 ('Supplier 3', 2)
 ('Supplier 1', 1)
--- compared in this order
-```
-
-## 5dd5d3170bc8
-
-Set `tpch`, query `q22`, line 19: comparison, `> -> >=`
-
-The change, in the query as DuckDB prints it:
-
-```text
-(SELECT avg(c_acctbal) FROM customer WHERE ((c_acctbal [->-] {+>=+} 0.00) AND ("substring"(c_phone, 1, 2) IN
-```
-
-Columns in the changed part, and whether they are known to be `NOT NULL`:
-
-- `c_acctbal`: NOT NULL (DDL) as `customer.c_acctbal`
-
-Original query:
-
-```text
-   1  SELECT
-   2      cntrycode,
-   3      count(*) AS numcust,
-   4      sum(c_acctbal) AS totacctbal
-   5  FROM (
-   6      SELECT
-   7          substring(c_phone FROM 1 FOR 2) AS cntrycode,
-   8          c_acctbal
-   9      FROM
-  10          customer
-  11      WHERE
-  12          substring(c_phone FROM 1 FOR 2) IN ('13', '31', '23', '29', '30', '18', '17')
-  13          AND c_acctbal > (
-  14              SELECT
-  15                  avg(c_acctbal)
-  16              FROM
-  17                  customer
-  18              WHERE
-  19                  c_acctbal > 0.00
-  20                  AND substring(c_phone FROM 1 FOR 2) IN ('13', '31', '23', '29', '30', '18', '17'))
-  21              AND NOT EXISTS (
-  22                  SELECT
-  23                      *
-  24                  FROM
-  25                      orders
-  26                  WHERE
-  27                      o_custkey = c_custkey)) AS custsale
-  28  GROUP BY
-  29      cntrycode
-  30  ORDER BY
-  31      cntrycode
-```
-
-Mutant, as DuckDB prints it:
-
-```sql
-SELECT cntrycode, count_star() AS numcust, sum(c_acctbal) AS totacctbal
-FROM (SELECT "substring"(c_phone, 1, 2) AS cntrycode, c_acctbal
-FROM customer
-WHERE (("substring"(c_phone, 1, 2) IN ('13', '31', '23', '29', '30', '18', '17')) AND (c_acctbal > (SELECT avg(c_acctbal)
-FROM customer
-WHERE ((c_acctbal >= 0.00) AND ("substring"(c_phone, 1, 2) IN ('13', '31', '23', '29', '30', '18', '17'))))) AND (NOT EXISTS(SELECT *
-FROM orders
-WHERE (o_custkey = c_custkey))))) AS custsale
-GROUP BY cntrycode
-ORDER BY cntrycode
-```
-
-Tables:
-
-```sql
-CREATE TABLE customer (
-    c_custkey BIGINT PRIMARY KEY,
-    c_name VARCHAR NOT NULL DEFAULT '',
-    c_address VARCHAR NOT NULL DEFAULT '',
-    c_nationkey INTEGER NOT NULL DEFAULT 0, -- references nation
-    c_phone VARCHAR NOT NULL DEFAULT '',
-    c_acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    c_mktsegment VARCHAR NOT NULL DEFAULT '',
-    c_comment VARCHAR NOT NULL DEFAULT ''
-);
-CREATE TABLE orders (
-    o_orderkey BIGINT PRIMARY KEY,
-    o_custkey BIGINT NOT NULL DEFAULT 0, -- references customer
-    o_orderstatus VARCHAR NOT NULL DEFAULT 'O',
-    o_totalprice DECIMAL(15, 2) NOT NULL DEFAULT 0,
-    o_orderdate DATE NOT NULL DEFAULT '1995-01-01',
-    o_orderpriority VARCHAR NOT NULL DEFAULT '3-MEDIUM',
-    o_clerk VARCHAR NOT NULL DEFAULT '',
-    o_shippriority INTEGER NOT NULL DEFAULT 0,
-    o_comment VARCHAR NOT NULL DEFAULT ''
-);
-```
-
-Test `test_q22`, fixtures:
-
-```sql
-INSERT INTO customer (c_custkey, c_phone, c_acctbal) VALUES
-    (1, '13-111', 100),
-    (2, '13-222', 900),
-    (3, '13-333', 1000),
-    (4, '31-444', 800),
-    (5, '31-555', 750),
-    (6, '13-666', -50),
-    (7, '99-777', 5000);
-INSERT INTO orders (o_orderkey, o_custkey) VALUES (1, 5);
-```
-
-Expected:
-
-```text
-('13', 2, 1900)
-('31', 1, 800)
 -- compared in this order
 ```

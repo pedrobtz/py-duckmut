@@ -1,6 +1,6 @@
 """Count the results of layer_a.run, and draw the survivors to read.
 
-    uv run python -m layer_a.report --seed 20261229
+    uv run python -m layer_a.report --seed 20261230
 
 Uses every set in layer_a/results. Writes report.md there, and a sample-*.md
 for each set.
@@ -113,7 +113,7 @@ def survivor(row: dict, query: dict) -> str:
     ]
     for test in query["tests"]:
         if not test["fixtures"]:  # they are with the tables
-            parts += [f"Test `{test['name']}`:\n", code(test["expected"], "python")]
+            parts += [f"Test `{test['name']}`:\n", code(test["expected"], "text")]
             continue
         parts += [f"Test `{test['name']}`, fixtures:\n", code(test["fixtures"])]
         parts += ["Expected:\n", folded(code(test["expected"], "text"))]

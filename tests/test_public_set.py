@@ -148,7 +148,7 @@ def test_a_reader_gets_the_tables_the_views_and_the_test(results):
 def test_the_sample_shows_such_a_test_as_code(results):
     assert report.main(["--seed", "1", "--results", str(results[1])]) == 0
     sample = (results[1] / "sample-public.md").read_text("utf-8")
-    assert "Test `test_names`:\n\n```python\ndef test_names(con):" in sample
+    assert "Test `test_names`:\n\n```text\ndef test_names(con):" in sample
     assert "fixtures:" not in sample
 
 

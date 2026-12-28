@@ -11,11 +11,20 @@ DuckDB 2.0.1, one thread, 1 GB and 5 seconds for each query of each test.
   at `fc34d3b` (MIT, see `dbt.LICENSE`), and its 42 unit tests. dbt compiled them once, on
   empty parent tables; the mutants run on the SQL, fixtures and expected rows it wrote.
   `layer_a/dbt_set.py` has the exact versions and steps.
-- **`public`**: not in the numbers below. It is to stand in for the maintainer's own query
-  set. The project chosen, `pashri/sydney-bus-reliability` at `df45b8a` (MIT), fails all 50
-  of its tests on DuckDB 2.0.1 with nothing mutated: its views use `ST_Distance_Sphere`,
-  which now stops unless `geometry_always_xy` is set. Its tests and SQL were not edited to
-  get past that, so none of its mutants was run.
+- **`public`**: the 28 views of the public project
+  [`pashri/sydney-bus-reliability`](https://github.com/pashri/sydney-bus-reliability) at
+  `df45b8a` (MIT, see `public.LICENSE`), and its 50 pytest tests in
+  `tests/analysis/test_marts_sql.py` and `test_marts.py`. **It stands in for the maintainer's
+  own query set.** The tests run as they are, by pytest, with the mutated view in a copy of
+  `marts.sql`. A view is judged by the tests whose queries reach it, directly or through
+  other views. `layer_a/public_set.py` has the steps.
+
+### A setting for `public`
+
+The project was written for DuckDB 1.x. With nothing changed, all 50 of its tests fail on
+2.0.1, because `ST_Distance_Sphere` stops unless `geometry_always_xy` is set. The harness sets
+it to `false` on each connection the tests open, which restores the behaviour before 2.0. With
+that, all 50 pass and none is left out. The project's tests and SQL are not edited.
 
 ### Agreement with dbt
 
@@ -35,11 +44,17 @@ a left join to an inner join in `stg_retail_lines`, and a cast that fails in `st
 - Whether dropping an `ORDER BY` key is noticed depends on the order in which DuckDB happens
   to return the rows. That order is stable with one thread, not with two, and may change with
   the DuckDB version.
-- The `dbt` project is one person's, with unusually careful unit tests. A typical project may
-  have more survivors.
 - Only the unit tests of `dbt` are run. Its data tests (`not_null`, `unique` and others) run
   on real data, which is not here, so a mutant that only they would notice survives.
 - A `dbt` unit test checks only the columns its author listed, as dbt does.
+- `public` declares no column `NOT NULL`, so none is known to be, although some never hold a
+  `NULL` in the tests' tables.
+- Views of `public` read each other, so a mutant of an early view is judged by up to 37 tests,
+  most of them written for a later view. A test that fails with a Python error such as
+  `KeyError`, on rows it did not expect, counts as killing.
+- The tests of `public` run in the time zone of the machine. Whether a verdict differs in
+  another zone was not checked.
+- `dbt` and `public` are each one person's project. Neither says much about others.
 - "Known `NOT NULL`" in the sample comes from the DDL in `tpch` and from dbt's `not_null`
   tests in `dbt`. The second is a check on real data, not a constraint, and a fixture may
   still leave the column `NULL`. "Computed" means only that the column was not followed further.
