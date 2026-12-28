@@ -1,6 +1,7 @@
 """Which columns a mutant's change involves, and whether they are known NOT NULL.
 
-A fact for whoever reads a survivor, not a filter. A column is followed through
+A fact for whoever reads a survivor, not a filter: the rules that skip a mutant
+have their own, stricter reading in pytest_duckmut/columns.py. A column is followed through
 CTEs and subqueries to the table it comes from. `NOT NULL` is known only from
 what the query set says of that table: its DDL, or dbt's not_null tests.
 """
@@ -11,7 +12,8 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
-from layer_a.mutate import Mutant, Path_, get, walk
+from pytest_duckmut.mutate import Mutant
+from pytest_duckmut.tree import Path_, get, walk
 
 Known = dict[str, dict[str, str]]  # table: {column: why it is NOT NULL, or ""}
 

@@ -19,9 +19,10 @@ from dataclasses import asdict
 from functools import cache
 from pathlib import Path
 
-from layer_a.mutate import classify, mutants, parse, unparse
 from layer_a.nullness import columns_involved
-from layer_a.queries import Query, verdict
+from layer_a.queries import Query, every_mutant, verdict
+from pytest_duckmut.mutate import classify
+from pytest_duckmut.tree import parse, unparse
 
 # A set is a module whose load() returns its queries. Add one here, unless its tests
 # need another program to run them, as those of public_set.py do.
@@ -54,7 +55,7 @@ def run_query(query: Query) -> list[dict]:
         failed = {k: v for k, v in query.judge(sql).items() if v != "passed"}
         if failed:
             raise ValueError(f"{query.set}/{query.name} fails unmutated: {failed}")
-    found = mutants(query.con, query.sql)
+    found = every_mutant(query.con, query.sql)
     verdicts = classify(query.con, query.sql, found)
     rows = []
     for m in found:

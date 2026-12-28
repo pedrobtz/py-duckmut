@@ -36,9 +36,9 @@ import duckdb
 import pytest
 from _pytest.runner import runtestprotocol
 
-from layer_a.mutate import parse, walk
 from layer_a.queries import CONFIG, TIME_LIMIT, Query, Test, declared, literal, outcome, time_limit
 from layer_a.run import RESULTS, finish, run_query, shared
+from pytest_duckmut.tree import parse, walk
 
 AS_BEFORE_2 = "LOAD spatial; SET geometry_always_xy = false"
 ALSO_LOADED = "LOAD icu"  # by the project, on the connections that have its views
