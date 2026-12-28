@@ -19,8 +19,9 @@ Don't copy its text here.
 Scaffolded 2026-12-28. The plugin has no code, and no pytest entry point.
 **The work now is Stage 0** of the
 [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md).
-Its mutator, filters, run and report work, and the `tpch` query set has been
-run; the `dbt` and `public` sets, the labels and the verdict are still to do. It is the Layer A kill
+Its mutator, filters, run and report work, and the `tpch` and `dbt` query sets
+have been run. The `public` set is stopped (see `layer_a/results/notes.md`), and
+the labels and the verdict are still to do. It is the Layer A kill
 experiment on three query sets. Its exit criterion decides whether the
 project continues, so don't build plugin code before it passes. The
 maintainer still has to name their query set (§13, question 4).
@@ -34,8 +35,9 @@ uv run ruff check .      # lint
 uv run ruff format .     # format
 uv build                 # sdist and wheel into dist/
 uv run python -m layer_a.mutate q.sql --schema s.sql   # list a query's mutants
-uv run python -m layer_a.run tpch            # judge them; --check compares instead
-uv run python -m layer_a.report --seed 20261228   # report.md, and a new sample.md
+uv run python -m layer_a.run dbt tpch        # judge them; --check compares instead
+uv run python -m layer_a.report --seed 20261229   # report.md, and new sample-*.md
+uv run python -m layer_a.dbt_set             # compare the dbt harness with dbt
 ```
 
 ## Architecture
@@ -57,6 +59,10 @@ A query set is a module whose `load()` returns `queries.Query` objects, listed i
 
 - `queries.CONFIG`: one DuckDB thread. With two, rows without an `ORDER BY`
   change order between runs, and so do verdicts.
+- `dbt_set.py`: reads a dbt target directory, named by `DUCKMUT_DBT_TARGET`. Its
+  docstring has the pinned project and the steps that make the directory.
+- `nullness.py`: tells the reader of a survivor which columns are `NOT NULL`. It
+  must never decide a verdict or remove a mutant.
 - `tpch_tests.py`: written before any mutant was run. Don't tune it afterwards.
 
 ## Invariants that are easy to break

@@ -147,7 +147,7 @@ def test_the_report_counts_and_the_sample_can_be_read_alone(tmp_path, capsys):
     dead = len(rows) - alive
     counts = f"| planted | {len(rows)} | 0 | 0 | {dead} | 0 | 0 | {alive} |"
     assert counts in (tmp_path / "report.md").read_text()
-    sample = (tmp_path / "sample.md").read_text()
+    sample = (tmp_path / "sample-planted.md").read_text()
     column = "- `n`: not known to be NOT NULL as `t.n`"
     for text in ("WHERE n > 1", "WHERE (n >= 1)", TABLE, WEAK.fixtures, "(2)", column):
         assert text in sample
