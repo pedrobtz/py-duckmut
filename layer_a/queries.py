@@ -14,14 +14,15 @@ from typing import Any
 import duckdb
 
 from layer_a.nullness import Known
-from pytest_duckmut.mutate import mutants
+from pytest_duckmut.mutate import OPERATORS, mutants
 from pytest_duckmut.tree import parse, unparse
 
 TIME_LIMIT = 5.0  # seconds, for one query of one test
 # One thread, or rows without an ORDER BY come in a different order on each run.
 CONFIG = {"threads": 1, "memory_limit": "1GB", "max_temp_directory_size": "0GB"}
-# Stage 0 judged every operator, before there were rules.
-every_mutant = partial(mutants, off=(), rules=False)
+# Stage 0 judged the operators of its time, before there were rules.
+LATER = tuple(o.__name__ for family in ("duckdb", "identifier") for o in OPERATORS[family])
+every_mutant = partial(mutants, off=LATER, rules=False)
 
 
 @dataclass(frozen=True)

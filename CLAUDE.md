@@ -17,7 +17,8 @@ Don't copy its text here.
 ## Current state
 
 Scaffolded 2026-12-28. The plugin lists a suite's mutants, runs them and reports
-the survivors (Stages 1 to 3), in one process.
+the survivors (Stages 1 to 3), in one process. Stage 4's operators are in; its sample
+from a new public project is not.
 Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
 `layer_a/results/`. The plugin is now built in Stages 1 to 8 of the
@@ -55,7 +56,11 @@ so on 3.10 those tests are skipped.
 - `OFF_BY_DEFAULT`: operators that are sound but mostly noise.
 - `mutants(..., off=(), rules=False)`: everything, as Stage 0 had it. `layer_a/`
   calls it as `queries.every_mutant`, and `tests/test_evidence.py` checks the
-  rules against Stage 0's results.
+  rules against Stage 0's results. `queries.LATER` keeps out the operators that
+  came after Stage 0; a new operator belongs there too.
+- Don't add a mutant that an old operator makes in another form: `constant` gives one
+  neighbour of a bound because `comparison` gives the other. If two make the same SQL,
+  the first names it, so new operators go last in `OPERATORS`.
 
 - `with_names_kept`: a changed column keeps its original name, or a test that
   looks up `sum(x)` by name would kill `avg(x)` without checking a value.
@@ -79,6 +84,9 @@ with `--duckmut` or `--duckmut-record`.
 - `change.py`: puts one changed query or view in the text of each call. A view is
   written out in the statements that read it, never replaced in the catalog.
   `Change.missed` says that a test may have read the original.
+- `files.py`: DuckDB cannot write out the plan of a query on a file. Here each file is an
+  empty table, on a cursor of the test's connection. If something could mean something
+  else there, it is an error, and no mutant is dropped.
 - `judge.py`: reruns the tests. Before and after a query's mutants, its tests run with
   the original put in place of itself, so that a verdict is about the change and not
   about how it was made. Every fixture is torn down after each mutant.

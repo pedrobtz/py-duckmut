@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- New changes: the bounds of a window's frame, a dropped `PARTITION BY` key, `lag` or
+  `lead`, a dropped `QUALIFY` condition, the direction of an `ASOF` join, and an integer
+  constant that becomes one more or one less. The names of the other changes stay the
+  same. `ROWS` or `RANGE`, and `rank`, `dense_rank` or `row_number`, are listed only by
+  `python -m pytest_duckmut.mutate --all`, since they matter only where rows tie.
+- A changed join is left out if a declared foreign key shows that every row has its match,
+  now for each pair of join types and not only for `LEFT JOIN` to `INNER JOIN`.
+- Changes that can never matter are also found in queries and views that read CSV or
+  Parquet files.
 - `--duckmut` scores a suite: it changes each query and view that the tests read in one
   place at a time, reruns the tests that read it, and lists the changes that no test
   noticed. `--duckmut-only` limits the run, `--duckmut-timeout` stops a test that takes

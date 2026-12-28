@@ -1,9 +1,9 @@
 """List the mutants of one SELECT, each a query changed in exactly one place.
 
 DuckDB turns the query into a JSON tree, an operator replaces one node of the
-tree, and DuckDB turns the tree back into SQL. The operators are the Clause,
-Operator and NULL families of the design (§4). By default the mutants that
-rules.py knows to be equivalent are left out, and so are two noisy operators.
+tree, and DuckDB turns the tree back into SQL. The operators are those of the
+design (§4). By default the mutants that rules.py knows to be equivalent are left
+out, and so are four noisy operators.
 
     uv run python -m pytest_duckmut.mutate query.sql --schema schema.sql
 """
@@ -30,6 +30,8 @@ from pytest_duckmut.tree import (
     get,
     has_modifier,
     ignores_duplicates,
+    ignores_frame,
+    integer,
     is_conjunct,
     location,
     order_is_visible,
@@ -37,6 +39,7 @@ from pytest_duckmut.tree import (
     replaced,
     unparse,
     walk,
+    window_of,
 )
 
 Edit = tuple[Any, str]  # the node's replacement, and the change in words
@@ -287,6 +290,158 @@ def coalesce_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
         yield {**first, "alias": node["alias"]}, "COALESCE(x, ...) -> x"
 
 
+# --- DuckDB: what its queries use and neither published catalogue has ---------------------
+
+RANKS = ("rank", "dense_rank", "row_number")
+REVERSED = {">": "<", ">=": "<=", "<": ">", "<=": ">="}
+
+
+def frame_mode(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    # Without an ORDER BY, ROWS counts rows that come in any order.
+    if node.get("class") != "WINDOW" or not node["orders"] or ignores_frame(node):
+        return
+    offsets = [node[key] for key in ("start_expr", "end_expr") if node[key]]
+    if (len(node["orders"]) > 1 and offsets) or any(integer(n) is None for n in offsets):
+        return  # RANGE needs one key to add an offset to, and ROWS a number
+    for old, new in (("ROWS", "RANGE"), ("RANGE", "ROWS")):
+        ends = {key: node[key].replace(f"_{old}", f"_{new}") for key in ("start", "end")}
+        if any(node[key] != end for key, end in ends.items()):
+            yield {**node, **ends}, f"{old} -> {new}"
+
+
+def frame_bound(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    window, old = window_of(tree, path), integer(node)
+    if window is None or old is None or ignores_frame(window):
+        return
+    for new in (old + 1, old - 1):
+        if new >= 0:
+            yield with_number(node, new), f"frame bound {old} -> {new}"
+
+
+def partition_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    keys = node["partitions"] if node.get("class") == "WINDOW" else []
+    for i in range(len(keys)):
+        yield {**node, "partitions": keys[:i] + keys[i + 1 :]}, f"drop PARTITION BY key {i + 1}"
+
+
+def lag_lead(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    names = {"lag": "lead", "lead": "lag"}
+    old = node["function_name"] if node.get("class") == "WINDOW" else None
+    if old in names:
+        yield renamed(node, names[old]), f"{old}() -> {names[old]}()"
+
+
+def ranking(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    old = node["function_name"] if node.get("class") == "WINDOW" else None
+    if old in RANKS:
+        # rank() and dense_rank() are 1 for the same rows, so one of them will do.
+        same = old == "row_number" and is_first(get(tree, path[:-1]))
+        for new in RANKS[:1] if same else RANKS:
+            if new != old:
+                yield renamed(node, new), f"{old}() -> {new}()"
+
+
+def qualify_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    condition = node.get("qualify")
+    if not condition:
+        return
+    if condition["type"] != "CONJUNCTION_AND":
+        if not is_first(condition):
+            yield {**node, "qualify": None}, "drop QUALIFY"
+        return
+    parts = condition["children"]
+    for i, part in enumerate(parts):
+        if is_first(part):
+            continue
+        kept = parts[:i] + parts[i + 1 :]
+        rest = {**condition, "children": kept} if len(kept) > 1 else kept[0]
+        new = {**node, "qualify": rest}
+        if not any(n.get("class") == "WINDOW" for _, n in walk([node["select_list"], kept])):
+            # DuckDB refuses a QUALIFY without a window function; then it is a plain filter.
+            grouped = node["group_expressions"] or node["aggregate_handling"] == "FORCE_AGGREGATES"
+            key = "having" if grouped else "where_clause"
+            both = {**condition, "children": [node[key], *kept]} if node[key] else rest
+            new = {**node, "qualify": None, key: both}
+        yield new, f"drop QUALIFY condition {i + 1} of {len(parts)}"
+
+
+def is_first(condition: Any) -> bool:
+    """Whether this is `row_number() OVER (...) = 1`.
+
+    `comparison` makes that `>= 1`, which is always true, so it drops the condition too.
+    """
+    if not isinstance(condition, dict) or condition.get("type") != "COMPARE_EQUAL":
+        return False
+    sides = condition["left"], condition["right"]
+    ranks = any(s["class"] == "WINDOW" and s["function_name"] in RANKS for s in sides)
+    return ranks and any(integer(s) == 1 for s in sides)
+
+
+def asof_reverse(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    old = SYMBOLS.get(node["type"]) if node.get("class") == "COMPARISON" else None
+    if old not in REVERSED or "condition" not in path[-3:]:
+        return
+    at = path[:-1] if path[-1] == "condition" else path[:-3]
+    if path[len(at)] == "condition" and get(tree, at).get("ref_type") == "ASOF":
+        yield {**node, "type": TYPES[REVERSED[old]]}, f"ASOF {old} -> {REVERSED[old]}"
+
+
+# --- Identifier ------------------------------------------------------------------------
+
+
+def constant(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    """An integer, one more. Or one less where one more says no more than `comparison`.
+
+    For integers `x > 5` changed to `x >= 5` is `x > 4` already, so only `x > 6` is new;
+    for `x >= 5` it is the other way round.
+    """
+    old = integer(node)
+    if old is None or window_of(tree, path) or not is_value(tree, path):
+        return
+    parent, side = get(tree, path[:-1]), path[-1]
+    less = False
+    if isinstance(parent, dict) and parent.get("class") == "COMPARISON":
+        symbol = SYMBOLS.get(parent["type"])
+        if side == "left":
+            symbol = REVERSED.get(symbol, symbol)
+        less = symbol in (">=", "<")
+    elif isinstance(parent, dict) and parent.get("class") == "BETWEEN":
+        less = side == "lower"
+    new = old - 1 if less else old + 1
+    yield with_number(node, new), f"{old} -> {new}"
+
+
+def is_value(tree: dict, path: Path_) -> bool:
+    """Whether a number is part of what the query computes or compares."""
+    # The type DECIMAL(10, 2), and VALUES: a table written out, not logic.
+    if "type_expr" in path or "values" in path:
+        return False
+    # ORDER BY 1, GROUP BY 1, DISTINCT ON (1): a position, or nothing at all in a window.
+    if path[-3:-2] == ("orders",) or path[-2] in (
+        "group_expressions",
+        "distinct_on_targets",
+        "partitions",
+    ):
+        return False
+    if path[-3:-1] == ("arguments", 0) and get(tree, path[:-3]).get("function_name") == "count":
+        return False  # count(1) counts every row, as count(2) does
+    for end in range(1, len(path)):
+        node = get(tree, path[:end])
+        if isinstance(node, dict) and names_argument(tree, path[:end], node):
+            return False
+    # EXISTS (SELECT 1 ... LIMIT 1) asks for a row, not for what is in it.
+    ends = {"select_list": 2, "limit": 3}
+    for key, length in ends.items():
+        if key in path[-2:] and path[-length - 2 : -length] == ("subquery", "node"):
+            kind = get(tree, path[: -length - 2]).get("subquery_type")
+            return kind not in ("EXISTS", "NOT_EXISTS")
+    return True
+
+
+def with_number(node: dict, number: int) -> dict:
+    return {**node, "literal": {**node["literal"], "text": str(number)}}
+
+
 Operator = Callable[[dict, Path_, dict], Iterator[Edit]]
 OPERATORS: dict[str, tuple[Operator, ...]] = {
     "clause": (
@@ -301,9 +456,20 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
     ),
     "operator": (comparison, logic, arithmetic, between, like),
     "null": (is_null, null_as_value, coalesce_drop),
+    "duckdb": (
+        frame_mode,
+        frame_bound,
+        partition_drop,
+        lag_lead,
+        ranking,
+        qualify_drop,
+        asof_reverse,
+    ),
+    "identifier": (constant,),
 }
 # Stage 0: a DISTINCT rarely changes anything, and a dropped key is still selected.
-OFF_BY_DEFAULT = ("distinct_add", "group_drop")
+# Stage 4: the other two matter only where rows tie, and no test had a tie (0 of 9 killed).
+OFF_BY_DEFAULT = ("distinct_add", "group_drop", "ranking", "frame_mode")
 
 
 # --- mutants ---------------------------------------------------------------------------

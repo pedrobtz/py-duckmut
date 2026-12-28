@@ -6,9 +6,30 @@ A rule refuses a mutant only if that is certain. In doubt the mutant is kept.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from operator import eq, ge, gt, le, lt, ne
 
 from pytest_duckmut.columns import UNKNOWN, Found, Resolver, Schema
-from pytest_duckmut.tree import Path_, get, ignores_duplicates, only_truth_matters
+from pytest_duckmut.tree import (
+    Path_,
+    bare,
+    get,
+    ignores_duplicates,
+    integer,
+    only_truth_matters,
+    walk,
+    window_of,
+)
+
+COMPARE = {
+    "COMPARE_EQUAL": eq,
+    "COMPARE_NOTEQUAL": ne,
+    "COMPARE_LESSTHAN": lt,
+    "COMPARE_LESSTHANOREQUALTO": le,
+    "COMPARE_GREATERTHAN": gt,
+    "COMPARE_GREATERTHANOREQUALTO": ge,
+}
+OTHER = {"left": "right", "right": "left"}
+KEEPS = {"left": ("LEFT", "FULL"), "right": ("RIGHT", "FULL")}  # rows without a match
 
 
 class Rules:
@@ -23,8 +44,18 @@ class Rules:
             return self.nulls_cannot_show(path, old)
         if operator == "set_operation":
             return self.duplicates_cannot_show(path, old, new)
-        if operator == "join_type" and (old["join_type"], new["join_type"]) == ("LEFT", "INNER"):
-            return self.always_matches(path, old)
+        if operator == "join_type":
+            return self.matches_cannot_show(path, old, new)
+        if operator == "frame_mode":
+            return self.peers_cannot_show(path, old)
+        if operator == "frame_bound":
+            return self.end_cannot_show(path)
+        if operator == "partition_drop":
+            return self.key_says_nothing(path, old, new)
+        if operator == "ranking":
+            return self.ties_cannot_show(path, old, new)
+        if operator == "constant":
+            return self.never_used(path)
         return False
 
     def nulls_cannot_show(self, path: Path_, old: dict) -> bool:
@@ -47,11 +78,23 @@ class Rules:
             return False
         return (inside and not old["setop_all"]) or ignores_duplicates(self.tree, path)
 
-    def always_matches(self, path: Path_, join: dict) -> bool:
-        """Whether a foreign key gives each row on the left a match on the right."""
-        here, right = (*path, "right"), join["right"]
+    def matches_cannot_show(self, path: Path_, old: dict, new: dict) -> bool:
+        """Two kinds of join that differ only for a row without a match, if all have one."""
+        kinds = old["join_type"], new["join_type"]
+        if not {*kinds} <= {"INNER", "LEFT", "RIGHT", "FULL"}:
+            return False
+        differ = [side for side, keep in KEEPS.items() if len({k in keep for k in kinds}) == 2]
+        return all(self.always_matches(path, old, side) for side in differ)
+
+    def always_matches(self, path: Path_, join: dict, side: str) -> bool:
+        """Whether a foreign key gives each row on this side a match on the other."""
+        here, other_side = (*path, OTHER[side]), join[OTHER[side]]
         target = self.resolver.table(here)
-        some_rows = right["sample"] or right.get("at_clause") or right.get("column_name_alias")
+        some_rows = (
+            other_side["sample"]
+            or other_side.get("at_clause")
+            or other_side.get("column_name_alias")
+        )
         if not target or some_rows or join["ref_type"] != "REGULAR":
             return False
         sources, pairs = set(), set()
@@ -70,8 +113,9 @@ class Rules:
     def joined_on(self, path: Path_, join: dict) -> Iterator[tuple[Found, Found]]:
         """The columns that a join compares, with UNKNOWN for a condition not of that kind."""
         for name in join["using_columns"]:
-            left = self.resolver.among(self.resolver.sources((*path, "left")), [name.lower()])
-            yield left or UNKNOWN, Found((*path, "right"), name.lower(), True)
+            sides = [self.resolver.sources((*path, side)) for side in ("left", "right")]
+            left, right = (self.resolver.among(side, [name.lower()]) for side in sides)
+            yield left or UNKNOWN, right or UNKNOWN
         condition = join["condition"]
         if not condition:
             return
@@ -88,3 +132,191 @@ class Rules:
                 yield left, right
             else:
                 yield UNKNOWN, UNKNOWN
+
+    # --- windows ------------------------------------------------------------------------
+
+    def peers_cannot_show(self, path: Path_, window: dict) -> bool:
+        """ROWS against RANGE: they differ where rows tie in the ORDER BY, or at an offset."""
+        if window["start_expr"] or window["end_expr"]:
+            return False
+        keys = [*window["partitions"], *(o["expression"] for o in window["orders"])]
+        if self.are_apart(path, keys):
+            return True
+        # From the first row of the partition, or to its last, whichever that is.
+        first = ("FIRST_VALUE", "start", "UNBOUNDED_PRECEDING")
+        last = ("LAST_VALUE", "end", "UNBOUNDED_FOLLOWING")
+        return any(
+            self.takes(window, kind) and window[end] == all_ for kind, end, all_ in (first, last)
+        )
+
+    def end_cannot_show(self, path: Path_) -> bool:
+        """The end of a frame for first_value(), or its start for last_value().
+
+        If the frame has the current row in any case, it is never empty.
+        """
+        window = window_of(self.tree, path)
+        around = not window["start"].startswith("EXPR_FOLLOWING") and not window["end"].startswith(
+            "EXPR_PRECEDING"
+        )
+        unread = "FIRST_VALUE" if "end_expr" in path else "LAST_VALUE"
+        return around and self.takes(window, unread)
+
+    @staticmethod
+    def takes(window: dict, kind: str) -> bool:
+        """Whether a window function takes the first (or last) row of its frame, whatever it is."""
+        picky = ("ignore_nulls", "filter_expr", "arg_orders", "distinct")
+        return (
+            window["type"] == f"WINDOW_{kind}"
+            and window["exclude_clause"] == "NO_OTHER"
+            and not any(window[key] for key in picky)
+        )
+
+    def key_says_nothing(self, path: Path_, old: dict, new: dict) -> bool:
+        """A PARTITION BY key whose value follows from the keys that stay."""
+        before, rest = old["partitions"], new["partitions"]
+        i = next(i for i in range(len(before)) if before[:i] + before[i + 1 :] == rest)
+        if bare(before[i]) in bare(rest) or self.are_apart(path, rest):
+            return True
+        dropped = self.column(path, before[i])
+        if not dropped:
+            return False
+        found = [self.column(path, key) for key in rest]
+        return self.has_key(
+            dropped.source, {f.column for f in found if f and f.source == dropped.source}
+        )
+
+    def ties_cannot_show(self, path: Path_, old: dict, new: dict) -> bool:
+        """rank(), dense_rank() and row_number() differ only after a tie, or in one."""
+        if old["arg_orders"]:
+            return False
+        orders = [o["expression"] for o in old["orders"]]
+        if self.are_apart(path, [*old["partitions"], *orders]):
+            return True
+        # The first two are 1 for the same rows.
+        no_row_number = "row_number" not in (old["function_name"], new["function_name"])
+        return no_row_number and (not orders or self.only_first_asked(path))
+
+    def are_apart(self, path: Path_, keys: list[dict]) -> bool:
+        """Whether no two rows that a window function sees have the same values of `keys`."""
+        at = self.select(path)
+        if at is None:
+            return False
+        select = get(self.tree, at)
+        groups = select["group_expressions"]
+        if groups:
+            if len(select["group_sets"]) != 1:
+                return False
+            return all(bare(group) in bare(keys) for group in groups)
+        if select["aggregate_handling"] != "STANDARD_HANDLING":  # GROUP BY ALL
+            return False
+        source = (*at, "from_table")
+        found = [self.column(path, key) for key in keys]
+        return self.has_key(source, {f.column for f in found if f and f.source == source})
+
+    def has_key(self, source: Path_ | None, columns: set[str]) -> bool:
+        """Whether a table in the FROM clause has one row at most for values of these columns."""
+        if source is None or get(self.tree, source).get("column_name_alias"):
+            return False
+        table = self.resolver.table(source)
+        return bool(table) and any(key <= columns for key in self.schema.keys.get(table, []))
+
+    def select(self, path: Path_) -> Path_ | None:
+        """The SELECT whose rows a window function sees."""
+        for end in range(len(path) - 1, 0, -1):
+            node = get(self.tree, path[:end])
+            if isinstance(node, dict) and "cte_map" in node:
+                inside = node["type"] == "SELECT_NODE" and path[end] in ("select_list", "qualify")
+                return path[:end] if inside else None
+        return None
+
+    def column(self, window: Path_, key: dict) -> Found | None:
+        """What a key of a window means, if it is a column."""
+        if key["class"] != "COLUMN_REF":
+            return None
+        for i, partition in enumerate(get(self.tree, window)["partitions"]):
+            if partition == key:
+                return self.resolver.resolve((*window, "partitions", i))
+        for i, order in enumerate(get(self.tree, window)["orders"]):
+            if order["expression"] == key:
+                return self.resolver.resolve((*window, "orders", i, "expression"))
+        return None
+
+    def only_first_asked(self, path: Path_) -> bool:
+        """Whether all that is asked of a rank is if it is 1, as in `rank() OVER (...) = 1`.
+
+        Also in `SELECT x FROM (SELECT x, rank() OVER (...) AS r FROM t) WHERE r = 1`.
+        """
+        if self.is_first(path):
+            return True
+        select, name = path[:-2], get(self.tree, path)["alias"].lower()
+        # In a FROM clause or a CTE; an expression, as in `x IN (SELECT ...)`, has a class.
+        inner = select[-1:] == ("query_node",) or (
+            select[-2:] == ("subquery", "node") and "class" not in get(self.tree, select[:-2])
+        )
+        if path[-2] != "select_list" or not inner or not name:
+            return False
+        if get(self.tree, select)["modifiers"]:
+            return False
+        for at, node in walk(self.tree):
+            kind = node.get("class") or node.get("type")
+            if kind == "COLUMN_REF":
+                names = [n.lower() for n in node["column_names"]]
+                if name in names and not (names[-1] == name and self.is_first(at)):
+                    return False
+            # What can read the column without its name, or by another.
+            elif kind == "STAR":
+                if at[:-2] != select or at[-2] != "select_list":
+                    return False
+            elif kind == "JOIN":
+                using = [n.lower() for n in node["using_columns"]]
+                if node["ref_type"] == "NATURAL" or name in using:
+                    return False
+            elif (
+                kind in ("SET_OPERATION_NODE", "RECURSIVE_CTE_NODE", "PIVOT")
+                or node.get("column_name_alias")
+                or node.get("aliases")
+            ):
+                return False
+        return not self.is_read_whole(select)
+
+    def is_read_whole(self, select: Path_) -> bool:
+        """Whether a column's name may be that of a table, which then means its whole row."""
+        tables = set()
+        for _, node in walk(self.tree):
+            if node.get("type") in ("SUBQUERY", "BASE_TABLE") and "sample" in node:
+                tables |= {node["alias"].lower(), node.get("table_name", "").lower()}
+        return any(
+            node["column_names"][-1].lower() in tables
+            for _, node in walk(self.tree)
+            if node.get("class") == "COLUMN_REF"
+        )
+
+    def is_first(self, path: Path_) -> bool:
+        """Whether what is at `path` is compared so that 2 and all above give one answer."""
+        parent = get(self.tree, path[:-1])
+        if not isinstance(parent, dict) or parent.get("type") not in COMPARE:
+            return False
+        number = integer(parent[OTHER[path[-1]]])
+        if number is None:
+            return False
+        compare = COMPARE[parent["type"]]
+        flipped = path[-1] == "right"
+        # Above both 2 and the number nothing changes any more.
+        answers = {
+            compare(number, n) if flipped else compare(n, number)
+            for n in range(2, max(number, 2) + 2)
+        }
+        return len(answers) == 1
+
+    # --- constants ----------------------------------------------------------------------
+
+    def never_used(self, path: Path_) -> bool:
+        """Whether a constant is the default of a COALESCE that never needs one."""
+        for end in range(len(path) - 1, 1, -1):
+            if path[end - 1] == "children" and path[end] != 0:
+                node = get(self.tree, path[: end - 1])
+                if node.get("type") == "OPERATOR_COALESCE":
+                    before = range(path[end])
+                    if any(self.resolver.never_null((*path[:end], i)) for i in before):
+                        return True
+        return False

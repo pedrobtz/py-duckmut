@@ -30,6 +30,11 @@ class Found(NamedTuple):
 
 UNKNOWN = Found(None, "", False)
 
+# Types whose equal values are equal in every collation; a key on text need not be unique
+# for an ORDER BY that ignores case.
+KEY_TYPES = ("TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "UTINYINT", "USMALLINT",
+             "UINTEGER", "UBIGINT", "UHUGEINT", "DECIMAL", "DATE", "TIME", "UUID", "BOOLEAN")  # fmt: skip
+
 
 class Schema:
     """The tables and views of a connection, with their declared constraints."""
@@ -37,9 +42,11 @@ class Schema:
     def __init__(self, ask: Ask) -> None:
         self.tables: dict[Table, Columns] = {}
         self.foreign_keys: dict[Table, list[ForeignKey]] = {}
+        self.keys: dict[Table, list[frozenset[str]]] = {}  # columns with no value twice
         # `=` can give NULL for a value of these types that is not NULL itself, such as
         # the JSON 'null' or a UNION that holds a NULL.
         unsure = set()
+        plain = set()  # the columns of a type in KEY_TYPES
         for *table, column, kind in ask(
             "SELECT lower(database_name), lower(schema_name), lower(table_name),"
             " lower(column_name), data_type FROM duckdb_columns() WHERE NOT internal"
@@ -47,18 +54,26 @@ class Schema:
             self.tables.setdefault(tuple(table), {})[column] = False
             if kind.startswith(("JSON", "VARIANT", "UNION")):
                 unsure.add((*table, column))
+            if kind.startswith(KEY_TYPES) and "[" not in kind:
+                plain.add((*table, column))
         for *table, kind, columns, target, targets in ask(
             "SELECT lower(database_name), lower(schema_name), lower(table_name), constraint_type,"
             " constraint_column_names, lower(referenced_table), referenced_column_names"
-            " FROM duckdb_constraints() WHERE constraint_type IN ('NOT NULL', 'FOREIGN KEY')"
+            " FROM duckdb_constraints() WHERE constraint_type IN"
+            " ('NOT NULL', 'FOREIGN KEY', 'PRIMARY KEY', 'UNIQUE')"
         ):
             columns = [c.lower() for c in columns]
             if kind == "FOREIGN KEY":
                 pairs = frozenset(zip(columns, (t.lower() for t in targets), strict=True))
                 key = ForeignKey((table[0], table[1], target), pairs)
                 self.foreign_keys.setdefault(tuple(table), []).append(key)
+            elif kind != "NOT NULL":
+                if all((*table, c) in plain for c in columns):
+                    self.keys.setdefault(tuple(table), []).append(frozenset(columns))
             elif (*table, columns[0]) not in unsure:
                 self.tables[tuple(table)][columns[0]] = True
+        for table, keys in self.keys.items():  # a UNIQUE column can hold many NULLs
+            keys[:] = [key for key in keys if all(self.tables[table][c] for c in key)]
         ((*here,),) = ask("SELECT lower(current_database()), lower(current_schema())")
         self.searched = (tuple(here), ("temp", "main"))
 
@@ -67,6 +82,7 @@ class Schema:
         new = Schema.__new__(Schema)
         new.tables = {t: columns for t, columns in self.tables.items() if t[2] in names}
         new.foreign_keys = {t: keys for t, keys in self.foreign_keys.items() if t[2] in names}
+        new.keys = {t: keys for t, keys in self.keys.items() if t[2] in names}
         new.searched = (home or self.searched[0], self.searched[1])
         return new
 
