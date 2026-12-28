@@ -2,8 +2,9 @@
 
 import pytest
 
-from layer_a.mutate import mutants, parse
 from layer_a.nullness import columns_involved
+from layer_a.queries import every_mutant
+from pytest_duckmut.tree import parse
 
 KNOWN = {"a": {"x": "DDL", "y": ""}, "b": {"x": "DDL", "z": ""}}
 X, Y = "NOT NULL (DDL) as `a.x`", "not known to be NOT NULL as `a.y`"
@@ -12,8 +13,8 @@ COMPUTED = "computed, not known"
 
 def involved(con, sql, change):
     tree = parse(con, sql)
-    found = [m for m in mutants(con, sql) if m.change == change]
-    assert found, [m.change for m in mutants(con, sql)]
+    found = [m for m in every_mutant(con, sql) if m.change == change]
+    assert found, [m.change for m in every_mutant(con, sql)]
     return columns_involved(tree, found[0], KNOWN)
 
 

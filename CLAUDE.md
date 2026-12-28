@@ -31,7 +31,7 @@ uv run pytest            # tests
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv build                 # sdist and wheel into dist/
-uv run python -m layer_a.mutate q.sql --schema s.sql   # list a query's mutants
+uv run python -m pytest_duckmut.mutate q.sql --schema s.sql   # list a query's mutants
 uv run python -m layer_a.run dbt tpch        # judge them; --check compares instead
 uv run python -m layer_a.report --seed 20261230   # report.md, and new sample-*.md
 uv run python -m layer_a.dbt_set             # compare the dbt harness with dbt
@@ -39,16 +39,28 @@ uv run python -m layer_a.dbt_set             # compare the dbt harness with dbt
 
 ## Architecture
 
-`layer_a/mutate.py` is Layer A, and is not part of the published package. Each
-operator is a function that looks at one node of DuckDB's JSON tree and yields
+`src/pytest_duckmut/mutate.py` lists a query's mutants. Each operator is a
+function that looks at one node of DuckDB's JSON tree (`tree.py`) and yields
 replacements for it; everything else is shared. It needs DuckDB 2.x, whose
 tree has a different layout from 1.x. DuckDB 2.x has no build for Python 3.10,
 so on 3.10 those tests are skipped.
+
+- `rules.py`: refuses a mutant that no data can tell from the original. It must
+  be certain; in doubt the mutant is kept.
+- `columns.py`: finds the table a column comes from and its declared constraints,
+  for the rules. What it does not understand may be `NULL`.
+- `OFF_BY_DEFAULT`: operators that are sound but mostly noise.
+- `mutants(..., off=(), rules=False)`: everything, as Stage 0 had it. `layer_a/`
+  calls it as `queries.every_mutant`, and `tests/test_evidence.py` checks the
+  rules against Stage 0's results.
 
 - `with_names_kept`: a changed column keeps its original name, or a test that
   looks up `sum(x)` by name would kill `avg(x)` without checking a value.
 - `optimised_plan`: runs with statistics propagation off, or the plan, and so
   the equivalence filter, depends on the rows in the tables.
+
+`layer_a/` is the experiment, and is not part of the published package. Its
+committed results are evidence: never edit or regenerate them.
 
 A query set is a module whose `load()` returns `queries.Query` objects, listed in
 `run.SETS`. `Query.judge` runs its tests against one mutant. Results are in
@@ -62,7 +74,7 @@ A query set is a module whose `load()` returns `queries.Query` objects, listed i
   Python. It is not in `run.SETS`; its docstring has the commands. A full run
   takes four processes about a quarter of an hour.
 - `nullness.py`: tells the reader of a survivor which columns are `NOT NULL`. It
-  must never decide a verdict or remove a mutant.
+  must never decide a verdict or remove a mutant; that is `rules.py`.
 - `tpch_tests.py`: written before any mutant was run. Don't tune it afterwards.
 
 ## Invariants that are easy to break

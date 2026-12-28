@@ -3,7 +3,8 @@
 import pytest
 from conftest import CORPUS
 
-from layer_a.mutate import classify, main, mutants, optimised_plan
+from layer_a.queries import every_mutant
+from pytest_duckmut.mutate import classify, main, optimised_plan
 
 DATA = {
     "empty": "",
@@ -32,7 +33,7 @@ def test_the_optimiser_setting_is_restored(con):
 
 
 def verdict(con, sql, change):
-    found = mutants(con, sql)
+    found = every_mutant(con, sql)
     verdicts = classify(con, sql, found)
     return [verdicts[m.name] for m in found if m.change == change]
 
@@ -50,7 +51,7 @@ def test_a_mutant_with_the_same_plan_is_equivalent(con):
 
 def test_no_dropped_mutant_gives_different_rows(con):
     for sql in CORPUS:
-        found = mutants(con, sql)
+        found = every_mutant(con, sql)
         verdicts = classify(con, sql, found)
         rows = sorted(map(repr, con.execute(sql).fetchall()))
         for mutant in found:
@@ -71,7 +72,9 @@ def test_the_command_prints_verdicts(tmp_path, capsys):
     assert main([str(query), "--schema", str(schema)]) == 0
     out = capsys.readouterr().out
     assert f"run        {query}:3  comparison: > -> >=" in out
-    assert out.splitlines()[-1] == "4 mutants, 4 run"
+    assert out.splitlines()[-1] == "3 mutants, 3 run"
+    assert main([str(query), "--schema", str(schema), "--all"]) == 0
+    assert capsys.readouterr().out.splitlines()[-1] == "4 mutants, 4 run"  # and a DISTINCT
 
 
 @pytest.mark.usefixtures("con")

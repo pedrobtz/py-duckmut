@@ -3,7 +3,7 @@
 import pytest
 from conftest import CORPUS
 
-from layer_a.mutate import parse, unparse
+from pytest_duckmut.tree import parse, unparse
 
 
 @pytest.mark.parametrize("sql", CORPUS)

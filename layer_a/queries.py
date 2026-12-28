@@ -13,12 +13,15 @@ from typing import Any
 
 import duckdb
 
-from layer_a.mutate import mutants, parse, unparse
 from layer_a.nullness import Known
+from pytest_duckmut.mutate import mutants
+from pytest_duckmut.tree import parse, unparse
 
 TIME_LIMIT = 5.0  # seconds, for one query of one test
 # One thread, or rows without an ORDER BY come in a different order on each run.
 CONFIG = {"threads": 1, "memory_limit": "1GB", "max_temp_directory_size": "0GB"}
+# Stage 0 judged every operator, before there were rules.
+every_mutant = partial(mutants, off=(), rules=False)
 
 
 @dataclass(frozen=True)
@@ -131,8 +134,8 @@ class RowTest:
 
 def twins(con: duckdb.DuckDBPyConnection, sql: str, own_sql: str) -> dict[str, str]:
     """`sql`, and each of its mutants, with the same change made to `own_sql`."""
-    same = {(m.path, m.operator, m.change): m.sql for m in mutants(con, own_sql)}
-    found = {m.sql: same[m.path, m.operator, m.change] for m in mutants(con, sql)}
+    same = {(m.path, m.operator, m.change): m.sql for m in every_mutant(con, own_sql)}
+    found = {m.sql: same[m.path, m.operator, m.change] for m in every_mutant(con, sql)}
     return {sql: own_sql, unparse(con, parse(con, sql)): own_sql, **found}
 
 

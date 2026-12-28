@@ -1,7 +1,7 @@
 import duckdb
 import pytest
 
-from layer_a.mutate import mutants
+from pytest_duckmut.mutate import mutants
 
 
 def test_an_older_duckdb_is_refused_by_name(monkeypatch):

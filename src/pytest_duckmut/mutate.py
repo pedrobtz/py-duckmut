@@ -2,32 +2,43 @@
 
 DuckDB turns the query into a JSON tree, an operator replaces one node of the
 tree, and DuckDB turns the tree back into SQL. The operators are the Clause,
-Operator and NULL families of the design (§4). The tree's layout is DuckDB
-2.x's; older versions name some fields differently.
+Operator and NULL families of the design (§4). By default the mutants that
+rules.py knows to be equivalent are left out, and so are two noisy operators.
 
-    uv run python -m layer_a.mutate query.sql --schema schema.sql
+    uv run python -m pytest_duckmut.mutate query.sql --schema schema.sql
 """
 
 from __future__ import annotations
 
 import argparse
-import copy
 import hashlib
 import json
 import sys
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
-Path_ = tuple[str | int, ...]
-Edit = tuple[Any, str]  # the node's replacement, and the change in words
+from pytest_duckmut.rules import Rules
+from pytest_duckmut.tree import (
+    ROOT,
+    Path_,
+    get,
+    has_modifier,
+    ignores_duplicates,
+    is_conjunct,
+    location,
+    order_is_visible,
+    parse,
+    replaced,
+    unparse,
+    walk,
+)
 
-NO_LOCATION = 2**64 - 1
-ROOT: Path_ = ("statements", 0, "node")
+Edit = tuple[Any, str]  # the node's replacement, and the change in words
 
 
 @dataclass(frozen=True)
@@ -39,122 +50,6 @@ class Mutant:
     line: int  # 1-based, in the original text
     path: Path_  # the one node replaced
     sql: str
-
-
-# --- the tree --------------------------------------------------------------------------
-
-
-def parse(con: duckdb.DuckDBPyConnection, sql: str) -> dict:
-    """The JSON tree of one SELECT. ValueError for anything else."""
-    if int(duckdb.__version__.split(".")[0]) < 2:
-        raise RuntimeError(f"Layer A needs DuckDB 2.0 or newer, this is {duckdb.__version__}")
-    tree = json.loads(con.execute("SELECT json_serialize_sql(?::VARCHAR)", [sql]).fetchone()[0])
-    if tree.get("error"):
-        raise ValueError(tree["error_message"])
-    if len(tree["statements"]) != 1:
-        raise ValueError(f"expected one statement, got {len(tree['statements'])}")
-    return tree
-
-
-def unparse(con: duckdb.DuckDBPyConnection, tree: dict) -> str:
-    return con.execute("SELECT json_deserialize_sql(?::JSON)", [json.dumps(tree)]).fetchone()[0]
-
-
-def get(tree: Any, path: Path_) -> Any:
-    for step in path:
-        tree = tree[step]
-    return tree
-
-
-def replaced(tree: dict, path: Path_, value: Any) -> dict:
-    tree = copy.deepcopy(tree)
-    get(tree, path[:-1])[path[-1]] = copy.deepcopy(value)
-    return tree
-
-
-def walk(node: Any, path: Path_ = ()) -> Iterator[tuple[Path_, dict]]:
-    if isinstance(node, dict):
-        yield path, node
-        for key, child in node.items():
-            yield from walk(child, (*path, key))
-    elif isinstance(node, list):
-        for i, child in enumerate(node):
-            yield from walk(child, (*path, i))
-
-
-def first_location(node: Any) -> int | None:
-    for _, child in walk(node):
-        at = child.get("query_location", NO_LOCATION)
-        if at != NO_LOCATION:
-            return at
-    return None
-
-
-def location(tree: dict, new: dict, path: Path_) -> int:
-    """The byte offset of the change, or of the nearest thing to it that has one."""
-    old, changed = get(tree, path), get(new, path)
-    if changed in old.get("children", []):  # one of two conditions is left
-        changed = {**old, "children": [changed]}
-    if "modifiers" in old or old.get("class") == "CONJUNCTION":
-        # These span lines, so look for the clause, key or condition that differs.
-        for key, part in old.items():
-            other = changed.get(key)
-            if part == other or not isinstance(part, dict | list):
-                continue
-            if key == "modifiers":
-                part = [o for m in part for o in m.get("orders", [])]
-                other = [o for m in other for o in m.get("orders", [])]
-            if isinstance(part, list) and isinstance(other, list):
-                part = [p for p in part if p not in other]
-            at = first_location(part)
-            if at is not None:
-                return at
-    for end in range(len(path), 0, -1):
-        at = first_location(get(tree, path[:end]))
-        if at is not None:
-            return at
-    return 0
-
-
-# --- where a node sits -----------------------------------------------------------------
-
-
-def is_conjunct(tree: dict, path: Path_) -> bool:
-    """Whether the node is a whole filter, or one AND-ed part of one."""
-    if path[-1] in ("where_clause", "having", "filter"):
-        return True
-    if path[-2:-1] != ("children",):
-        return False
-    parent = path[:-2]
-    return get(tree, parent).get("type") == "CONJUNCTION_AND" and (
-        parent[-1] == "condition" or is_conjunct(tree, parent)
-    )
-
-
-def has_modifier(node: dict, kind: str) -> bool:
-    return any(m["type"] == kind for m in node["modifiers"])
-
-
-def has_limit(node: dict) -> bool:
-    return has_modifier(node, "LIMIT_MODIFIER") or has_modifier(node, "LIMIT_PERCENT_MODIFIER")
-
-
-def ignores_duplicates(tree: dict, path: Path_) -> bool:
-    """Whether what reads this SELECT cannot see its duplicate rows."""
-    if has_limit(get(tree, path)):
-        return False
-    if path[-2:] == ("subquery", "node"):
-        return get(tree, path[:-2]).get("subquery_type") in ("ANY", "EXISTS", "NOT_EXISTS")
-    if path[-2:-1] == ("children",):
-        parent = get(tree, path[:-2])
-        return parent["type"] == "SET_OPERATION_NODE" and not parent["setop_all"]
-    return False
-
-
-def order_is_visible(tree: dict, path: Path_) -> bool:
-    node = get(tree, path)
-    distinct_on = any(m.get("distinct_on_targets") for m in node["modifiers"])
-    return path == ROOT or has_limit(node) or distinct_on
 
 
 def function(node: dict) -> str | None:
@@ -369,8 +264,8 @@ def like(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
 
 def is_null(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
     names = {"OPERATOR_IS_NULL": "IS NULL", "OPERATOR_IS_NOT_NULL": "IS NOT NULL"}
-    if node.get("type") in names and not is_conjunct(tree, path):  # a negation, as above
-        old = node["type"]
+    old = node["type"] if node.get("class") == "OPERATOR" else None
+    if old in names and not is_conjunct(tree, path):  # a negation, as above
         new = next(kind for kind in names if kind != old)
         yield {**node, "type": new}, f"{names[old]} -> {names[new]}"
 
@@ -406,6 +301,8 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
     "operator": (comparison, logic, arithmetic, between, like),
     "null": (is_null, null_as_value, coalesce_drop),
 }
+# Stage 0: a DISTINCT rarely changes anything, and a dropped key is still selected.
+OFF_BY_DEFAULT = ("distinct_add", "group_drop")
 
 
 # --- mutants ---------------------------------------------------------------------------
@@ -443,13 +340,26 @@ def changed_trees(
                     yield path, family, operator.__name__, change, new
 
 
-def mutants(con: duckdb.DuckDBPyConnection, sql: str) -> list[Mutant]:
-    """Every mutant of one SELECT, in a fixed order, without repeats."""
+def mutants(
+    con: duckdb.DuckDBPyConnection,
+    sql: str,
+    *,
+    off: Collection[str] = OFF_BY_DEFAULT,
+    rules: bool = True,
+) -> list[Mutant]:
+    """The mutants of one SELECT, in a fixed order, without repeats.
+
+    The rules use the constraints of the tables that `con` has. A table it does
+    not have only means that more mutants are kept.
+    """
     tree = parse(con, sql)
+    known = Rules(con, tree) if rules else None
     original = unparse(con, tree)
     text = sql.encode()
     found: dict[str, Mutant] = {}
     for path, family, operator, change, new in changed_trees(con, tree):
+        if operator in off or (known and known.refuse(path, operator, get(new, path))):
+            continue
         mutated = unparse(con, new)
         if mutated == original or mutated in found:
             continue
@@ -509,19 +419,21 @@ def classify(con: duckdb.DuckDBPyConnection, sql: str, found: list[Mutant]) -> d
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="layer_a.mutate", description="List a query's mutants.")
+    parser = argparse.ArgumentParser(
+        prog="pytest_duckmut.mutate", description="List a query's mutants."
+    )
     parser.add_argument("query", type=Path, help="a file with one SELECT")
     parser.add_argument("--schema", type=Path, help="SQL that creates the tables; adds verdicts")
     parser.add_argument("--sql", action="store_true", help="print each mutant's SQL too")
+    parser.add_argument("--all", action="store_true", help="every operator, and no rules")
     args = parser.parse_args(argv)
     sql = args.query.read_text(encoding="utf-8")
     with duckdb.connect() as con:
         try:
-            found = mutants(con, sql)
-            verdicts = {}
             if args.schema:
                 con.execute(args.schema.read_text(encoding="utf-8"))
-                verdicts = classify(con, sql, found)
+            found = mutants(con, sql, off=(), rules=False) if args.all else mutants(con, sql)
+            verdicts = classify(con, sql, found) if args.schema else {}
         except (ValueError, duckdb.Error) as error:
             print(f"error: {error}", file=sys.stderr)
             return 2

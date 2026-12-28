@@ -1,1 +1,1 @@
-"""Layer A: mutate the parsed query, from Python, without the duckmut extension."""
+"""Stage 0: the experiment that judged the mutator on three query sets."""

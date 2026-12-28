@@ -6,7 +6,9 @@ import sys
 import pytest
 from conftest import CORPUS
 
-from layer_a.mutate import OPERATORS, changed_trees, get, mutants, parse, replaced, walk
+from layer_a.queries import every_mutant
+from pytest_duckmut.mutate import OPERATORS, changed_trees, mutants
+from pytest_duckmut.tree import get, parse, replaced, walk
 
 N = None
 A_LEFT_B = "SELECT a.x, b.z FROM a LEFT JOIN b ON a.x = b.x"
@@ -101,7 +103,7 @@ def rows(con, sql):
     ("operator", "change", "sql", "before", "after"), CASES, ids=[f"{c[0]}: {c[1]}" for c in CASES]
 )
 def test_the_mutant_gives_the_worked_out_rows(con, operator, change, sql, before, after):
-    found = [m for m in mutants(con, sql) if (m.operator, m.change) == (operator, change)]
+    found = [m for m in every_mutant(con, sql) if (m.operator, m.change) == (operator, change)]
     assert len(found) == 1
     assert rows(con, sql) == sorted(before, key=repr)
     assert rows(con, found[0].sql) == sorted(after, key=repr)
@@ -132,17 +134,252 @@ REFUSALS = [
 @pytest.mark.parametrize(("operator", "sql"), REFUSALS)
 def test_an_operator_refuses(con, operator, sql):
     con.execute(sql)  # the query itself is valid
+    assert operator not in {m.operator for m in every_mutant(con, sql)}
+
+
+# --- rules: equivalent by the query and the declared constraints ---------------------------
+
+FAMILY = """
+CREATE TABLE parent (id INTEGER PRIMARY KEY, n INTEGER);
+CREATE TABLE child (
+    id INTEGER NOT NULL,
+    up INTEGER NOT NULL REFERENCES parent (id),
+    maybe INTEGER REFERENCES parent (id)
+);
+"""
+FAMILY_ROWS = """
+INSERT INTO parent VALUES (1, 10), (2, NULL), (3, 30);
+INSERT INTO child VALUES (7, 1, NULL), (8, 2, 2);
+"""
+EQUAL = "= -> IS NOT DISTINCT FROM"
+UNEQUAL = "<> -> IS DISTINCT FROM"
+TO_ALL = "UNION -> UNION ALL"
+TO_INNER = "LEFT JOIN -> INNER JOIN"
+A_OR_B = "SELECT x FROM a UNION SELECT x FROM b"
+THREE = f"{A_OR_B} UNION SELECT 1"
+UP = "SELECT c.id, p.n FROM child c LEFT JOIN parent p"
+
+# Change, a query it cannot change, that query's rows.
+REFUSED = {
+    "a filter drops NULL and false": (EQUAL, "SELECT id FROM child WHERE maybe = 2", [(8,)]),
+    "neither side can be NULL": (EQUAL, "SELECT id = up FROM child", [(False,), (False,)]),
+    "an OR in a filter": (EQUAL, "SELECT id FROM child WHERE maybe = 2 OR id > 7", [(8,)]),
+    "neither side of <>": (UNEQUAL, "SELECT id FROM child WHERE up <> 1", [(8,)]),
+    "a CASE condition":
+        (EQUAL, "SELECT CASE WHEN maybe = 2 THEN 1 ELSE 0 END FROM child", [(0,), (1,)]),
+    "a join condition":
+        (EQUAL, "SELECT c.id FROM child c JOIN parent p ON c.maybe = p.id", [(8,)]),
+    "a column of an inner join":
+        (EQUAL, "SELECT p.id, c.up = 1 FROM parent p JOIN child c ON c.up >= p.id AND c.id < 8",
+         [(1, True)]),
+    "through a CTE":
+        (EQUAL, "WITH t(k) AS (SELECT up FROM child) SELECT k = 1 FROM t", [(True,), (False,)]),
+    "a filter in a subquery":
+        (EQUAL, "SELECT id FROM child WHERE id IN (SELECT 7 FROM parent WHERE n = 10)", [(7,)]),
+    "a UNION under EXCEPT": (TO_ALL, f"({A_OR_B}) EXCEPT SELECT 1", [(2,), (3,), (4,)]),
+    "a UNION in a UNION": (f"{TO_ALL} (number 1)", THREE, [(1,), (2,), (3,), (4,)]),
+    "a UNION under IN":
+        (TO_ALL, "SELECT z FROM b WHERE x IN (SELECT x FROM a UNION SELECT 2)", [("two",)]),
+    "a UNION ALL under EXCEPT":
+        ("UNION ALL -> UNION", f"({UNION_ALL}) EXCEPT SELECT 1", [(2,), (3,), (4,)]),
+    "a foreign key": (TO_INNER, f"{UP} ON c.up = p.id", [(7, 10), (8, N)]),
+    "a foreign key, the other way round": (TO_INNER, f"{UP} ON p.id = c.up", [(7, 10), (8, N)]),
+}  # fmt: skip
+
+# Change, a near twin of one of those, its rows, the mutant's rows.
+KEPT = {
+    "the select list shows NULL":
+        (EQUAL, "SELECT id, maybe = 2 FROM child", [(7, N), (8, True)], [(7, False), (8, True)]),
+    "one side can be NULL":
+        (EQUAL, "SELECT id = maybe FROM child", [(N,), (False,)], [(False,), (False,)]),
+    "a NOT in a filter":
+        (EQUAL, "SELECT id FROM child WHERE NOT (maybe = 2 AND id < 8)", [(8,)], [(7,), (8,)]),
+    "one side of <>": (UNEQUAL, "SELECT id FROM child WHERE maybe <> 1", [(8,)], [(7,), (8,)]),
+    "a CASE result":
+        (EQUAL, "SELECT CASE WHEN id > 0 THEN maybe = 2 END FROM child",
+         [(N,), (True,)], [(False,), (True,)]),
+    "both sides of a join condition":
+        (EQUAL, "SELECT c.id FROM child c JOIN a ON c.maybe = a.y", [], [(7,)]),
+    "a column of a left join":
+        (EQUAL,
+         "SELECT p.id, c.up = 1 FROM parent p LEFT JOIN child c ON c.up >= p.id AND c.id < 8",
+         [(1, True), (2, N), (3, N)], [(1, True), (2, False), (3, False)]),
+    "a CTE that loses the constraint":
+        (EQUAL, "WITH t(k) AS (SELECT nullif(up, 2) FROM child) SELECT k = 1 FROM t",
+         [(True,), (N,)], [(True,), (False,)]),
+    "a subquery's value":
+        (EQUAL, "SELECT (SELECT n = 10 FROM parent WHERE id < 3 AND id > 1)", [(N,)], [(False,)]),
+    "a UNION under EXCEPT ALL":
+        (TO_ALL, f"({A_OR_B}) EXCEPT ALL SELECT 1",
+         [(2,), (3,), (4,)], [(2,), (2,), (2,), (3,), (4,)]),
+    "the last UNION":
+        (f"{TO_ALL} (number 2)", THREE, [(1,), (2,), (3,), (4,)], [(1,), (1,), (2,), (3,), (4,)]),
+    "a UNION that is counted":
+        (TO_ALL, "SELECT count(*) FROM (SELECT x FROM a UNION SELECT 2)", [(3,)], [(5,)]),
+    "a foreign key that can be NULL":
+        (TO_INNER, f"{UP} ON c.maybe = p.id", [(7, N), (8, N)], [(8, N)]),
+    "a second condition":
+        (TO_INNER, f"{UP} ON c.up = p.id AND p.n > 5", [(7, 10), (8, N)], [(7, 10)]),
+    "a comparison that is not =":
+        (TO_INNER, f"{UP} ON c.up > p.id", [(7, N), (8, 10)], [(8, 10)]),
+    "another column":
+        (TO_INNER, f"{UP} ON c.id = p.id", [(7, N), (8, N)], []),
+    "the key's side can be missing":
+        (TO_INNER, "SELECT p.id, c.id FROM parent p LEFT JOIN child c ON p.id = c.up",
+         [(1, 7), (2, 8), (3, N)], [(1, 7), (2, 8)]),
+    "a filtered right side":
+        (TO_INNER, f"{UP.removesuffix('parent p')}(SELECT * FROM parent WHERE id > 1) p "
+         "ON c.up = p.id", [(7, N), (8, N)], [(8, N)]),
+    "a sampled right side":
+        (TO_INNER, f"{UP} TABLESAMPLE 0 ROWS ON c.up = p.id", [(7, N), (8, N)], []),
+    "a CTE with the table's name":
+        (TO_INNER, f"WITH parent AS (SELECT 1 AS id, 5 AS n) {UP} ON c.up = p.id",
+         [(7, 5), (8, N)], [(7, 5)]),
+    "an earlier left join":
+        (TO_INNER, "SELECT q.id, p.id FROM parent q FULL JOIN child c ON c.id = q.id "
+         "LEFT JOIN parent p ON c.up = p.id",
+         [(1, N), (2, N), (3, N), (N, 1), (N, 2)], [(N, 1), (N, 2)]),
+}  # fmt: skip
+
+
+def with_change(found, change):
+    return [m for m in found if m.change == change]
+
+
+@pytest.fixture
+def family(con):
+    con.execute(FAMILY + FAMILY_ROWS)
+    return con
+
+
+@pytest.mark.parametrize(("change", "sql", "expected"), REFUSED.values(), ids=REFUSED.keys())
+def test_a_rule_refuses(family, change, sql, expected):
+    (mutant,) = with_change(every_mutant(family, sql), change)
+    assert rows(family, sql) == rows(family, mutant.sql) == sorted(expected, key=repr)
+    assert with_change(mutants(family, sql), change) == []
+
+
+@pytest.mark.parametrize(("change", "sql", "before", "after"), KEPT.values(), ids=KEPT.keys())
+def test_a_rule_keeps_the_near_twin(family, change, sql, before, after):
+    (mutant,) = with_change(mutants(family, sql), change)
+    assert rows(family, sql) == sorted(before, key=repr)
+    assert rows(family, mutant.sql) == sorted(after, key=repr)
+
+
+# Each reads a column named like a NOT NULL one that is not it, or is no longer.
+LOOKALIKES = {
+    "ROLLUP": "SELECT up = 1 FROM child GROUP BY ROLLUP (up)",
+    "ROLLUP in a CTE":
+        "WITH t AS (SELECT up FROM child GROUP BY ROLLUP (up)) SELECT up = 1 FROM t",
+    "ROLLUP under a *":
+        "WITH t AS (SELECT * FROM (SELECT up FROM child) GROUP BY ROLLUP (up)) SELECT up = 1 FROM t",
+    "* REPLACE": "SELECT up = 1 FROM (SELECT * REPLACE (NULL::INTEGER AS up) FROM child)",
+    "a lambda's parameter": "SELECT list_transform([NULL, 1], lambda up: up = 1) FROM child",
+    "a table function":
+        "SELECT (SELECT bool_and(up = 1) FROM unnest([NULL::INTEGER]) u(up)) FROM child",
+    "a view": "SELECT (SELECT bool_and(up = 1) FROM nothing) FROM child",
+    "a struct": "SELECT (SELECT bool_and(c.up = 1) FROM (SELECT {'up': NULL::INTEGER} AS c)) "
+        "FROM child c",
+    "POSITIONAL JOIN": "SELECT c.up = 1 FROM a POSITIONAL JOIN child c",
+    "a later CTE":
+        "WITH t AS (SELECT * FROM a), a AS (SELECT up AS y FROM child) SELECT y = 1 FROM t",
+    "a CTE's own name": "WITH a AS (SELECT 1 AS y, y = 1 AS e FROM a) SELECT e FROM a",
+    "a recursive CTE":
+        "WITH RECURSIVE a AS (SELECT 1 AS y, true AS e UNION ALL "
+        "SELECT NULL, y = 1 FROM a WHERE e) SELECT e FROM a",
+    "UNION": "SELECT up = 1 FROM (SELECT up FROM child UNION ALL SELECT NULL)",
+    "a temporary table": "SELECT id = 1 FROM parent",
+    "JSON": "SELECT j = 1 FROM holders",
+    "a UNION type": "SELECT u = 1 FROM holders",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("sql", LOOKALIKES.values(), ids=LOOKALIKES.keys())
+def test_a_lookalike_of_a_not_null_column_is_kept(family, sql):
+    family.execute("CREATE VIEW nothing AS SELECT NULL::INTEGER AS up")
+    family.execute("CREATE TEMP TABLE parent AS SELECT NULL::INTEGER AS id")
+    family.execute("CREATE TABLE holders (j JSON NOT NULL, u UNION(i INTEGER) NOT NULL)")
+    family.execute("INSERT INTO holders VALUES ('null', union_value(i := NULL::INTEGER))")
+    (mutant,) = with_change(mutants(family, sql), EQUAL)
+    assert family.execute(sql).fetchall() != family.execute(mutant.sql).fetchall()
+
+
+# Change, query, tables with a gap for the constraint, and the constraint.
+CONSTRAINTS = [
+    (EQUAL, "SELECT k = 1 FROM t", "CREATE TABLE t (k INTEGER {})", "NOT NULL"),
+    (EQUAL, "SELECT k = 1 FROM t", "CREATE TABLE t (k INTEGER {})", "PRIMARY KEY"),
+    (UNEQUAL, "SELECT k FROM s.t WHERE k <> 1",
+     "CREATE SCHEMA s; CREATE TABLE t (k INTEGER NOT NULL); CREATE TABLE s.t (k INTEGER {})",
+     "NOT NULL"),
+    (TO_INNER, "SELECT * FROM t LEFT JOIN p ON t.k = p.i",
+     "CREATE TABLE p (i INTEGER PRIMARY KEY); CREATE TABLE t (k INTEGER NOT NULL {})",
+     "REFERENCES p (i)"),
+    (TO_INNER, "SELECT * FROM t LEFT JOIN p ON t.k = p.i",
+     "CREATE TABLE p (i INTEGER PRIMARY KEY); CREATE TABLE t (k INTEGER {} REFERENCES p (i))",
+     "NOT NULL"),
+    (TO_INNER, "SELECT * FROM t LEFT JOIN p USING (i, j)",
+     "CREATE TABLE p (i INTEGER, j INTEGER, PRIMARY KEY (i, j)); "
+     "CREATE TABLE t (i INTEGER NOT NULL, j INTEGER NOT NULL {})",
+     ", FOREIGN KEY (i, j) REFERENCES p (i, j)"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("change", "sql", "tables", "constraint"), CONSTRAINTS)
+def test_only_the_constraint_makes_a_rule_refuse(con, change, sql, tables, constraint):
+    con.execute(tables.format(constraint))
+    assert with_change(mutants(con, sql), change) == []
+    con.execute("DROP TABLE IF EXISTS s.t" if "s.t" in tables else "DROP TABLE t")
+    bare = tables[tables.rindex("CREATE TABLE") :].format("")
+    con.execute(bare)
+    assert len(with_change(mutants(con, sql), change)) == 1
+
+
+def test_a_join_on_part_of_a_key_or_crosswise_is_kept(con):
+    con.execute(
+        "CREATE TABLE p (i INTEGER, j INTEGER, PRIMARY KEY (i, j));"
+        "CREATE TABLE t (i INTEGER NOT NULL, j INTEGER NOT NULL,"
+        " FOREIGN KEY (i, j) REFERENCES p (i, j))"
+    )
+    for on in ("t.i = p.i", "t.i = p.j AND t.j = p.i"):
+        sql = f"SELECT * FROM t LEFT JOIN p ON {on}"
+        assert len(with_change(mutants(con, sql), TO_INNER)) == 1, on
+
+
+def test_a_key_compared_within_one_side_is_kept(con):
+    con.execute("CREATE TABLE t (i INTEGER PRIMARY KEY, up INTEGER NOT NULL REFERENCES t (i))")
+    sql = "SELECT * FROM t LEFT JOIN t u ON u.i = u.up"
+    assert len(with_change(mutants(con, sql), TO_INNER)) == 1
+    assert with_change(mutants(con, sql.replace("u.up", "t.up")), TO_INNER) == []
+
+
+def test_no_rule_reads_the_rows(con):
+    con.execute(FAMILY + "DELETE FROM a; DELETE FROM b")
+    queries = [sql for _, sql, *_ in [*REFUSED.values(), *KEPT.values()]]
+    empty = [mutants(con, sql) for sql in queries]
+    # Every column holds a value, and every parent has a child.
+    con.execute("INSERT INTO a VALUES (1, 1); INSERT INTO b VALUES (1, 'one')")
+    con.execute("INSERT INTO parent VALUES (1, 1); INSERT INTO child VALUES (1, 1, 1)")
+    assert [mutants(con, sql) for sql in queries] == empty
+    con.execute(FAMILY_ROWS.replace("(1, 10), ", "") + "INSERT INTO a VALUES (NULL, NULL)")
+    assert [mutants(con, sql) for sql in queries] == empty
+
+
+@pytest.mark.parametrize(
+    ("operator", "sql"), [("distinct_add", "SELECT x FROM a"), ("group_drop", TWO_KEYS)]
+)
+def test_a_noisy_operator_is_off_until_asked_for(con, operator, sql):
     assert operator not in {m.operator for m in mutants(con, sql)}
+    assert operator in {m.operator for m in mutants(con, sql, off=())}
 
 
 def test_distinct_is_not_added_where_duplicates_cannot_be_seen(con):
     sql = "SELECT x FROM a WHERE x IN (SELECT x FROM b)"
-    assert [m.path for m in mutants(con, sql) if m.operator == "distinct_add"] == [
+    assert [m.path for m in every_mutant(con, sql) if m.operator == "distinct_add"] == [
         ("statements", 0, "node")
     ]
     # Under a LIMIT the duplicates decide which rows are kept.
     sql = "SELECT x FROM a WHERE x IN (SELECT x FROM b LIMIT 1)"
-    assert len([m for m in mutants(con, sql) if m.operator == "distinct_add"]) == 2
+    assert len([m for m in every_mutant(con, sql) if m.operator == "distinct_add"]) == 2
 
 
 @pytest.mark.parametrize("sql", CORPUS)
@@ -163,7 +400,7 @@ def test_only_the_reported_node_changes(con, sql):
 @pytest.mark.parametrize("sql", CORPUS)
 def test_mutants_keep_the_column_names(con, sql):
     names = [column[0] for column in con.execute(sql).description]
-    for mutant in mutants(con, sql):
+    for mutant in every_mutant(con, sql):
         try:
             changed = con.execute(mutant.sql).description
         except Exception:
@@ -171,9 +408,14 @@ def test_mutants_keep_the_column_names(con, sql):
         assert [column[0] for column in changed] == names, mutant
 
 
+def test_a_sampled_table_is_no_obstacle(con):
+    sql = "SELECT x IS NULL FROM a TABLESAMPLE 1 ROWS"
+    assert [m.operator for m in mutants(con, sql)] == ["is_null"]
+
+
 def test_the_line_counts_bytes_not_characters(con):
     sql = "SELECT 'éééééééé' AS s,\n  x\nFROM a\nWHERE x > 2\n\n\nORDER BY 1"
-    lines = {m.operator: m.line for m in mutants(con, sql)}
+    lines = {m.operator: m.line for m in every_mutant(con, sql)}
     assert lines["comparison"] == 4
 
 
@@ -187,7 +429,7 @@ def test_a_change_is_reported_on_its_own_line(con):
     HAVING count(*) > 0
     ORDER BY x,
       y"""
-    lines = {(m.operator, m.change): m.line for m in mutants(con, sql)}
+    lines = {(m.operator, m.change): m.line for m in every_mutant(con, sql)}
     assert lines["filter_drop", "drop condition 1 of 2"] == 3
     assert lines["filter_drop", "drop condition 2 of 2"] == 4
     assert lines["group_drop", "drop GROUP BY key 2"] == 6
@@ -198,27 +440,27 @@ def test_a_change_is_reported_on_its_own_line(con):
 
 def test_a_dropped_condition_is_found_beside_an_or(con):
     sql = "SELECT x FROM a WHERE (x = 1 OR x = 2)\n AND y = 20"
-    lines = {m.change: m.line for m in mutants(con, sql) if m.operator == "filter_drop"}
+    lines = {m.change: m.line for m in every_mutant(con, sql) if m.operator == "filter_drop"}
     assert lines == {"drop condition 1 of 2": 1, "drop condition 2 of 2": 2}
 
 
 def test_names_are_unique_and_the_same_in_another_process(con, tmp_path):
     query = tmp_path / "q.sql"
     query.write_text(CORPUS[3])
-    names = [m.name for m in mutants(con, CORPUS[3])]
+    names = [m.name for m in every_mutant(con, CORPUS[3])]
     assert len(set(names)) == len(names) > 5
-    command = [sys.executable, "-m", "layer_a.mutate", str(query)]
+    command = [sys.executable, "-m", "pytest_duckmut.mutate", "--all", str(query)]
     out = subprocess.run(command, capture_output=True, text=True, check=True).stdout
     assert [line.split()[0] for line in out.splitlines()[:-1]] == names
 
 
 def test_layout_does_not_change_the_names(con):
-    one = mutants(con, "SELECT x FROM a WHERE x > 1")
-    two = mutants(con, "select x\nfrom a  -- a comment\nwhere x > 1")
+    one = every_mutant(con, "SELECT x FROM a WHERE x > 1")
+    two = every_mutant(con, "select x\nfrom a  -- a comment\nwhere x > 1")
     assert [m.name for m in one] == [m.name for m in two]
 
 
 @pytest.mark.parametrize("sql", ["CREATE TABLE z (i INTEGER)", "SELEC 1", "SELECT 1; SELECT 2"])
 def test_anything_but_one_select_is_an_error(con, sql):
     with pytest.raises(ValueError):
-        mutants(con, sql)
+        every_mutant(con, sql)
