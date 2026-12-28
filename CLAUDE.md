@@ -5,10 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-`pytest-duckmut` (import name `pytest_duckmut`) is the pytest driver for
-[`duckmut`](https://github.com/pedrobtz/duckmut), a planned DuckDB extension
-that mutates queries. This repository also holds Layer A, a Python script
-that mutates the parsed query without the extension.
+`pytest-duckmut` (import name `pytest_duckmut`) is a pytest plugin that
+reruns tests against queries changed in one place, and lists the changes no
+test noticed. It mutates the parsed query in Python and needs no DuckDB
+extension. `layer_a/` holds the experiment that came first.
 
 The design for both repositories is in `duckmut`; see
 [`.agents/design.md`](.agents/design.md) for the link. It outranks this file.
@@ -19,8 +19,9 @@ Don't copy its text here.
 Scaffolded 2026-12-28. The plugin has no code, and no pytest entry point.
 Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
-`layer_a/results/`. What comes next waits for the maintainer's answers to
-questions 2 and 3 of design §13, so don't build plugin code before them.
+`layer_a/results/`. The plugin is now built in Stages 1 to 8 of the
+[roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md),
+one pull request each.
 
 ## Commands
 
@@ -68,10 +69,13 @@ A query set is a module whose `load()` returns `queries.Query` objects, listed i
 
 Fixed by the design, before any code:
 
-- The driver reaches the extension only through the contract in §15, and
-  stops with both version numbers if it does not support the one it finds.
-- Mutation is on for the test body only, never for fixtures (§6).
-- The plugin never downloads a binary itself; DuckDB's `INSTALL` does (§15).
+- Off means off: without its option, the plugin leaves DuckDB's methods
+  untouched.
+- Mutation is on for the test body only, never for fixtures. A view that a
+  body reads is mutated wherever it was created (§6).
+- Mutant names are the same in every process and run (§6).
+- The rules that skip a mutant read declared constraints, never the rows in a
+  table: weak test data must not hide a mutant (§7).
 
 ## Definition of done
 

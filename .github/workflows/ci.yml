@@ -1,7 +1,7 @@
 name: CI
 
 # Lint, and pytest on Ubuntu with the oldest and newest supported Python.
-# Widen the matrix when there is a plugin to test (design §11, Stage 5).
+# The roadmap's Stage 6 widens the matrix.
 
 on:
   pull_request:
