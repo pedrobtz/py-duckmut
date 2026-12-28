@@ -17,15 +17,10 @@ Don't copy its text here.
 ## Current state
 
 Scaffolded 2026-12-28. The plugin has no code, and no pytest entry point.
-**The work now is Stage 0** of the
-[roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md).
-Its mutator, filters, run and report work, and the three query sets, `tpch`,
-`dbt` and `public`, have been run. The labels and the verdict are still to do;
-they are the maintainer's, not Claude's. It is the Layer A kill
-experiment on three query sets. Its exit criterion decides whether the
-project continues, so don't build plugin code before it passes. The
-maintainer still has to name their query set (§13, question 4); `public`
-stands in for it.
+Stage 0, the Layer A kill experiment on three query sets, **passed on
+2026-12-28**; the verdict is in design §11 and the evidence in
+`layer_a/results/`. What comes next waits for the maintainer's answers to
+questions 2 and 3 of design §13, so don't build plugin code before them.
 
 ## Commands
 
