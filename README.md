@@ -67,6 +67,8 @@ fixtures; a view that the body reads is, wherever it was created.
   There, changes that no test can notice are listed as survivors, and lower the score.
 - A test that relies on the order of rows without an `ORDER BY` can fail because a change
   gives another order. That counts as noticed, the same way in each run.
+- One thread often gives rows in the order in which they were stored. So a dropped
+  `ORDER BY` can survive although a test compares the order.
 - The order can still differ between runs if the database's settings are locked or
   `external_threads` is above 1, so that the number of threads cannot be set, or if one
   string sets `threads` and then runs a query.
