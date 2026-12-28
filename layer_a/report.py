@@ -76,6 +76,14 @@ def code(text: str, language: str = "sql") -> str:
     return f"```{language}\n{text.rstrip()}\n```\n"
 
 
+def folded(text: str) -> str:
+    """`text`, closed until it is clicked if it is long."""
+    lines = text.count("\n")
+    if lines < 50:
+        return text
+    return f"<details><summary>{lines} lines</summary>\n\n{text}\n</details>\n"
+
+
 def numbered(sql: str) -> str:
     return "\n".join(f"{n:>4}  {line}" for n, line in enumerate(sql.splitlines(), 1))
 
@@ -104,7 +112,7 @@ def survivor(row: dict, query: dict) -> str:
     ]
     for test in query["tests"]:
         parts += [f"Test `{test['name']}`, fixtures:\n", code(test["fixtures"])]
-        parts += ["Expected:\n", code(test["expected"], "text")]
+        parts += ["Expected:\n", folded(code(test["expected"], "text"))]
     return "\n".join(parts)
 
 

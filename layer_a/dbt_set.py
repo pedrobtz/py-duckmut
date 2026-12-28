@@ -141,6 +141,9 @@ class Project:
                     for g in unit["given"]
                 )
                 shown += "\n-- a column that a row leaves out is NULL"
+                variables = (unit.get("overrides") or {}).get("vars")
+                if variables:
+                    shown += f"\n-- the query is compiled with {json.dumps(variables)}"
                 test = RowTest(unit["name"], setup, expected, columns=columns, shown=shown)
                 found.append(UnitTest(unit["model"], sql, test))
         return found

@@ -108,6 +108,8 @@ class Columns:
             table = ".".join(node["qualified_name"]["path"]).lower()
             cte = self.cte(path, table)
             if cte:
+                own = [a.lower() for a in get(self.tree, cte)["aliases"]]
+                aliases += own[len(aliases) :]  # FROM c AS t(x) renames again
                 return self.output((*cte, "query_node"), column, aliases)
             return Origin(table, column) if column in self.known.get(table, {}) else None
         return Origin() if column in (*aliases, node["alias"].lower()) else None
