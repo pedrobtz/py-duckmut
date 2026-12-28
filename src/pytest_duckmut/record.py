@@ -91,16 +91,24 @@ class Passing:
 
     @property
     def pattern(self) -> re.Pattern:
-        relation = "(unnamed_relation)_[0-9a-f]{16}"
+        relation = "unnamed_relation_[0-9a-f]{16}"
         folder = self.folder()
         if folder is None:
             return re.compile(relation)
         either = "|".join(re.escape(p) for p in {str(folder), folder.as_posix()})
-        # Next in the path comes a test's name with a number.
-        return re.compile(rf"{relation}|(?:{either})(?:[/\\]+([^/\\'\"]*?)\d*(?=[/\\'\"]|$))?")
+        # Next in the path comes the folder of one test, or a file with nothing before it.
+        folder = r"[/\\]+[^/\\'\"]*(?=[/\\])|[/\\]+(?P<last>[^/\\'\"]*?)\d*(?=['\"]|$)"
+        return re.compile(rf"{relation}|(?:{either})(?:{folder})?")
 
     def without(self, text: str) -> str:
-        return self.pattern.sub(lambda found: f"<{'/'.join(filter(None, found.groups()))}>", text)
+        """The text with a number for each of them, so that two in one query stay apart."""
+        numbers: dict[str, int] = {}
+
+        def number(found: re.Match) -> str:
+            last = found.groupdict().get("last") or ""
+            return f"<{last}{numbers.setdefault(found[0], len(numbers))}>"
+
+        return self.pattern.sub(number, text)
 
     def moved(self, sql: str, before: str, now: str) -> str:
         """`sql` with what is only in the text `now`, if it has what was only in `before`."""

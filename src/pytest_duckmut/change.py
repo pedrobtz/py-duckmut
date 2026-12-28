@@ -145,7 +145,7 @@ class Change:
         if relation:
             alias = statements[0].names[0][-1]
             return partial(self.recorder.sql, call.connection, texts[0], alias=alias)
-        return self.call_with(call, "\n;\n".join(texts))
+        return self.call_with(call, ";".join(texts))
 
     def moved(self, sql: str, normal: str) -> str:
         """`sql` with the temporary folders of this run instead of those it was listed with."""

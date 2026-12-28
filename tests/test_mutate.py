@@ -3,6 +3,7 @@
 import importlib
 import json
 import re
+import time
 import xml.etree.ElementTree as ElementTree
 
 import duckdb
@@ -208,6 +209,19 @@ def test_failure_error_and_timeout_are_apart(mutate):
     assert re.search(r"[1-9]  timeout ", found.text)
 
 
+def test_the_timeout_can_be_longer_or_shorter(mutate, pytester):
+    joined = "FROM range(300000) a, range(300000) b WHERE a.range = b.range"
+    start = time.monotonic()
+    mutate(
+        f"""
+        def test_it(con):
+            assert con.sql("SELECT count(*) {joined}").fetchall() == [(300000,)]
+    """,
+        "--duckmut-timeout=0.3",
+    )
+    assert time.monotonic() - start < 9  # the default is 10
+
+
 def test_invalid_and_equivalent_mutants_are_dropped_first(mutate, pytester):
     found = mutate("""
         from pathlib import Path
@@ -232,6 +246,25 @@ def test_invalid_and_equivalent_mutants_are_dropped_first(mutate, pytester):
     # The suite twice; for the first query, two runs with the original, and one mutant that
     # fails before this line; for the second, whose mutant is dropped, one run.
     assert len(ran) == 2 + 2 + 1
+
+
+def test_a_change_equivalent_in_one_database_only_is_judged(mutate, pytester):
+    (pytester.path / "one.csv").write_text("x\n1\n")
+    found = mutate("""
+        import duckdb
+
+        def test_it():
+            for source in ("(SELECT 1 AS x)", "'one.csv'"):
+                con = duckdb.connect()
+                con.execute(f"CREATE VIEW one AS FROM {source}")
+                con.execute("CREATE VIEW v AS SELECT x FROM one WHERE 2 > 1")
+                assert con.execute("SELECT x FROM v").fetchall() == [(1,)]
+    """)
+    assert found.verdicts(view="main.v") == {
+        "drop WHERE": "survived",
+        "> -> >=": "survived",
+        "> -> =": "killed",
+    }
 
 
 def test_an_unchecked_mutant_that_does_not_bind_is_invalid(mutate):
@@ -285,6 +318,23 @@ def test_each_way_to_run_a_query_gets_the_change(mutate, body):
     found = mutate(reads_v(body, before="Q = 'SELECT x FROM t WHERE x > 1'"))
     (entry,) = [e for e in found.json["recorded"] if "WHERE" in e["sql"]]
     assert {m["change"]: m["verdict"] for m in entry["mutants"]} == dict.fromkeys(OF_V, "killed")
+
+
+def test_comments_between_statements(mutate):
+    found = mutate("""
+        def test_it(con):
+            rows = con.execute("SELECT 1 -- one\\n; SELECT x FROM v -- two").fetchall()
+            assert rows == [(2,), (3,)]
+    """)
+    assert_killed(found)
+
+
+def test_a_view_whose_rows_nobody_gets_is_not_judged(mutate):
+    found = mutate("""
+        def test_it(con):
+            con.execute("SELECT x FROM v; SELECT 1")
+    """)
+    assert not [e for e in found.json["recorded"] if e["view"]]
 
 
 def test_result_columns_keep_their_names(mutate):
@@ -547,6 +597,24 @@ def test_a_failed_test_does_not_keep_its_database_open(pytester):
     result.stdout.fnmatch_lines(["Score: 100.0%, 3 of 3 changes were noticed", "     3  killed *"])
 
 
+def test_recording_does_not_keep_a_failed_tests_database_open(pytester):
+    pytester.makepyfile("""
+        import gc
+        import duckdb
+
+        def test_fails():
+            con = duckdb.connect("kept.db")
+            con.execute("SELECT 1").fetchall()
+            con.execute("SELECT nothing")
+
+        def test_other_settings():
+            gc.collect()
+            duckdb.connect("kept.db", read_only=True)
+    """)
+    pytester.runpytest_subprocess("-p", "no:duckmut").assert_outcomes(passed=1, failed=1)
+    pytester.runpytest_subprocess("--duckmut").assert_outcomes(passed=1, failed=1)
+
+
 @pytest.mark.parametrize("scope", ["function", "module"])
 def test_a_broken_fixture_is_not_a_kill(mutate, scope):
     found = mutate(f"""
@@ -681,6 +749,49 @@ def test_a_view_over_a_temporary_file_keeps_its_names(mutate):
     assert runs[0].json["counts"] == {"killed": 6}
 
 
+def test_one_view_over_two_temporary_files_is_one_view(mutate):
+    found = mutate("""
+        import duckdb
+
+        def reads(tmp_path):
+            con = duckdb.connect()
+            con.execute(f"COPY (SELECT unnest([1, 2, 3]) AS x) TO '{tmp_path}/a.parquet'")
+            con.execute(f"CREATE VIEW f AS SELECT x FROM '{tmp_path}/a.parquet' WHERE x > 1")
+            return con.execute("SELECT x FROM f").fetchall()
+
+        def test_one(tmp_path):
+            assert len(reads(tmp_path)) == 2
+
+        def test_two(tmp_path):
+            assert (2,) in reads(tmp_path)
+    """)
+    assert len(found.entry(view="main.f")["tests"]) == 2
+    assert_killed(found, view="main.f")
+
+
+def test_two_temporary_folders_in_one_query_stay_apart(mutate):
+    found = mutate(
+        """
+        import duckdb
+        import pytest
+
+        @pytest.mark.parametrize("twice", [False, True])
+        def test_it(tmp_path_factory, twice):
+            con = duckdb.connect()
+            one, two = (tmp_path_factory.mktemp("a") for _ in range(2))
+            two = one if twice else two
+            con.execute(f"COPY (SELECT 1 AS x) TO '{one}/a.parquet'")
+            if not twice:
+                con.execute(f"COPY (SELECT 2 AS x) TO '{two}/a.parquet'")
+            query = f"FROM '{one}/a.parquet' a, '{two}/a.parquet' b SELECT a.x, b.x WHERE a.x < 2"
+            assert con.execute(query).fetchall() == [(1, 1 if twice else 2)]
+    """,
+        passed=2,
+    )
+    assert not found.left_out
+    assert len(found.json["recorded"]) == 2
+
+
 VIEW = """-- The rows that count.
 CREATE VIEW kept AS
 SELECT * EXCLUDE (y, x), x AS z
@@ -710,6 +821,39 @@ def test_a_view_names_its_line_and_sql_file(mutate, pytester, copies, file, line
     assert (lines["> -> >="], lines["< -> <="]) == (line, line + 1)
     where = f"{file}:{line + 1}" if file else f"line {line + 1}"
     assert f"  {where}: < -> <=  [" in found.text
+
+
+def test_two_statements_for_one_view_give_no_line(mutate):
+    found = mutate(
+        """
+        import duckdb
+        import pytest
+
+        @pytest.mark.parametrize("space", [" ", "\\n"])
+        def test_it(space):
+            con = duckdb.connect()
+            con.execute(f"CREATE VIEW v AS{space}SELECT 1 AS x WHERE 1 < 2")
+            assert con.execute("SELECT x FROM v").fetchall() == [(1,)]
+    """,
+        passed=2,
+    )
+    assert {m["line"] for m in found.entry(view="main.v")["mutants"]} == {None}
+
+
+def test_a_view_with_exclude_has_its_line(mutate):
+    found = mutate("""
+        import duckdb
+
+        def test_it():
+            con = duckdb.connect()
+            con.execute("CREATE TABLE t AS SELECT 1 AS x, 2 AS a, 3 AS b, 4 AS c, 5 AS d")
+            for order in ("a, b, c, d", "d, c, b, a"):
+                name = "v_" + order[0]
+                con.execute(f"CREATE VIEW {name} AS\\nSELECT * EXCLUDE ({order}) FROM t WHERE x < 2")
+                assert con.execute(f"SELECT x FROM {name}").fetchall() == [(1,)]
+    """)
+    for view in ("main.v_a", "main.v_d"):
+        assert {m["line"] for m in found.entry(view=view)["mutants"]} == {2}
 
 
 def test_a_line_that_is_not_known_is_left_out(mutate):

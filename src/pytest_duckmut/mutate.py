@@ -329,11 +329,21 @@ def with_names_kept(con: duckdb.DuckDBPyConnection, tree: dict, new: dict, path:
     return new
 
 
+def names_argument(tree: dict, path: Path_, node: dict) -> bool:
+    """Whether this is `header = true` in read_csv('a.csv', header = true), not a comparison."""
+    if path[-4:-2] != ("function", "arguments") or node.get("type") != "COMPARE_EQUAL":
+        return False
+    in_table = get(tree, path[:-4]).get("type") == "TABLE_FUNCTION"
+    return in_table and node["left"]["type"] == "COLUMN_REF"
+
+
 def changed_trees(
     con: duckdb.DuckDBPyConnection, tree: dict
 ) -> Iterator[tuple[Path_, str, str, str, dict]]:
     """Every (path, family, operator, change, new tree), in a fixed order."""
     for path, node in walk(tree):
+        if names_argument(tree, path, node):
+            continue
         for family, operators in OPERATORS.items():
             for operator in operators:
                 for value, change in operator(tree, path, node):
