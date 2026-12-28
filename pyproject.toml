@@ -23,6 +23,9 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+[project.entry-points.pytest11]
+duckmut = "pytest_duckmut.plugin"
+
 [project.urls]
 Homepage = "https://github.com/pedrobtz/py-duckmut"
 Issues = "https://github.com/pedrobtz/py-duckmut/issues"
