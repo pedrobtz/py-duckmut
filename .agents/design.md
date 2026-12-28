@@ -8,8 +8,8 @@ Edit it there, never here. The sections that concern this repository most:
 
 - §5, Layer A: mutating the parsed query from Python
 - §6: the run (hook, record, mutate, judge, report)
-- §15: the contract with the extension, and how it is loaded
+- §7: which mutants are pointless, and how they are skipped
 
 The order of work is in the same place, in
-<https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md>. Stages 0
-and 5 land here.
+<https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md>. The code of
+every stage lands here.
