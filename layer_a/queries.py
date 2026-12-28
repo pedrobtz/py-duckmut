@@ -13,6 +13,9 @@ from typing import Any
 
 import duckdb
 
+from layer_a.mutate import mutants, parse, unparse
+from layer_a.nullness import Known
+
 TIME_LIMIT = 5.0  # seconds, for one query of one test
 # One thread, or rows without an ORDER BY come in a different order on each run.
 CONFIG = {"threads": 1, "memory_limit": "1GB", "max_temp_directory_size": "0GB"}
@@ -34,6 +37,7 @@ class Query:
     sql: str
     schema: str  # the tables it reads, with what is known about their columns
     tests: list[Test]
+    known: Known  # each table's columns, and why each is NOT NULL, if it is
     con: duckdb.DuckDBPyConnection  # has those tables, so that a mutant can be bound
     judge: Callable[[str], dict[str, str]]  # each test's outcome with this SQL instead
 
@@ -108,29 +112,64 @@ class RowTest:
     fixtures: str  # SQL that fills the tables
     expected: list[tuple]
     ordered: bool = False  # whether the test checks the order
+    columns: tuple[str, ...] = ()  # compare only these; none means all, by position
+    own_sql: str = ""  # the query as this test has it, if not as the others do
+    shown: str = ""  # the fixtures as their author wrote them, if not as SQL
 
     def as_text(self) -> Test:
         rows = [f"({', '.join(map(literal, row))})" for row in self.expected] or ["(no rows)"]
+        head = [f"({', '.join(self.columns)})"] if self.columns else []
         note = "-- compared in this order" if self.ordered else "-- compared in any order"
-        return Test(self.name, self.fixtures, "\n".join([*rows, note]))
+        return Test(self.name, self.shown or self.fixtures, "\n".join([*head, *rows, note]))
+
+    def check(self, con: duckdb.DuckDBPyConnection, sql: str) -> bool:
+        if self.columns:
+            names = ", ".join(f'"{c}"' for c in self.columns)
+            sql = f"SELECT {names} FROM ({sql}\n)"
+        return same_rows(con.execute(sql).fetchall(), self.expected, self.ordered)
+
+
+def twins(con: duckdb.DuckDBPyConnection, sql: str, own_sql: str) -> dict[str, str]:
+    """`sql`, and each of its mutants, with the same change made to `own_sql`."""
+    same = {(m.path, m.operator, m.change): m.sql for m in mutants(con, own_sql)}
+    found = {m.sql: same[m.path, m.operator, m.change] for m in mutants(con, sql)}
+    return {sql: own_sql, unparse(con, parse(con, sql)): own_sql, **found}
+
+
+def declared(con: duckdb.DuckDBPyConnection) -> Known:
+    """What the DDL says of each table's columns."""
+    known: Known = {}
+    for table, column, nullable in con.execute(
+        "SELECT table_name, column_name, is_nullable FROM duckdb_columns() WHERE NOT internal"
+    ).fetchall():
+        known.setdefault(table.lower(), {})[column.lower()] = "" if nullable else "DDL"
+    return known
 
 
 def row_query(
-    set_: str, name: str, sql: str, schema: str, tests: list[RowTest], limit: float = TIME_LIMIT
+    set_: str,
+    name: str,
+    sql: str,
+    schema: str,
+    tests: list[RowTest],
+    limit: float = TIME_LIMIT,
+    known: Known | None = None,
 ) -> Query:
     """A query whose tests are all RowTests, each with a database of its own."""
     cons = [duckdb.connect(config=CONFIG) for _ in tests]
+    versions = []
     for con, test in zip(cons, tests, strict=True):
-        con.execute(schema + test.fixtures)
-
-    def check(con: duckdb.DuckDBPyConnection, test: RowTest, mutant: str) -> bool:
-        return same_rows(con.execute(mutant).fetchall(), test.expected, test.ordered)
+        # Text to read takes the place of DDL if the fixtures create the tables.
+        con.execute(test.fixtures if known is not None else schema + test.fixtures)
+        versions.append(twins(con, sql, test.own_sql) if test.own_sql else {})
 
     def judge(mutant: str) -> dict[str, str]:
         outcomes = {}
-        for con, test in zip(cons, tests, strict=True):
+        for con, test, version in zip(cons, tests, versions, strict=True):
+            own = version[mutant] if version else mutant
             with time_limit(con, limit):
-                outcomes[test.name] = outcome(partial(check, con, test, mutant))
+                outcomes[test.name] = outcome(partial(test.check, con, own))
         return outcomes
 
-    return Query(set_, name, sql, schema, [t.as_text() for t in tests], cons[0], judge)
+    known = declared(cons[0]) if known is None else known
+    return Query(set_, name, sql, schema, [t.as_text() for t in tests], known, cons[0], judge)

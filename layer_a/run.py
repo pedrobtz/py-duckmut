@@ -20,10 +20,11 @@ from functools import cache
 from pathlib import Path
 
 from layer_a.mutate import classify, mutants, parse, unparse
+from layer_a.nullness import columns_involved
 from layer_a.queries import Query, verdict
 
 # A set is a module whose load() returns its queries. Add one here.
-SETS = {"tpch": "layer_a.tpch"}
+SETS = {"dbt": "layer_a.dbt_set", "tpch": "layer_a.tpch"}
 RESULTS = Path(__file__).parent / "results"
 WORKERS = 4
 
@@ -46,7 +47,8 @@ def changed_text(before: str, after: str) -> str:
 
 def run_query(query: Query) -> list[dict]:
     """One row per mutant. ValueError if a test fails with nothing mutated."""
-    original = unparse(query.con, parse(query.con, query.sql))
+    tree = parse(query.con, query.sql)
+    original = unparse(query.con, tree)
     for sql in (query.sql, original):
         failed = {k: v for k, v in query.judge(sql).items() if v != "passed"}
         if failed:
@@ -70,7 +72,11 @@ def run_query(query: Query) -> list[dict]:
             "verdict": result,
         }
         if result == "survived":
-            row |= {"diff": changed_text(original, m.sql), "mutant_sql": m.sql}
+            row |= {
+                "columns": columns_involved(tree, m, query.known),
+                "diff": changed_text(original, m.sql),
+                "mutant_sql": m.sql,
+            }
         rows.append(row)
     return rows
 

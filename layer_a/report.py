@@ -1,8 +1,9 @@
 """Count the results of layer_a.run, and draw the survivors to read.
 
-    uv run python -m layer_a.report --seed 20261228
+    uv run python -m layer_a.report --seed 20261229
 
-Uses every set in layer_a/results. Writes report.md and sample.md there.
+Uses every set in layer_a/results. Writes report.md there, and a sample-*.md
+for each set.
 """
 
 from __future__ import annotations
@@ -76,6 +77,14 @@ def code(text: str, language: str = "sql") -> str:
     return f"```{language}\n{text.rstrip()}\n```\n"
 
 
+def folded(text: str) -> str:
+    """`text`, closed until it is clicked if it is long."""
+    lines = text.count("\n")
+    if lines < 50:
+        return text
+    return f"<details><summary>{lines} lines</summary>\n\n{text}\n</details>\n"
+
+
 def numbered(sql: str) -> str:
     return "\n".join(f"{n:>4}  {line}" for n, line in enumerate(sql.splitlines(), 1))
 
@@ -93,6 +102,8 @@ def survivor(row: dict, query: dict) -> str:
         f"{row['operator']}, `{row['change']}`\n",
         "The change, in the query as DuckDB prints it:\n",
         code(row["diff"], "text"),
+        "Columns in the changed part, and whether they are known to be `NOT NULL`:\n",
+        "\n".join(f"- {c}" for c in row["columns"] or ["none"]) + "\n",
         "Original query:\n",
         code(numbered(query["sql"]), "text"),
         "Mutant, as DuckDB prints it:\n",
@@ -102,7 +113,7 @@ def survivor(row: dict, query: dict) -> str:
     ]
     for test in query["tests"]:
         parts += [f"Test `{test['name']}`, fixtures:\n", code(test["fixtures"])]
-        parts += ["Expected:\n", code(test["expected"], "text")]
+        parts += ["Expected:\n", folded(code(test["expected"], "text"))]
     return "\n".join(parts)
 
 
@@ -127,7 +138,7 @@ def report(rows: list[dict], sample: list[dict], seed: int, notes: str) -> str:
         parts += [f"## `{set_}` by query\n", table(mine, "query")]
     parts += [
         "## The sample\n",
-        f"`sample.md` holds {len(sample)} of the {len(survivors)} survivors, drawn with seed "
+        f"The `sample-*.md` files hold {len(sample)} of the {len(survivors)} survivors, drawn with seed "
         f"{seed}: {', '.join(f'{n} from `{s}`' for s, n in sorted(drawn.items()))}. It is spread "
         "evenly over the sets, and in each over queries and operators, so a share counted in it "
         "is not the share among all survivors.\n",
@@ -150,9 +161,11 @@ def main(argv: list[str] | None = None) -> int:
     notes = args.results / "notes.md"
     text = report(rows, sample, args.seed, notes.read_text("utf-8") if notes.exists() else "")
     (args.results / "report.md").write_text(text, "utf-8")
-    head = f"# {len(sample)} survivors, seed {args.seed}\n"
-    body = [survivor(row, queries[row["set"]][row["query"]]) for row in sample]
-    (args.results / "sample.md").write_text("\n".join([head, *body]), "utf-8")
+    for set_ in queries:  # one file each: GitHub does not render Markdown over 512 KB
+        mine = [row for row in sample if row["set"] == set_]
+        head = f"# {len(mine)} survivors from `{set_}`, seed {args.seed}\n"
+        body = [survivor(row, queries[set_][row["query"]]) for row in mine]
+        (args.results / f"sample-{set_}.md").write_text("\n".join([head, *body]), "utf-8")
     print(f"{len(rows)} mutants, {len(sample)} survivors drawn, in {args.results}")
     return 0
 

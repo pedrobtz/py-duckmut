@@ -7,7 +7,7 @@ import duckdb
 import pytest
 
 from layer_a.queries import RowTest, row_query, same_rows, verdict
-from layer_a.report import draw, main
+from layer_a.report import draw, folded, main
 from layer_a.run import changed_text, run_query
 from layer_a.tpch_tests import SCHEMA, TESTS
 
@@ -147,6 +147,41 @@ def test_the_report_counts_and_the_sample_can_be_read_alone(tmp_path, capsys):
     dead = len(rows) - alive
     counts = f"| planted | {len(rows)} | 0 | 0 | {dead} | 0 | 0 | {alive} |"
     assert counts in (tmp_path / "report.md").read_text()
-    sample = (tmp_path / "sample.md").read_text()
-    for text in ("WHERE n > 1", "WHERE (n >= 1)", TABLE, WEAK.fixtures, "(2)"):
+    sample = (tmp_path / "sample-planted.md").read_text()
+    column = "- `n`: not known to be NOT NULL as `t.n`"
+    for text in ("WHERE n > 1", "WHERE (n >= 1)", TABLE, WEAK.fixtures, "(2)", column):
         assert text in sample
+
+
+def test_a_long_expected_table_is_folded_and_a_short_one_is_not():
+    assert folded("a\n" * 9) == "a\n" * 9
+    assert "<summary>60 lines</summary>" in folded("a\n" * 60)
+
+
+def test_a_test_may_check_some_columns_only():
+    some = RowTest("some", WEAK.fixtures, [(5,)], columns=("n",))
+    assert planted(some, sql="SELECT id, n FROM t WHERE n > 1").judge("SELECT 0 AS id, 5 AS n") == {
+        "some": "passed"
+    }
+    assert planted(some, sql="SELECT id, n FROM t WHERE n > 1").judge("SELECT 5 AS id, 0 AS n") == {
+        "some": "killed"
+    }
+
+
+def test_a_test_with_its_own_sql_gets_the_same_change_made_to_it():
+    own = RowTest(
+        "own", "INSERT INTO t VALUES (1, 6), (2, 7)", [(2,)], own_sql=SQL.replace("1", "6")
+    )
+    query = planted(own)
+    assert query.judge(SQL) == {"own": "passed"}
+    # n > 1 would return both rows, and n > 6 returns one: so its own SQL was run.
+    changed = {r["change"]: r["verdict"] for r in run_query(query)}
+    assert changed["> -> >="] == "killed"
+    assert changed["> -> ="] == "killed"
+
+
+def test_tables_made_by_the_fixtures_are_not_made_twice():
+    test = RowTest("made", TABLE + WEAK.fixtures, [(2,)])
+    query = row_query("planted", "q", SQL, "-- to read", [test], known={"t": {"id": "a test"}})
+    assert query.judge(SQL) == {"made": "passed"}
+    assert (query.schema, query.known) == ("-- to read", {"t": {"id": "a test"}})
