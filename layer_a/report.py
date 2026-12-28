@@ -112,6 +112,9 @@ def survivor(row: dict, query: dict) -> str:
         code(query["schema"]),
     ]
     for test in query["tests"]:
+        if not test["fixtures"]:  # they are with the tables
+            parts += [f"Test `{test['name']}`:\n", code(test["expected"], "python")]
+            continue
         parts += [f"Test `{test['name']}`, fixtures:\n", code(test["fixtures"])]
         parts += ["Expected:\n", folded(code(test["expected"], "text"))]
     return "\n".join(parts)
