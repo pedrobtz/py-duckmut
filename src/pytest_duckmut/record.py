@@ -24,6 +24,7 @@ import duckdb
 from pytest_duckmut.calls import _duckmut_wrapper
 from pytest_duckmut.columns import Ask, Schema, Table
 from pytest_duckmut.mutate import Mutant, mutants
+from pytest_duckmut.threads import Threads
 from pytest_duckmut.tree import parse, tables, unparse
 
 if TYPE_CHECKING:
@@ -35,6 +36,7 @@ RELATIONS = (
     "table", "view", "values", "table_function", "read_csv", "from_csv_auto", "read_json",
     "read_parquet", "from_parquet", "from_df", "from_arrow", "query_df",
 )  # fmt: skip
+CURSORS = ("cursor", "duplicate")  # another connection to the same database
 
 # The first argument's name, where it is a query or the name of a table.
 FIRST = ("query", "table_name", "view_name")
@@ -205,9 +207,14 @@ class Call:
         return query.query if isinstance(query, duckdb.Statement) else query
 
     @property
+    def is_default(self) -> bool:
+        return self.of_module and not self.kwargs.get("connection")
+
+    @property
     def connection(self) -> duckdb.DuckDBPyConnection:
-        con = self.kwargs.get("connection") if self.of_module else self.args[0]
-        return con or duckdb.default_connection()
+        if self.is_default:
+            return duckdb.default_connection()
+        return self.kwargs["connection"] if self.of_module else self.args[0]
 
 
 @dataclass(frozen=True)
@@ -259,6 +266,7 @@ class Recorder:
         self.listed: dict[tuple[str, str], tuple[str, list[Mutant]]] = {}
         self.catalogs: dict[str, Catalog] = {}
         self.replaced: list[tuple[Any, str, Any, Any]] = []
+        self.threads = Threads()
         self.connection = duckdb.connect()
         execute = functools.partial(duckdb.DuckDBPyConnection.execute, self.connection)
         self.own = SimpleNamespace(execute=execute)  # DuckDB's method, not our wrapper
@@ -270,7 +278,7 @@ class Recorder:
         connection = duckdb.DuckDBPyConnection
         self.sql, self.execute = connection.sql, connection.execute
         for owner in (connection, duckdb):
-            for name in QUERIES + RELATIONS:
+            for name in (*QUERIES, *RELATIONS, *CURSORS):
                 original = vars(owner).get(name)
                 if original:
                     look = functools.partial(self.look, original, name, owner is duckdb)
@@ -308,12 +316,25 @@ class Recorder:
     ) -> tuple[Callable | None, Callable[[Exception | None], None]]:
         """What a wrapper asks. Must not raise, or change anything a test can see."""
         call = Call(original, name, of_module, args, kwargs)
-        if self.change:
-            if self.test is not None:
-                return self.change.look(call)
-        elif self.replaced and not self.listing:
+        if self.replaced:
+            self.threads.look(call)
+        if name in CURSORS:
+            return None, lambda error: None
+        if self.listing:
+            run, done = None, lambda error: None
+            if self.change and self.test is not None:
+                run, done = self.change.look(call)
+            if self.threads.one and isinstance(call.text, str) and "threads" in call.text.lower():
+                return run, functools.partial(self.set_threads, call, done)
+            return run, done
+        if self.replaced:
             return None, functools.partial(self.done, self.note(call))
         return None, lambda error: None
+
+    def set_threads(self, call: Call, done: Callable, error: Exception | None) -> None:
+        """After a call that may have set the number: a relation runs without another call."""
+        self.threads.set_one(call.connection)
+        done(error)
 
     def note(self, call: Call) -> list[Seen]:
         """What a call is about to run."""

@@ -44,6 +44,10 @@ The report also names the changes that could not be judged and the tests that ha
 be left out, with the reason. Your database and your tests' own results stay as they
 are.
 
+After your suite's own run, DuckDB gets one thread, so that rows without an `ORDER BY`
+come in the same order each time and the same suite gets the same verdicts. A test that
+needs more threads is left out.
+
 | Option | |
 | --- | --- |
 | `--duckmut-only NAME` | Judge only this view or this one change (the name in brackets), or else the queries that contain this text. Can be given more than once. |
@@ -55,6 +59,17 @@ are.
 Each change gets new fixtures of every scope, so a slow session fixture is slow once
 per change. Only the queries that run in a test's body are changed, not those of its
 fixtures; a view that the body reads is, wherever it was created.
+
+### Limits
+
+- Some changes can never matter, and DuckDB's query plans show many of them. It cannot
+  give a plan for a query that reads a CSV or Parquet file, itself or through a view.
+  There, changes that no test can notice are listed as survivors, and lower the score.
+- A test that relies on the order of rows without an `ORDER BY` can fail because a change
+  gives another order. That counts as noticed, the same way in each run.
+- The order can still differ between runs if the database's settings are locked or
+  `external_threads` is above 1, so that the number of threads cannot be set, or if one
+  string sets `threads` and then runs a query.
 
 ## License
 

@@ -726,6 +726,155 @@ def test_a_suite_that_fails_unchanged_says_so(mutate):
     assert_killed(found)
 
 
+# --- threads ----------------------------------------------------------------------------
+
+
+BY_K = "SELECT k FROM big WHERE i >= 0 GROUP BY k"
+
+
+@pytest.mark.parametrize("config", ["", "config={'threads': 8}"])
+def test_verdicts_do_not_depend_on_the_order_that_threads_give(mutate, pytester, config):
+    (pytester.path / "big.py").write_text(f"""
+import duckdb
+
+def big():
+    con = duckdb.connect({config})
+    con.execute("CREATE TABLE big AS SELECT i, i % 50000 AS k FROM range(1000000) t(i)")
+    return con
+""")
+    suite = """
+        from big import big
+
+        runs = []
+
+        def test_it():
+            con = big()
+            rows = con.execute("SELECT k FROM big WHERE i >= 0 GROUP BY k").fetchall()
+            assert len(rows) == 50000
+            runs.append(1)
+            assert len(runs) == 1 or rows[0][0] % 2 == 0
+            with open("orders.txt", "a") as file:
+                file.write(f"{hash(tuple(rows))}\\n")
+    """
+    orders = set()
+    for _ in range(4):
+        (pytester.path / "orders.txt").unlink(missing_ok=True)
+        found = mutate(suite)
+        assert found.verdicts(sql=BY_K) == {
+            "drop WHERE": "survived",
+            ">= -> >": "killed",  # without the row with 0, the first row is another
+            ">= -> =": "killed",
+        }
+        orders |= set((pytester.path / "orders.txt").read_text().split()[1:])
+    assert len(orders) == 1
+
+
+def test_a_test_that_needs_threads_is_left_out(mutate):
+    found = mutate("""
+        def test_sets(con):
+            con.execute("SET threads = 3")
+            assert con.execute("SELECT current_setting('threads')").fetchone() == (3,)
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+
+        def test_does_not_look(con):
+            con.execute("SET threads = 3")
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+    """)
+    assert found.left_out == {
+        "test_sets": "it does not pass a second time with nothing changed, on one DuckDB thread"
+    }
+    assert_killed(found)
+
+
+def test_threads_set_after_a_relation_was_made(mutate, pytester):
+    mutate("""
+        def test_it(con):
+            rows = con.sql("SELECT current_setting('threads') FROM v")
+            con.execute("PRAGMA threads = 3")
+            with open("log.txt", "a") as file:
+                file.write(f"{rows.fetchall()[0][0]} ")
+    """)
+    assert set((pytester.path / "log.txt").read_text().split()[1:]) == {"1"}
+
+
+@pytest.mark.parametrize("state", ["pass", "con.begin()", "abort(con)", "pending(con)"])
+def test_threads_are_put_back_and_the_suites_own_run_keeps_them(mutate, pytester, state):
+    (pytester.path / "kept.py").write_text("""
+import duckdb
+
+def threads(con):
+    return con.cursor().execute("SELECT current_setting('threads')").fetchone()[0]
+
+def abort(con):
+    con.begin()
+    try:
+        con.execute("SELECT 1 / 0, error('no')")
+    except duckdb.Error:
+        pass
+
+def pending(con):
+    con.execute("FROM range(1000000)").fetchone()
+
+shared = duckdb.connect(config={"threads": 5})
+other = duckdb.connect(config={"threads": 6})  # only ever used through cursors
+duckdb.execute("SET threads = 7")
+file = duckdb.connect("kept.db")
+file.execute("SET threads = 4")
+same = duckdb.connect("kept.db")
+same.execute("SELECT 1")
+read = duckdb.connect(config={"threads": 3})
+closed = duckdb.connect()
+closed.execute("SELECT 1")
+closed.close()
+ASKS = "SELECT current_setting('threads')"
+made = [read.sql(ASKS), duckdb.sql(ASKS)]  # nothing else is called to read them
+""")
+    conftest = (
+        CONFTEST
+        + f"""
+import kept
+from kept import abort, pending
+
+def now():
+    numbers = [r.fetchall()[0][0] for r in kept.made]
+    return numbers + [kept.threads(c) for c in (kept.shared, kept.other, kept.file)]
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtestloop(session):
+    con = kept.shared
+    {state}
+    try:
+        return (yield)
+    finally:
+        with open("after.txt", "w") as file:
+            file.write(str(now()))
+
+@pytest.fixture(autouse=True)
+def log():
+    yield
+    with open("log.txt", "a") as file:
+        file.write(str(now()) + "\\n")
+"""
+    )
+    mutate(
+        """
+        import duckdb
+        import kept
+
+        def test_it(con):
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+            assert kept.other.cursor().execute("SELECT 1").fetchall()
+            assert duckdb.execute("SELECT 1").fetchall()
+            duckdb.connect("kept.db").execute("SELECT 1")
+    """,
+        conftest=conftest,
+    )
+    lines = (pytester.path / "log.txt").read_text().splitlines()
+    assert lines[0] == "[3, 7, 5, 6, 4]"
+    assert set(lines[1:]) == {"[1, 1, 1, 1, 1]"}
+    assert (pytester.path / "after.txt").read_text() == "[3, 7, 5, 6, 4]"
+
+
 # --- names and lines --------------------------------------------------------------------
 
 

@@ -82,6 +82,8 @@ with `--duckmut` or `--duckmut-record`.
 - `judge.py`: reruns the tests. Before and after a query's mutants, its tests run with
   the original put in place of itself, so that a verdict is about the change and not
   about how it was made. Every fixture is torn down after each mutant.
+- `threads.py`: one DuckDB thread while tests are judged, also when they run with nothing
+  changed. The suite's own run and `--duckmut-record` keep the suite's setting.
 - `report.py`: the text and the JSON.
 - A mutant survives only if each test that read it passed, and is known to have read
   the change. In any doubt it is "not judged", with the reason.

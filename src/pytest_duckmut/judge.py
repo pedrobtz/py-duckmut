@@ -30,7 +30,7 @@ NOTICED = (KILLED, ERROR, TIMEOUT)
 PASSED = "passed"
 
 FAILS = "it does not pass with nothing changed"
-FAILS_AGAIN = "it does not pass a second time with nothing changed"
+FAILS_AGAIN = "it does not pass a second time with nothing changed, on one DuckDB thread"
 REWRITTEN = "it fails when duckmut only writes the same query in another way"
 NOT_AGAIN = "it did not run the query again, such as when a result is kept between tests"
 FIXTURE = "a fixture, setUp or tearDown failed"
@@ -119,7 +119,7 @@ class Judge:
 
     def run(self) -> Iterator[tuple[Recorded, Counter[str]]]:
         """Judge everything, and give each query and view with its verdicts when it is done."""
-        with self.quietly():
+        with self.quietly(), self.recorder.threads.only_one():
             tests = {test for r, _ in self.chosen for test in r.tests} - set(self.left_out)
             for test, outcome in self.rerun(tests, None).items():
                 if outcome.verdict != PASSED:
