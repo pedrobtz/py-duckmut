@@ -443,6 +443,16 @@ def test_a_view_that_may_be_read_unchanged_does_not_survive(mutate, body, reason
     assert reason in found.text
 
 
+def test_a_way_that_only_a_mutant_takes_is_watched_too(mutate):
+    found = mutate("""
+        def test_it(con):
+            if (1,) in con.execute("SELECT x FROM v").fetchall():
+                con.execute("SELECT 1")
+                con.sql("SELECT x FROM v").fetchall
+    """)
+    assert found.verdicts(view="main.v") == dict.fromkeys(OF_V, "not judged")
+
+
 def test_a_test_that_only_reads_the_view_unseen_counts_too(mutate):
     found = mutate("""
         def test_seen(con):
