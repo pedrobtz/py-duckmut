@@ -7,15 +7,14 @@ Constraints are read from the catalog, never rows from a table.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
-from typing import NamedTuple
-
-import duckdb
+from collections.abc import Callable, Collection, Iterable, Iterator
+from typing import Any, NamedTuple
 
 from pytest_duckmut.tree import Path_, get
 
 Table = tuple[str, str, str]  # database, schema, name; in lower case, as all names here
 Columns = dict[str, bool]  # each column, and whether it is never NULL
+Ask = Callable[[str], list[tuple[Any, ...]]]  # runs a query on the catalog
 
 
 class ForeignKey(NamedTuple):
@@ -35,24 +34,24 @@ UNKNOWN = Found(None, "", False)
 class Schema:
     """The tables and views of a connection, with their declared constraints."""
 
-    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+    def __init__(self, ask: Ask) -> None:
         self.tables: dict[Table, Columns] = {}
         self.foreign_keys: dict[Table, list[ForeignKey]] = {}
         # `=` can give NULL for a value of these types that is not NULL itself, such as
         # the JSON 'null' or a UNION that holds a NULL.
         unsure = set()
-        for *table, column, kind in con.execute(
+        for *table, column, kind in ask(
             "SELECT lower(database_name), lower(schema_name), lower(table_name),"
             " lower(column_name), data_type FROM duckdb_columns() WHERE NOT internal"
-        ).fetchall():
+        ):
             self.tables.setdefault(tuple(table), {})[column] = False
             if kind.startswith(("JSON", "VARIANT", "UNION")):
                 unsure.add((*table, column))
-        for *table, kind, columns, target, targets in con.execute(
+        for *table, kind, columns, target, targets in ask(
             "SELECT lower(database_name), lower(schema_name), lower(table_name), constraint_type,"
             " constraint_column_names, lower(referenced_table), referenced_column_names"
             " FROM duckdb_constraints() WHERE constraint_type IN ('NOT NULL', 'FOREIGN KEY')"
-        ).fetchall():
+        ):
             columns = [c.lower() for c in columns]
             if kind == "FOREIGN KEY":
                 pairs = frozenset(zip(columns, (t.lower() for t in targets), strict=True))
@@ -60,8 +59,16 @@ class Schema:
                 self.foreign_keys.setdefault(tuple(table), []).append(key)
             elif (*table, columns[0]) not in unsure:
                 self.tables[tuple(table)][columns[0]] = True
-        here = con.execute("SELECT lower(current_database()), lower(current_schema())").fetchone()
-        self.searched = (here, ("temp", "main"))
+        ((*here,),) = ask("SELECT lower(current_database()), lower(current_schema())")
+        self.searched = (tuple(here), ("temp", "main"))
+
+    def part(self, names: Collection[str], home: tuple[str, str] | None = None) -> Schema:
+        """Only the tables with these names, as a view in the schema `home` sees them."""
+        new = Schema.__new__(Schema)
+        new.tables = {t: columns for t, columns in self.tables.items() if t[2] in names}
+        new.foreign_keys = {t: keys for t, keys in self.foreign_keys.items() if t[2] in names}
+        new.searched = (home or self.searched[0], self.searched[1])
+        return new
 
     def find(self, path: list[str]) -> Table | None:
         """The table or view that a name in a query means, if only one can be meant."""

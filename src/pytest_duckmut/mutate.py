@@ -22,6 +22,7 @@ from typing import Any
 
 import duckdb
 
+from pytest_duckmut.columns import Schema
 from pytest_duckmut.rules import Rules
 from pytest_duckmut.tree import (
     ROOT,
@@ -346,14 +347,17 @@ def mutants(
     *,
     off: Collection[str] = OFF_BY_DEFAULT,
     rules: bool = True,
+    schema: Schema | None = None,
 ) -> list[Mutant]:
     """The mutants of one SELECT, in a fixed order, without repeats.
 
-    The rules use the constraints of the tables that `con` has. A table it does
-    not have only means that more mutants are kept.
+    The rules use the constraints of the tables in `schema`, or else of those that
+    `con` has. A table it does not have only means that more mutants are kept.
     """
     tree = parse(con, sql)
-    known = Rules(con, tree) if rules else None
+    if rules and schema is None:
+        schema = Schema(lambda query: con.execute(query).fetchall())
+    known = Rules(tree, schema) if rules else None
     original = unparse(con, tree)
     text = sql.encode()
     found: dict[str, Mutant] = {}

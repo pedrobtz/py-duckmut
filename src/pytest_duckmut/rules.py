@@ -7,15 +7,13 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-import duckdb
-
 from pytest_duckmut.columns import UNKNOWN, Found, Resolver, Schema
 from pytest_duckmut.tree import Path_, get, ignores_duplicates, only_truth_matters
 
 
 class Rules:
-    def __init__(self, con: duckdb.DuckDBPyConnection, tree: dict) -> None:
-        self.tree, self.schema = tree, Schema(con)
+    def __init__(self, tree: dict, schema: Schema) -> None:
+        self.tree, self.schema = tree, schema
         self.resolver = Resolver(tree, self.schema)
 
     def refuse(self, path: Path_, operator: str, new: dict) -> bool:

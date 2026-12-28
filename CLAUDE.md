@@ -16,7 +16,8 @@ Don't copy its text here.
 
 ## Current state
 
-Scaffolded 2026-12-28. The plugin has no code, and no pytest entry point.
+Scaffolded 2026-12-28. The plugin can list a suite's mutants (Stages 1 and 2),
+and does not run them yet.
 Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
 `layer_a/results/`. The plugin is now built in Stages 1 to 8 of the
@@ -31,6 +32,7 @@ uv run pytest            # tests
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv build                 # sdist and wheel into dist/
+uv run pytest --duckmut-record --duckmut-json out.json   # what a suite's tests read
 uv run python -m pytest_duckmut.mutate q.sql --schema s.sql   # list a query's mutants
 uv run python -m layer_a.run dbt tpch        # judge them; --check compares instead
 uv run python -m layer_a.report --seed 20261230   # report.md, and new sample-*.md
@@ -59,6 +61,18 @@ so on 3.10 those tests are skipped.
 - `optimised_plan`: runs with statistics propagation off, or the plan, and so
   the equivalence filter, depends on the rows in the tables.
 
+`plugin.py` has the options and hooks. It imports DuckDB and `record.py` only when
+asked to record.
+
+- `record.py`: during a test it only notes each query's text and the catalog as
+  that connection sees it. Views are resolved and mutants listed after the last test.
+- `calls.py`: the wrapper around each of DuckDB's functions. It calls the original
+  from a line that has the caller's variables, for `SELECT * FROM df`. Every name in
+  it is odd on purpose, since DuckDB can take a Python variable for a table.
+- Never call `get_table_names()` or `execute()` on a test's connection while
+  recording: the first can abort its transaction, the second drops the result being
+  read. `Recorder.catalog` says when reading the catalog there is safe.
+
 `layer_a/` is the experiment, and is not part of the published package. Its
 committed results are evidence: never edit or regenerate them.
 
@@ -79,7 +93,7 @@ A query set is a module whose `load()` returns `queries.Query` objects, listed i
 
 ## Invariants that are easy to break
 
-Fixed by the design, before any code:
+Fixed by the design:
 
 - Off means off: without its option, the plugin leaves DuckDB's methods
   untouched.

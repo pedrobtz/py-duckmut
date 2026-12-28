@@ -90,6 +90,30 @@ def location(tree: dict, new: dict, path: Path_) -> int:
     return 0
 
 
+def tables(tree: dict) -> Iterator[tuple[str, ...]]:
+    """Each table or view that a query names, with its schema if given, but no CTE."""
+    for path, node in walk(tree):
+        if node.get("type") == "BASE_TABLE":
+            name = node["qualified_name"]["path"]
+            if len(name) > 1 or not means_cte(tree, path, name[0]):
+                yield tuple(name)
+
+
+def means_cte(tree: dict, path: Path_, name: str) -> bool:
+    for end in range(len(path) - 1, 0, -1):
+        node = get(tree, path[:end])
+        if not isinstance(node, dict) or "cte_map" not in node:
+            continue
+        ctes = node["cte_map"]["map"]
+        # Inside a CTE only those before it exist, and itself if it is recursive.
+        inside = path[end + 2] if path[end] == "cte_map" else len(ctes)
+        for i, cte in enumerate(ctes[: inside + 1]):
+            recursive = cte["value"]["query_node"]["type"] == "RECURSIVE_CTE_NODE"
+            if cte["key"].lower() == name.lower() and (i < inside or recursive):
+                return True
+    return False
+
+
 # --- where a node sits -----------------------------------------------------------------
 
 
