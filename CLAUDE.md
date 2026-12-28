@@ -19,12 +19,13 @@ Don't copy its text here.
 Scaffolded 2026-12-28. The plugin has no code, and no pytest entry point.
 **The work now is Stage 0** of the
 [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md).
-Its mutator, filters, run and report work, and the `tpch` and `dbt` query sets
-have been run. The `public` set is stopped (see `layer_a/results/notes.md`), and
-the labels and the verdict are still to do. It is the Layer A kill
+Its mutator, filters, run and report work, and the three query sets, `tpch`,
+`dbt` and `public`, have been run. The labels and the verdict are still to do;
+they are the maintainer's, not Claude's. It is the Layer A kill
 experiment on three query sets. Its exit criterion decides whether the
 project continues, so don't build plugin code before it passes. The
-maintainer still has to name their query set (§13, question 4).
+maintainer still has to name their query set (§13, question 4); `public`
+stands in for it.
 
 ## Commands
 
@@ -36,7 +37,7 @@ uv run ruff format .     # format
 uv build                 # sdist and wheel into dist/
 uv run python -m layer_a.mutate q.sql --schema s.sql   # list a query's mutants
 uv run python -m layer_a.run dbt tpch        # judge them; --check compares instead
-uv run python -m layer_a.report --seed 20261229   # report.md, and new sample-*.md
+uv run python -m layer_a.report --seed 20261230   # report.md, and new sample-*.md
 uv run python -m layer_a.dbt_set             # compare the dbt harness with dbt
 ```
 
@@ -61,6 +62,9 @@ A query set is a module whose `load()` returns `queries.Query` objects, listed i
   change order between runs, and so do verdicts.
 - `dbt_set.py`: reads a dbt target directory, named by `DUCKMUT_DBT_TARGET`. Its
   docstring has the pinned project and the steps that make the directory.
+- `public_set.py`: a pytest plugin, because that project's tests check rows in
+  Python. It is not in `run.SETS`; its docstring has the commands. A full run
+  takes four processes about a quarter of an hour.
 - `nullness.py`: tells the reader of a survivor which columns are `NOT NULL`. It
   must never decide a verdict or remove a mutant.
 - `tpch_tests.py`: written before any mutant was run. Don't tune it afterwards.

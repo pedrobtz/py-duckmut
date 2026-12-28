@@ -23,7 +23,8 @@ from layer_a.mutate import classify, mutants, parse, unparse
 from layer_a.nullness import columns_involved
 from layer_a.queries import Query, verdict
 
-# A set is a module whose load() returns its queries. Add one here.
+# A set is a module whose load() returns its queries. Add one here, unless its tests
+# need another program to run them, as those of public_set.py do.
 SETS = {"dbt": "layer_a.dbt_set", "tpch": "layer_a.tpch"}
 RESULTS = Path(__file__).parent / "results"
 WORKERS = 4
@@ -90,44 +91,47 @@ def run_one(set_: str, name: str) -> list[dict]:
     return run_query(load(set_)[name])
 
 
-def run_set(set_: str) -> tuple[str, str]:
-    """The text of the set's two result files."""
+def shared(query: Query) -> dict:
+    """What the rows of one query share."""
+    tests = [asdict(t) for t in query.tests]
+    return {"sql": query.sql, "schema": query.schema, "tests": tests}
+
+
+def run_set(set_: str) -> tuple[list[dict], dict[str, dict]]:
     queries = load(set_)
     with ProcessPoolExecutor(WORKERS) as pool:
         jobs = [pool.submit(run_one, set_, name) for name in queries]
         rows = [row for job in jobs for row in job.result()]
-    shared = {
-        q.name: {"sql": q.sql, "schema": q.schema, "tests": [asdict(t) for t in q.tests]}
-        for q in queries.values()
-    }
-    lines = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
-    return lines, json.dumps(shared, ensure_ascii=False, indent=1) + "\n"
+    return rows, {name: shared(q) for name, q in queries.items()}
+
+
+def finish(set_: str, rows: list[dict], queries: dict[str, dict], out: Path, check: bool) -> bool:
+    """Write the set's two files, or compare with them. False if they differ."""
+    counts = Counter(row["verdict"] for row in rows)
+    print(f"{set_}: {len(rows)} mutants, {dict(sorted(counts.items()))}")
+    paths = (out / f"{set_}.jsonl", out / f"{set_}.queries.json")
+    texts = (
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+        json.dumps(queries, ensure_ascii=False, indent=1) + "\n",
+    )
+    if check:
+        same = all(p.read_text("utf-8") == t for p, t in zip(paths, texts, strict=True))
+        print(f"{set_}: {'the same as' if same else 'DIFFERS FROM'} {out}")
+        return same
+    out.mkdir(parents=True, exist_ok=True)
+    for path, text in zip(paths, texts, strict=True):
+        path.write_text(text, "utf-8")
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="layer_a.run", description="Judge every mutant.")
     parser.add_argument("sets", nargs="+", choices=SETS)
-    parser.add_argument(
-        "--work", type=Path, default=Path("work"), help="where fetched projects are"
-    )
     parser.add_argument("--out", type=Path, default=RESULTS)
     parser.add_argument("--check", action="store_true", help="compare with --out, write nothing")
     args = parser.parse_args(argv)
-    differs = False
-    for set_ in args.sets:
-        texts = run_set(set_)
-        paths = (args.out / f"{set_}.jsonl", args.out / f"{set_}.queries.json")
-        counts = Counter(json.loads(line)["verdict"] for line in texts[0].splitlines())
-        print(f"{set_}: {counts.total()} mutants, {dict(sorted(counts.items()))}")
-        if args.check:
-            same = all(p.read_text("utf-8") == t for p, t in zip(paths, texts, strict=True))
-            print(f"{set_}: {'the same as' if same else 'DIFFERS FROM'} {args.out}")
-            differs |= not same
-            continue
-        args.out.mkdir(parents=True, exist_ok=True)
-        for path, text in zip(paths, texts, strict=True):
-            path.write_text(text, "utf-8")
-    return int(differs)
+    same = [finish(set_, *run_set(set_), args.out, args.check) for set_ in args.sets]
+    return int(not all(same))
 
 
 if __name__ == "__main__":

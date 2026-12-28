@@ -15,11 +15,20 @@ DuckDB 2.0.1, one thread, 1 GB and 5 seconds for each query of each test.
   at `fc34d3b` (MIT, see `dbt.LICENSE`), and its 42 unit tests. dbt compiled them once, on
   empty parent tables; the mutants run on the SQL, fixtures and expected rows it wrote.
   `layer_a/dbt_set.py` has the exact versions and steps.
-- **`public`**: not in the numbers below. It is to stand in for the maintainer's own query
-  set. The project chosen, `pashri/sydney-bus-reliability` at `df45b8a` (MIT), fails all 50
-  of its tests on DuckDB 2.0.1 with nothing mutated: its views use `ST_Distance_Sphere`,
-  which now stops unless `geometry_always_xy` is set. Its tests and SQL were not edited to
-  get past that, so none of its mutants was run.
+- **`public`**: the 28 views of the public project
+  [`pashri/sydney-bus-reliability`](https://github.com/pashri/sydney-bus-reliability) at
+  `df45b8a` (MIT, see `public.LICENSE`), and its 50 pytest tests in
+  `tests/analysis/test_marts_sql.py` and `test_marts.py`. **It stands in for the maintainer's
+  own query set.** The tests run as they are, by pytest, with the mutated view in a copy of
+  `marts.sql`. A view is judged by the tests whose queries reach it, directly or through
+  other views. `layer_a/public_set.py` has the steps.
+
+### A setting for `public`
+
+The project was written for DuckDB 1.x. With nothing changed, all 50 of its tests fail on
+2.0.1, because `ST_Distance_Sphere` stops unless `geometry_always_xy` is set. The harness sets
+it to `false` on each connection the tests open, which restores the behaviour before 2.0. With
+that, all 50 pass and none is left out. The project's tests and SQL are not edited.
 
 ### Agreement with dbt
 
@@ -39,11 +48,17 @@ a left join to an inner join in `stg_retail_lines`, and a cast that fails in `st
 - Whether dropping an `ORDER BY` key is noticed depends on the order in which DuckDB happens
   to return the rows. That order is stable with one thread, not with two, and may change with
   the DuckDB version.
-- The `dbt` project is one person's, with unusually careful unit tests. A typical project may
-  have more survivors.
 - Only the unit tests of `dbt` are run. Its data tests (`not_null`, `unique` and others) run
   on real data, which is not here, so a mutant that only they would notice survives.
 - A `dbt` unit test checks only the columns its author listed, as dbt does.
+- `public` declares no column `NOT NULL`, so none is known to be, although some never hold a
+  `NULL` in the tests' tables.
+- Views of `public` read each other, so a mutant of an early view is judged by up to 37 tests,
+  most of them written for a later view. A test that fails with a Python error such as
+  `KeyError`, on rows it did not expect, counts as killing.
+- The tests of `public` run in the time zone of the machine. Whether a verdict differs in
+  another zone was not checked.
+- `dbt` and `public` are each one person's project. Neither says much about others.
 - "Known `NOT NULL`" in the sample comes from the DDL in `tpch` and from dbt's `not_null`
   tests in `dbt`. The second is a check on real data, not a constraint, and a fixture may
   still leave the column `NULL`. "Computed" means only that the column was not followed further.
@@ -62,29 +77,31 @@ a left join to an inner join in `stg_retail_lines`, and a cast that fails in `st
 | set | total | invalid | trivially equivalent | killed | killed by error only | timed out | survived |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | dbt | 579 | 21 | 0 | 228 | 0 | 0 | 330 |
+| public | 704 | 0 | 12 | 255 | 1 | 0 | 436 |
 | tpch | 673 | 25 | 0 | 374 | 0 | 0 | 274 |
-| **all** | 1252 | 46 | 0 | 602 | 0 | 0 | 604 |
+| **all** | 1956 | 46 | 12 | 857 | 1 | 0 | 1040 |
 
 ## By operator
 
 | family | operator | total | invalid | trivially equivalent | killed | killed by error only | timed out | survived |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| clause | aggregate | 85 | 0 | 0 | 50 | 0 | 0 | 35 |
-| clause | distinct_add | 72 | 0 | 0 | 0 | 0 | 0 | 72 |
-| clause | distinct_drop | 2 | 0 | 0 | 1 | 0 | 0 | 1 |
-| clause | filter_drop | 184 | 1 | 0 | 140 | 0 | 0 | 43 |
+| clause | aggregate | 151 | 0 | 0 | 79 | 0 | 0 | 72 |
+| clause | distinct_add | 115 | 0 | 0 | 2 | 0 | 0 | 113 |
+| clause | distinct_drop | 6 | 0 | 0 | 5 | 0 | 0 | 1 |
+| clause | filter_drop | 297 | 1 | 0 | 201 | 0 | 0 | 95 |
 | clause | group_drop | 39 | 39 | 0 | 0 | 0 | 0 | 0 |
-| clause | join_type | 60 | 0 | 0 | 22 | 0 | 0 | 38 |
+| clause | join_type | 174 | 0 | 9 | 38 | 0 | 0 | 127 |
 | clause | order_drop | 32 | 0 | 0 | 10 | 0 | 0 | 22 |
-| null | coalesce_drop | 7 | 0 | 0 | 4 | 0 | 0 | 3 |
-| null | is_null | 15 | 0 | 0 | 15 | 0 | 0 | 0 |
-| null | null_as_value | 161 | 0 | 0 | 0 | 0 | 0 | 161 |
-| operator | arithmetic | 58 | 0 | 0 | 48 | 0 | 0 | 10 |
-| operator | between | 14 | 0 | 0 | 4 | 0 | 0 | 10 |
-| operator | comparison | 456 | 5 | 0 | 248 | 0 | 0 | 203 |
+| clause | set_operation | 12 | 0 | 0 | 11 | 0 | 0 | 1 |
+| null | coalesce_drop | 25 | 0 | 0 | 9 | 0 | 0 | 16 |
+| null | is_null | 21 | 0 | 0 | 21 | 0 | 0 | 0 |
+| null | null_as_value | 233 | 0 | 0 | 0 | 0 | 0 | 233 |
+| operator | arithmetic | 71 | 0 | 0 | 56 | 1 | 0 | 14 |
+| operator | between | 28 | 0 | 0 | 11 | 0 | 0 | 17 |
+| operator | comparison | 658 | 5 | 3 | 333 | 0 | 0 | 317 |
 | operator | like | 10 | 0 | 0 | 8 | 0 | 0 | 2 |
-| operator | logic | 57 | 1 | 0 | 52 | 0 | 0 | 4 |
-| **all** |  | 1252 | 46 | 0 | 602 | 0 | 0 | 604 |
+| operator | logic | 84 | 1 | 0 | 73 | 0 | 0 | 10 |
+| **all** |  | 1956 | 46 | 12 | 857 | 1 | 0 | 1040 |
 
 ## `dbt` by operator
 
@@ -125,6 +142,59 @@ a left join to an inner join in `stg_retail_lines`, and a cast that fails in `st
 | stg_retail_lines | 36 | 0 | 0 | 18 | 0 | 0 | 18 |
 | stg_weather_daily | 22 | 0 | 0 | 9 | 0 | 0 | 13 |
 | **all** | 579 | 21 | 0 | 228 | 0 | 0 | 330 |
+
+## `public` by operator
+
+| operator | total | invalid | trivially equivalent | killed | killed by error only | timed out | survived |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| aggregate | 66 | 0 | 0 | 29 | 0 | 0 | 37 |
+| arithmetic | 13 | 0 | 0 | 8 | 1 | 0 | 4 |
+| between | 14 | 0 | 0 | 7 | 0 | 0 | 7 |
+| coalesce_drop | 18 | 0 | 0 | 5 | 0 | 0 | 13 |
+| comparison | 202 | 0 | 3 | 85 | 0 | 0 | 114 |
+| distinct_add | 43 | 0 | 0 | 2 | 0 | 0 | 41 |
+| distinct_drop | 4 | 0 | 0 | 4 | 0 | 0 | 0 |
+| filter_drop | 113 | 0 | 0 | 61 | 0 | 0 | 52 |
+| is_null | 6 | 0 | 0 | 6 | 0 | 0 | 0 |
+| join_type | 114 | 0 | 9 | 16 | 0 | 0 | 89 |
+| logic | 27 | 0 | 0 | 21 | 0 | 0 | 6 |
+| null_as_value | 72 | 0 | 0 | 0 | 0 | 0 | 72 |
+| set_operation | 12 | 0 | 0 | 11 | 0 | 0 | 1 |
+| **all** | 704 | 0 | 12 | 255 | 1 | 0 | 436 |
+
+## `public` by query
+
+| query | total | invalid | trivially equivalent | killed | killed by error only | timed out | survived |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| active_service | 61 | 0 | 0 | 21 | 0 | 0 | 40 |
+| calendar_exclusion | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| call_observation | 40 | 0 | 0 | 18 | 1 | 0 | 21 |
+| coverage | 22 | 0 | 3 | 7 | 0 | 0 | 12 |
+| dim_route | 4 | 0 | 1 | 1 | 0 | 0 | 2 |
+| dim_stop | 4 | 0 | 1 | 0 | 0 | 0 | 3 |
+| dim_trip | 4 | 0 | 1 | 0 | 0 | 0 | 3 |
+| headway | 20 | 0 | 1 | 10 | 0 | 0 | 9 |
+| mart_stop_hour | 95 | 0 | 0 | 41 | 0 | 0 | 54 |
+| mart_trip | 55 | 0 | 0 | 19 | 0 | 0 | 36 |
+| ordinary_route | 7 | 0 | 0 | 4 | 0 | 0 | 3 |
+| period | 9 | 0 | 0 | 4 | 0 | 0 | 5 |
+| route_clockface | 31 | 0 | 2 | 9 | 0 | 0 | 20 |
+| route_context | 116 | 0 | 0 | 22 | 0 | 0 | 94 |
+| route_league | 61 | 0 | 1 | 22 | 0 | 0 | 38 |
+| scheduled_call | 24 | 0 | 0 | 10 | 0 | 0 | 14 |
+| scheduled_trip | 34 | 0 | 1 | 10 | 0 | 0 | 23 |
+| school_route | 5 | 0 | 0 | 3 | 0 | 0 | 2 |
+| school_trip | 2 | 0 | 0 | 1 | 0 | 0 | 1 |
+| service_day | 32 | 0 | 0 | 22 | 0 | 0 | 10 |
+| snapshot | 3 | 0 | 0 | 1 | 0 | 0 | 2 |
+| stop_catchment | 33 | 0 | 0 | 11 | 0 | 0 | 22 |
+| stop_context | 4 | 0 | 0 | 0 | 0 | 0 | 4 |
+| stop_frequency | 5 | 0 | 1 | 1 | 0 | 0 | 3 |
+| stop_geography | 6 | 0 | 0 | 3 | 0 | 0 | 3 |
+| stop_geography_stale | 12 | 0 | 0 | 5 | 0 | 0 | 7 |
+| stop_meshblock | 6 | 0 | 0 | 3 | 0 | 0 | 3 |
+| term_weekday | 8 | 0 | 0 | 7 | 0 | 0 | 1 |
+| **all** | 704 | 0 | 12 | 255 | 1 | 0 | 436 |
 
 ## `tpch` by operator
 
@@ -174,4 +244,4 @@ a left join to an inner join in `stg_retail_lines`, and a cast that fails in `st
 
 ## The sample
 
-The `sample-*.md` files hold 50 of the 604 survivors, drawn with seed 20261229: 25 from `dbt`, 25 from `tpch`. It is spread evenly over the sets, and in each over queries and operators, so a share counted in it is not the share among all survivors.
+The `sample-*.md` files hold 50 of the 1040 survivors, drawn with seed 20261230: 16 from `dbt`, 17 from `public`, 17 from `tpch`. It is spread evenly over the sets, and in each over queries and operators, so a share counted in it is not the share among all survivors.
