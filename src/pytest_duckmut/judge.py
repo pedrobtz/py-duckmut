@@ -155,7 +155,7 @@ class Judge:
                 reasons = list(unsure.values()) or [NO_TESTS]
                 found[mutant.name] = Outcome(NOT_JUDGED, reasons[0])
             else:
-                outcome = self.try_(tests, put(mutant.sql), check.failed)
+                outcome = self.try_(tests, put(mutant.sql), check.may_not_bind)
                 if outcome.verdict == SURVIVED and unsure:
                     outcome = Outcome(NOT_JUDGED, next(iter(unsure.values())))
                 found[mutant.name] = outcome

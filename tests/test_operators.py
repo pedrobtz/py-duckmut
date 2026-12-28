@@ -2,19 +2,24 @@
 
 import subprocess
 import sys
+from functools import partial
 
 import pytest
 from conftest import CORPUS
 
-from layer_a.queries import every_mutant
 from pytest_duckmut.mutate import OPERATORS, changed_trees, mutants
 from pytest_duckmut.tree import get, parse, replaced, walk
+
+everything = partial(mutants, off=(), rules=False)
 
 N = None
 A_LEFT_B = "SELECT a.x, b.z FROM a LEFT JOIN b ON a.x = b.x"
 UNION_ALL = "SELECT x FROM a UNION ALL SELECT x FROM b"
 CHAIN = "SELECT x FROM a UNION ALL SELECT x FROM b UNION ALL SELECT 9"
 AND = "SELECT x FROM a WHERE x > 1 AND y IS NOT NULL"
+FRAME = "SELECT sum(x) OVER (ORDER BY x ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM a"
+RANK = "SELECT x, rank() OVER (ORDER BY x) FROM a"
+QUALIFY = "SELECT x FROM a QUALIFY count(*) OVER (PARTITION BY x) > 1"
 TWO_KEYS = "SELECT count(*) FROM (VALUES (1, 1), (1, 2)) t(p, q) GROUP BY p, q"
 
 # operator, change, query, its rows, the mutant's rows
@@ -92,6 +97,45 @@ CASES = [
      [(2,), (2,)], [(2,), (2,), (3,)]),
     ("coalesce_drop", "COALESCE(x, ...) -> x", "SELECT coalesce(y, 0) FROM a WHERE x = 3",
      [(0,)], [(N,)]),
+    ("frame_mode", "RANGE -> ROWS", "SELECT sum(x) OVER (ORDER BY x) FROM a",
+     [(1,), (5,), (5,), (8,)], [(1,), (3,), (5,), (8,)]),
+    ("frame_mode", "ROWS -> RANGE", FRAME, [(1,), (3,), (4,), (5,)], [(1,), (5,), (5,), (7,)]),
+    ("frame_bound", "frame bound 1 -> 2", FRAME,
+     [(1,), (3,), (4,), (5,)], [(1,), (3,), (5,), (7,)]),
+    ("frame_bound", "frame bound 1 -> 0", FRAME,
+     [(1,), (3,), (4,), (5,)], [(1,), (2,), (2,), (3,)]),
+    ("partition_drop", "drop PARTITION BY key 1", "SELECT x, count(*) OVER (PARTITION BY x) FROM a",
+     [(1, 1), (2, 2), (2, 2), (3, 1)], [(1, 4), (2, 4), (2, 4), (3, 4)]),
+    ("lag_lead", "lag() -> lead()", "SELECT x, lag(x) OVER (ORDER BY x) FROM a",
+     [(1, N), (2, 1), (2, 2), (3, 2)], [(1, 2), (2, 2), (2, 3), (3, N)]),
+    ("ranking", "rank() -> dense_rank()", RANK,
+     [(1, 1), (2, 2), (2, 2), (3, 4)], [(1, 1), (2, 2), (2, 2), (3, 3)]),
+    ("ranking", "rank() -> row_number()", RANK,
+     [(1, 1), (2, 2), (2, 2), (3, 4)], [(1, 1), (2, 2), (2, 3), (3, 4)]),
+    ("qualify_drop", "drop QUALIFY", QUALIFY, [(2,), (2,)], [(1,), (2,), (2,), (3,)]),
+    ("qualify_drop", "drop QUALIFY condition 1 of 2", f"{QUALIFY} AND x < 3",
+     [(2,), (2,)], [(1,), (2,), (2,)]),
+    ("qualify_drop", "drop QUALIFY condition 1 of 2",
+     "SELECT x FROM a WHERE x > 1 QUALIFY row_number() OVER (ORDER BY x) < 2 AND y > 0",
+     [(2,)], [(2,), (2,)]),
+    ("qualify_drop", "drop QUALIFY condition 1 of 2",
+     "SELECT x FROM a GROUP BY x QUALIFY row_number() OVER (ORDER BY x) < 3 AND x > 1",
+     [(2,)], [(2,), (3,)]),
+    ("asof_reverse", "ASOF >= -> <=", "SELECT a.x, b.x FROM a ASOF JOIN b ON a.x >= b.x",
+     [(2, 2), (2, 2), (3, 2)], [(1, 2), (2, 2), (2, 2), (3, 4)]),
+    ("asof_reverse", "ASOF < -> >",
+     "SELECT a.x, b.x FROM a ASOF JOIN b ON a.x * 0 = b.x * 0 AND a.x < b.x",
+     [(1, 2), (2, 4), (2, 4), (3, 4)], [(3, 2)]),
+    ("constant", "1 -> 2", "SELECT x FROM a WHERE x > 1", [(2,), (2,), (3,)], [(3,)]),
+    ("constant", "2 -> 1", "SELECT x FROM a WHERE 2 > x", [(1,)], []),
+    ("constant", "2 -> 1", "SELECT x FROM a WHERE x >= 2",
+     [(2,), (2,), (3,)], [(1,), (2,), (2,), (3,)]),
+    ("constant", "2 -> 1", "SELECT x FROM a WHERE x BETWEEN 2 AND x",
+     [(2,), (2,), (3,)], [(1,), (2,), (2,), (3,)]),
+    ("constant", "3 -> 4", "SELECT x * 3 FROM a WHERE x IS NOT DISTINCT FROM 1::INTEGER",
+     [(3,)], [(4,)]),
+    ("constant", "1 -> 2", "SELECT x FROM a ORDER BY x LIMIT 1", [(1,)], [(1,), (2,)]),
+    ("constant", "1 -> 2", "SELECT x FROM a WHERE x IN (1, y)", [(1,)], [(2,), (2,)]),
 ]  # fmt: skip
 
 
@@ -103,7 +147,7 @@ def rows(con, sql):
     ("operator", "change", "sql", "before", "after"), CASES, ids=[f"{c[0]}: {c[1]}" for c in CASES]
 )
 def test_the_mutant_gives_the_worked_out_rows(con, operator, change, sql, before, after):
-    found = [m for m in every_mutant(con, sql) if (m.operator, m.change) == (operator, change)]
+    found = [m for m in everything(con, sql) if (m.operator, m.change) == (operator, change)]
     assert len(found) == 1
     assert rows(con, sql) == sorted(before, key=repr)
     assert rows(con, found[0].sql) == sorted(after, key=repr)
@@ -128,13 +172,35 @@ REFUSALS = [
     ("like", "SELECT z FROM b WHERE z LIKE z"),
     ("join_type", "SELECT * FROM a CROSS JOIN b"),
     ("set_operation", "SELECT x FROM a UNION BY NAME SELECT x FROM b"),
+    ("frame_mode", "SELECT rank() OVER (ORDER BY x) FROM a"),  # has no use for a frame
+    ("frame_mode", "SELECT sum(x) OVER (PARTITION BY y) FROM a"),
+    ("frame_mode", "SELECT sum(x) OVER (ORDER BY x, y ROWS 1 PRECEDING) FROM a"),  # invalid
+    ("frame_bound", "SELECT lag(x) OVER (ORDER BY x ROWS 1 PRECEDING) FROM a"),
+    ("asof_reverse", "SELECT * FROM a JOIN b ON a.x >= b.x"),
+    ("asof_reverse", "SELECT * FROM a ASOF JOIN b USING (x) WHERE a.x > 1"),
+    # Its `= -> >=` is always true, so it drops the condition already.
+    ("qualify_drop", "SELECT x FROM a QUALIFY row_number() OVER (ORDER BY y) = 1"),
+    ("constant", "SELECT DISTINCT ON (1) x, count(*) FROM a GROUP BY 1 ORDER BY 1"),
+    ("constant", "SELECT rank() OVER (PARTITION BY 1 ORDER BY 1) FROM a"),
+    ("constant", "SELECT sum(x) OVER (ORDER BY x ROWS 1 PRECEDING) FROM a"),  # frame_bound
+    ("constant", "SELECT x::DECIMAL(9, 2) FROM a, (VALUES (1, 2)) v"),
+    ("constant", "SELECT count(1) FROM a"),
+    ("constant", "SELECT x FROM a WHERE EXISTS (SELECT 1 FROM b LIMIT 1)"),
+    ("constant", "SELECT 1.5, '1', DATE '2020-01-01'"),
 ]
 
 
 @pytest.mark.parametrize(("operator", "sql"), REFUSALS)
 def test_an_operator_refuses(con, operator, sql):
     con.execute(sql)  # the query itself is valid
-    assert operator not in {m.operator for m in every_mutant(con, sql)}
+    assert operator not in {m.operator for m in everything(con, sql)}
+
+
+@pytest.mark.parametrize(("asked", "names"), [("= 1", ["rank"]), ("<= 2", ["rank", "dense_rank"])])
+def test_the_two_ranks_are_one_mutant_if_only_the_first_is_asked(con, asked, names):
+    sql = f"SELECT x FROM a QUALIFY row_number() OVER (ORDER BY x) {asked}"
+    changes = [m.change for m in everything(con, sql) if m.operator == "ranking"]
+    assert changes == [f"row_number() -> {name}()" for name in names]
 
 
 # --- rules: equivalent by the query and the declared constraints ---------------------------
@@ -158,6 +224,12 @@ TO_INNER = "LEFT JOIN -> INNER JOIN"
 A_OR_B = "SELECT x FROM a UNION SELECT x FROM b"
 THREE = f"{A_OR_B} UNION SELECT 1"
 UP = "SELECT c.id, p.n FROM child c LEFT JOIN parent p"
+INNER_UP = "SELECT c.id, p.id FROM child c JOIN parent p"
+TO_LEFT, TO_RIGHT = "INNER JOIN -> LEFT JOIN", "INNER JOIN -> RIGHT JOIN"
+TO_ROWS, DENSE = "RANGE -> ROWS", "rank() -> dense_rank()"
+BY_ID = "SELECT id, sum(1) OVER (ORDER BY id) FROM parent"
+AROUND = "SELECT first_value(x) OVER (ORDER BY x ROWS BETWEEN 1 PRECEDING AND 3 FOLLOWING) FROM a"
+RANKED = "SELECT x, rank() OVER (ORDER BY x) AS r FROM a"
 
 # Change, a query it cannot change, that query's rows.
 REFUSED = {
@@ -184,6 +256,47 @@ REFUSED = {
         ("UNION ALL -> UNION", f"({UNION_ALL}) EXCEPT SELECT 1", [(2,), (3,), (4,)]),
     "a foreign key": (TO_INNER, f"{UP} ON c.up = p.id", [(7, 10), (8, N)]),
     "a foreign key, the other way round": (TO_INNER, f"{UP} ON p.id = c.up", [(7, 10), (8, N)]),
+    "INNER to LEFT with a foreign key": (TO_LEFT, f"{INNER_UP} ON c.up = p.id", [(7, 1), (8, 2)]),
+    "INNER to RIGHT with one on the right":
+        (TO_RIGHT, "SELECT c.id, p.id FROM parent p JOIN child c ON c.up = p.id",
+         [(7, 1), (8, 2)]),
+    "RIGHT to INNER with one on the right":
+        ("RIGHT JOIN -> INNER JOIN", "SELECT c.id FROM parent p RIGHT JOIN child c ON c.up = p.id",
+         [(7,), (8,)]),
+    "INNER to LEFT under a WHERE":
+        (TO_LEFT, f"{INNER_UP} ON c.up = p.id WHERE p.n IS NULL", [(8, 2)]),
+    "INNER to LEFT before another join":
+        (TO_LEFT, f"{INNER_UP} ON c.up = p.id SEMI JOIN a ON a.x = p.id AND a.y = 10", [(7, 1)]),
+    "ORDER BY a key": (TO_ROWS, BY_ID, [(1, 1), (2, 2), (3, 3)]),
+    "ORDER BY and PARTITION BY the keys of a GROUP BY":
+        (TO_ROWS, "SELECT x, sum(count(*)) OVER (PARTITION BY y ORDER BY x) FROM a GROUP BY x, y",
+         [(1, 1), (2, 2), (3, 1)]),
+    "the first row of the partition":
+        (TO_ROWS, "SELECT first_value(x) OVER (ORDER BY x) FROM a", [(1,)] * 4),
+    "the last row of the partition":
+        (TO_ROWS, "SELECT last_value(x) OVER (ORDER BY x RANGE BETWEEN CURRENT ROW AND "
+         "UNBOUNDED FOLLOWING) FROM a", [(3,)] * 4),
+    "the end of a frame for its first row": ("frame bound 3 -> 2", AROUND, [(1,), (1,), (2,), (2,)]),
+    "a key that another one decides":
+        ("drop PARTITION BY key 2", "SELECT p.id, count(*) OVER (PARTITION BY p.id, p.n) "
+         "FROM parent p JOIN child c ON c.id > p.id", [(i, 2) for i in (1, 1, 2, 2, 3, 3)]),
+    "a key given twice":
+        ("drop PARTITION BY key 1", "SELECT x, sum(1) OVER (PARTITION BY x, x) FROM a",
+         [(1, 1), (2, 2), (2, 2), (3, 1)]),
+    "rank 1": (DENSE, "SELECT x FROM a QUALIFY rank() OVER (ORDER BY x DESC) = 1", [(3,)]),
+    "rank 1, from the other side":
+        (DENSE, "SELECT x, 2 <= rank() OVER (ORDER BY x) FROM a WHERE x < 3",
+         [(1, False), (2, True), (2, True)]),
+    "rank 1 of a subquery": (DENSE, f"SELECT x FROM ({RANKED}) WHERE r = 1", [(1,)]),
+    "rank 1 of a CTE": (DENSE, f"WITH t AS ({RANKED}) SELECT x FROM t WHERE t.r > 1",
+        [(2,), (2,), (3,)]),
+    "a rank without ORDER BY":
+        (DENSE, "SELECT x, rank() OVER (PARTITION BY x) FROM a",
+         [(1, 1), (2, 1), (2, 1), (3, 1)]),
+    "a rank without ties":
+        ("rank() -> row_number()", "SELECT rank() OVER (ORDER BY id) FROM parent",
+         [(1,), (2,), (3,)]),
+    "a default that is never used": ("0 -> 1", "SELECT coalesce(id, 0) FROM child", [(7,), (8,)]),
 }  # fmt: skip
 
 # Change, a near twin of one of those, its rows, the mutant's rows.
@@ -239,6 +352,60 @@ KEPT = {
         (TO_INNER, "SELECT q.id, p.id FROM parent q FULL JOIN child c ON c.id = q.id "
          "LEFT JOIN parent p ON c.up = p.id",
          [(1, N), (2, N), (3, N), (N, 1), (N, 2)], [(N, 1), (N, 2)]),
+    "INNER to LEFT with a key that can be NULL":
+        (TO_LEFT, f"{INNER_UP} ON c.maybe = p.id", [(8, 2)], [(7, N), (8, 2)]),
+    "INNER to RIGHT with the key on the left":
+        (TO_RIGHT, f"{INNER_UP} ON c.up = p.id", [(7, 1), (8, 2)], [(7, 1), (8, 2), (N, 3)]),
+    "INNER to FULL":
+        ("INNER JOIN -> FULL JOIN", f"{INNER_UP} ON c.up = p.id",
+         [(7, 1), (8, 2)], [(7, 1), (8, 2), (N, 3)]),
+    "INNER to LEFT where an earlier join drops parents":
+        (TO_LEFT, "SELECT c.id, p.id FROM child c JOIN (parent p SEMI JOIN a ON a.y = p.n) "
+         "ON c.up = p.id", [(7, 1)], [(7, 1), (8, N)]),
+    "ORDER BY a key after a join":
+        (TO_ROWS, "SELECT sum(1) OVER (ORDER BY p.id) FROM parent p JOIN child c ON c.id > p.id",
+         [(2,), (2,), (4,), (4,), (6,), (6,)], [(1,), (2,), (3,), (4,), (5,), (6,)]),
+    "ORDER BY something else than the keys of a GROUP BY":
+        (TO_ROWS, "SELECT sum(1) OVER (ORDER BY y IS NULL) FROM a GROUP BY x, y",
+         [(2,), (2,), (3,)], [(1,), (2,), (3,)]),
+    "an offset in rows or in values":
+        ("ROWS -> RANGE", "SELECT sum(1) OVER (ORDER BY id ROWS 1 PRECEDING) FROM parent WHERE id <> 2",
+         [(1,), (2,)], [(1,), (1,)]),
+    "the first row with a value":
+        (TO_ROWS, "SELECT first_value(nullif(x, 1) IGNORE NULLS) OVER (ORDER BY x > 2) FROM a",
+         [(2,), (2,), (2,), (2,)], [(N,), (2,), (2,), (2,)]),
+    "the start of a frame for its first row":
+        ("frame bound 1 -> 2", AROUND, [(1,), (1,), (2,), (2,)], [(1,), (1,), (1,), (2,)]),
+    "the end of a frame that can be empty":
+        ("frame bound 1 -> 2", "SELECT first_value(x) OVER (ORDER BY x ROWS BETWEEN 3 PRECEDING "
+         "AND 1 PRECEDING) FROM a", [(N,), (1,), (1,), (1,)], [(N,), (N,), (1,), (1,)]),
+    "the key that decides the other":
+        ("drop PARTITION BY key 1", "SELECT id, sum(1) OVER (PARTITION BY id, n > 5) FROM parent",
+         [(1, 1), (2, 1), (3, 1)], [(1, 2), (2, 1), (3, 2)]),
+    "a key that another table's decides":
+        ("drop PARTITION BY key 2", "SELECT sum(1) OVER (PARTITION BY p.id, c.id) "
+         "FROM parent p JOIN child c ON c.id > p.id", [(1,)] * 6, [(2,)] * 6),
+    "rank 3":
+        (DENSE, "SELECT x FROM a QUALIFY rank() OVER (ORDER BY x) = 3", [], [(3,)]),
+    "rank 1 to row_number":
+        ("rank() -> row_number()", "SELECT x FROM a QUALIFY rank() OVER (ORDER BY x > 2) = 1",
+         [(1,), (2,), (2,)], [(1,)]),
+    "rank 1 of a subquery that also gives it":
+        (DENSE, f"SELECT x, r FROM ({RANKED}) WHERE r <> 1", [(2, 2), (2, 2), (3, 4)],
+         [(2, 2), (2, 2), (3, 3)]),
+    "rank 1 of a subquery under a *":
+        (DENSE, f"SELECT * FROM ({RANKED}) WHERE r <> 1", [(2, 2), (2, 2), (3, 4)],
+         [(2, 2), (2, 2), (3, 3)]),
+    "rank 1 of a subquery read as a whole":
+        (DENSE, f"SELECT s FROM ({RANKED}) s WHERE r > 1 AND x > 2",
+         [({"x": 3, "r": 4},)], [({"x": 3, "r": 3},)]),
+    "rank 1 of a renamed subquery":
+        (DENSE, f"SELECT q FROM ({RANKED}) s(r, q) WHERE r > 1", [(2,), (2,), (4,)], [(2,), (2,), (3,)]),
+    "a rank under IN":
+        (DENSE, "SELECT x FROM a WHERE x IN (SELECT rank() OVER (ORDER BY x) AS r FROM a)",
+         [(1,), (2,), (2,)], [(1,), (2,), (2,), (3,)]),
+    "a default that is used": ("0 -> 1", "SELECT coalesce(maybe, 0) FROM child",
+         [(0,), (2,)], [(1,), (2,)]),
 }  # fmt: skip
 
 
@@ -254,14 +421,14 @@ def family(con):
 
 @pytest.mark.parametrize(("change", "sql", "expected"), REFUSED.values(), ids=REFUSED.keys())
 def test_a_rule_refuses(family, change, sql, expected):
-    (mutant,) = with_change(every_mutant(family, sql), change)
+    (mutant,) = with_change(everything(family, sql), change)
     assert rows(family, sql) == rows(family, mutant.sql) == sorted(expected, key=repr)
-    assert with_change(mutants(family, sql), change) == []
+    assert with_change(mutants(family, sql, off=()), change) == []
 
 
 @pytest.mark.parametrize(("change", "sql", "before", "after"), KEPT.values(), ids=KEPT.keys())
 def test_a_rule_keeps_the_near_twin(family, change, sql, before, after):
-    (mutant,) = with_change(mutants(family, sql), change)
+    (mutant,) = with_change(mutants(family, sql, off=()), change)
     assert rows(family, sql) == sorted(before, key=repr)
     assert rows(family, mutant.sql) == sorted(after, key=repr)
 
@@ -321,17 +488,29 @@ CONSTRAINTS = [
      "CREATE TABLE p (i INTEGER, j INTEGER, PRIMARY KEY (i, j)); "
      "CREATE TABLE t (i INTEGER NOT NULL, j INTEGER NOT NULL {})",
      ", FOREIGN KEY (i, j) REFERENCES p (i, j)"),
+    (TO_LEFT, "SELECT * FROM t JOIN p ON t.k = p.i",
+     "CREATE TABLE p (i INTEGER PRIMARY KEY); CREATE TABLE t (k INTEGER NOT NULL {})",
+     "REFERENCES p (i)"),
+    (TO_ROWS, "SELECT sum(1) OVER (ORDER BY k) FROM t", "CREATE TABLE t (k INTEGER {})",
+     "PRIMARY KEY"),
+    (TO_ROWS, "SELECT sum(1) OVER (ORDER BY k) FROM t", "CREATE TABLE t (k INTEGER NOT NULL {})",
+     "UNIQUE"),
+    # Without it, many rows can hold NULL.
+    (TO_ROWS, "SELECT sum(1) OVER (ORDER BY k) FROM t", "CREATE TABLE t (k INTEGER UNIQUE {})",
+     "NOT NULL"),
+    (TO_ROWS, "SELECT sum(1) OVER (PARTITION BY i ORDER BY j DESC) FROM t",
+     "CREATE TABLE t (i INTEGER, j INTEGER {})", ", PRIMARY KEY (j, i)"),
 ]  # fmt: skip
 
 
 @pytest.mark.parametrize(("change", "sql", "tables", "constraint"), CONSTRAINTS)
 def test_only_the_constraint_makes_a_rule_refuse(con, change, sql, tables, constraint):
     con.execute(tables.format(constraint))
-    assert with_change(mutants(con, sql), change) == []
+    assert with_change(mutants(con, sql, off=()), change) == []
     con.execute("DROP TABLE IF EXISTS s.t" if "s.t" in tables else "DROP TABLE t")
     bare = tables[tables.rindex("CREATE TABLE") :].format("")
     con.execute(bare)
-    assert len(with_change(mutants(con, sql), change)) == 1
+    assert len(with_change(mutants(con, sql, off=()), change)) == 1
 
 
 def test_a_join_on_part_of_a_key_or_crosswise_is_kept(con):
@@ -352,20 +531,36 @@ def test_a_key_compared_within_one_side_is_kept(con):
     assert with_change(mutants(con, sql.replace("u.up", "t.up")), TO_INNER) == []
 
 
+def test_a_key_on_text_can_tie(con):
+    """Its values differ, but an ORDER BY can ignore their case."""
+    con.execute("SET default_collation = 'nocase'")
+    con.execute("CREATE TABLE t (k VARCHAR PRIMARY KEY); INSERT INTO t VALUES ('a'), ('A')")
+    sql = "SELECT sum(1) OVER (ORDER BY k) FROM t"
+    (mutant,) = with_change(mutants(con, sql, off=()), TO_ROWS)
+    assert rows(con, sql) == [(2,), (2,)]
+    assert rows(con, mutant.sql) == [(1,), (2,)]
+
+
 def test_no_rule_reads_the_rows(con):
     con.execute(FAMILY + "DELETE FROM a; DELETE FROM b")
     queries = [sql for _, sql, *_ in [*REFUSED.values(), *KEPT.values()]]
-    empty = [mutants(con, sql) for sql in queries]
+    empty = [mutants(con, sql, off=()) for sql in queries]
     # Every column holds a value, and every parent has a child.
     con.execute("INSERT INTO a VALUES (1, 1); INSERT INTO b VALUES (1, 'one')")
     con.execute("INSERT INTO parent VALUES (1, 1); INSERT INTO child VALUES (1, 1, 1)")
-    assert [mutants(con, sql) for sql in queries] == empty
+    assert [mutants(con, sql, off=()) for sql in queries] == empty
     con.execute(FAMILY_ROWS.replace("(1, 10), ", "") + "INSERT INTO a VALUES (NULL, NULL)")
-    assert [mutants(con, sql) for sql in queries] == empty
+    assert [mutants(con, sql, off=()) for sql in queries] == empty
 
 
 @pytest.mark.parametrize(
-    ("operator", "sql"), [("distinct_add", "SELECT x FROM a"), ("group_drop", TWO_KEYS)]
+    ("operator", "sql"),
+    [
+        ("distinct_add", "SELECT x FROM a"),
+        ("group_drop", TWO_KEYS),
+        ("ranking", RANK),
+        ("frame_mode", FRAME),
+    ],
 )
 def test_a_noisy_operator_is_off_until_asked_for(con, operator, sql):
     assert operator not in {m.operator for m in mutants(con, sql)}
@@ -374,12 +569,12 @@ def test_a_noisy_operator_is_off_until_asked_for(con, operator, sql):
 
 def test_distinct_is_not_added_where_duplicates_cannot_be_seen(con):
     sql = "SELECT x FROM a WHERE x IN (SELECT x FROM b)"
-    assert [m.path for m in every_mutant(con, sql) if m.operator == "distinct_add"] == [
+    assert [m.path for m in everything(con, sql) if m.operator == "distinct_add"] == [
         ("statements", 0, "node")
     ]
     # Under a LIMIT the duplicates decide which rows are kept.
     sql = "SELECT x FROM a WHERE x IN (SELECT x FROM b LIMIT 1)"
-    assert len([m for m in every_mutant(con, sql) if m.operator == "distinct_add"]) == 2
+    assert len([m for m in everything(con, sql) if m.operator == "distinct_add"]) == 2
 
 
 @pytest.mark.parametrize("sql", CORPUS)
@@ -400,7 +595,7 @@ def test_only_the_reported_node_changes(con, sql):
 @pytest.mark.parametrize("sql", CORPUS)
 def test_mutants_keep_the_column_names(con, sql):
     names = [column[0] for column in con.execute(sql).description]
-    for mutant in every_mutant(con, sql):
+    for mutant in everything(con, sql):
         try:
             changed = con.execute(mutant.sql).description
         except Exception:
@@ -415,7 +610,7 @@ def test_a_sampled_table_is_no_obstacle(con):
 
 def test_the_line_counts_bytes_not_characters(con):
     sql = "SELECT 'éééééééé' AS s,\n  x\nFROM a\nWHERE x > 2\n\n\nORDER BY 1"
-    lines = {m.operator: m.line for m in every_mutant(con, sql)}
+    lines = {m.operator: m.line for m in everything(con, sql)}
     assert lines["comparison"] == 4
 
 
@@ -429,7 +624,7 @@ def test_a_change_is_reported_on_its_own_line(con):
     HAVING count(*) > 0
     ORDER BY x,
       y"""
-    lines = {(m.operator, m.change): m.line for m in every_mutant(con, sql)}
+    lines = {(m.operator, m.change): m.line for m in everything(con, sql)}
     assert lines["filter_drop", "drop condition 1 of 2"] == 3
     assert lines["filter_drop", "drop condition 2 of 2"] == 4
     assert lines["group_drop", "drop GROUP BY key 2"] == 6
@@ -440,14 +635,14 @@ def test_a_change_is_reported_on_its_own_line(con):
 
 def test_a_dropped_condition_is_found_beside_an_or(con):
     sql = "SELECT x FROM a WHERE (x = 1 OR x = 2)\n AND y = 20"
-    lines = {m.change: m.line for m in every_mutant(con, sql) if m.operator == "filter_drop"}
+    lines = {m.change: m.line for m in everything(con, sql) if m.operator == "filter_drop"}
     assert lines == {"drop condition 1 of 2": 1, "drop condition 2 of 2": 2}
 
 
 def test_names_are_unique_and_the_same_in_another_process(con, tmp_path):
     query = tmp_path / "q.sql"
     query.write_text(CORPUS[3])
-    names = [m.name for m in every_mutant(con, CORPUS[3])]
+    names = [m.name for m in everything(con, CORPUS[3])]
     assert len(set(names)) == len(names) > 5
     command = [sys.executable, "-m", "pytest_duckmut.mutate", "--all", str(query)]
     out = subprocess.run(command, capture_output=True, text=True, check=True).stdout
@@ -455,24 +650,24 @@ def test_names_are_unique_and_the_same_in_another_process(con, tmp_path):
 
 
 def test_layout_does_not_change_the_names(con):
-    one = every_mutant(con, "SELECT x FROM a WHERE x > 1")
-    two = every_mutant(con, "select x\nfrom a  -- a comment\nwhere x > 1")
+    one = everything(con, "SELECT x FROM a WHERE x > 1")
+    two = everything(con, "select x\nfrom a  -- a comment\nwhere x > 1")
     assert [m.name for m in one] == [m.name for m in two]
 
 
 @pytest.mark.parametrize("sql", ["CREATE TABLE z (i INTEGER)", "SELEC 1", "SELECT 1; SELECT 2"])
 def test_anything_but_one_select_is_an_error(con, sql):
     with pytest.raises(ValueError):
-        every_mutant(con, sql)
+        everything(con, sql)
 
 
 def test_a_named_argument_of_a_table_function_is_not_a_comparison(con):
     sql = "SELECT * FROM read_csv('a.csv', header = true, delim = ',') WHERE x = 1"
-    assert {m.change for m in every_mutant(con, sql) if m.operator == "comparison"} == {
+    assert {m.change for m in everything(con, sql) if m.operator == "comparison"} == {
         "= -> >=",
         "= -> <=",
     }
-    paths = {m.path for m in every_mutant(con, sql) if m.operator == "comparison"}
+    paths = {m.path for m in everything(con, sql) if m.operator == "comparison"}
     assert {path[-1] for path in paths} == {"where_clause"}
-    assert "comparison" in {m.operator for m in every_mutant(con, "SELECT coalesce(x = 1) FROM a")}
-    assert "comparison" in {m.operator for m in every_mutant(con, "FROM range(if(1 = 2, 3, 4))")}
+    assert "comparison" in {m.operator for m in everything(con, "SELECT coalesce(x = 1) FROM a")}
+    assert "comparison" in {m.operator for m in everything(con, "FROM range(if(1 = 2, 3, 4))")}

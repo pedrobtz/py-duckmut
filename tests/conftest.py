@@ -28,6 +28,9 @@ CORPUS = [
     "SELECT x FROM (SELECT x FROM a WHERE x <> 1) s WHERE x > (SELECT min(x) FROM a)",
     "SELECT z FROM b WHERE z LIKE '%o%' AND z NOT LIKE 'x%' OR z ILIKE 'T%'",
     "SELECT x, rank() OVER (PARTITION BY y ORDER BY x) FROM a QUALIFY row_number() OVER () > 1",
+    "SELECT sum(x) OVER w, lag(x, 2) OVER w AS l FROM a WINDOW w AS (PARTITION BY x, y ORDER BY y)",
+    "SELECT max(y) OVER (ORDER BY x ROWS BETWEEN 1 PRECEDING AND 2 FOLLOWING) FROM a LIMIT 3",
+    "SELECT a.x + 1 FROM a ASOF LEFT JOIN b ON a.y * 0 = b.x * 0 AND a.x >= b.x",
     "SELECT CASE WHEN x > 1 AND y > 1 THEN 'é' ELSE NULL END, x::VARCHAR, -x FROM a",
     "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4) SELECT n FROM r",
 ]

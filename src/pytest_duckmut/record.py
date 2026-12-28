@@ -25,7 +25,7 @@ from pytest_duckmut.calls import _duckmut_wrapper
 from pytest_duckmut.columns import Ask, Schema, Table
 from pytest_duckmut.mutate import Mutant, mutants
 from pytest_duckmut.threads import Threads
-from pytest_duckmut.tree import parse, tables, unparse
+from pytest_duckmut.tree import ROOT, get, means_cte, parse, tables, unparse, walk
 
 if TYPE_CHECKING:
     from pytest_duckmut.change import Change
@@ -174,6 +174,47 @@ class Catalog:
         return None
 
 
+Home = tuple[str, str]  # the database and schema of a view
+
+
+def write_out(
+    own: Any,
+    tree: dict,
+    catalog: Catalog,
+    home: Home | None,
+    body: Callable[[Table], tuple[dict, View] | None],
+) -> bool:
+    """Put a SELECT in place of each view that has a `body`. Whether there were any.
+
+    In a view, a name means what it does in the view's schema, `home`, so the names
+    that stay get their schema.
+    """
+    found = False
+    for path, node in [(p, n) for p, n in walk(tree) if n.get("type") == "BASE_TABLE"]:
+        name = tuple(node["qualified_name"]["path"])
+        if len(name) == 1 and means_cte(tree, path, name[0]):
+            continue
+        key = catalog.find(name, home)
+        written = body(key) if key in catalog.views else None
+        if written:
+            select, view = written
+            aliases = node["column_name_alias"]
+            new = get(parse(own, "SELECT * FROM (SELECT 1) AS a"), (*ROOT, "from_table"))
+            new["alias"] = node["alias"] or name[-1]
+            new["sample"] = node["sample"]
+            new["column_name_alias"] = [*aliases, *view.columns[len(aliases) :]]
+            new["subquery"]["node"] = select
+            found = True
+        elif home and key:
+            database, schema, _ = key
+            where = {"catalog_name": database, "schema_name": schema}
+            new = {**node, **where, "qualified_name": {"path": [database, schema, name[-1]]}}
+        else:
+            continue
+        get(tree, path[:-1])[path[-1]] = new
+    return found
+
+
 class Parsed(NamedTuple):
     kind: str
     text: str
@@ -277,6 +318,7 @@ class Recorder:
     def start(self) -> None:
         connection = duckdb.DuckDBPyConnection
         self.sql, self.execute = connection.sql, connection.execute
+        self.cursor = connection.cursor
         for owner in (connection, duckdb):
             for name in (*QUERIES, *RELATIONS, *CURSORS):
                 original = vars(owner).get(name)

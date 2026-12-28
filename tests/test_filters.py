@@ -4,7 +4,9 @@ import pytest
 from conftest import CORPUS
 
 from layer_a.queries import every_mutant
+from pytest_duckmut.files import Files
 from pytest_duckmut.mutate import classify, main, optimised_plan
+from pytest_duckmut.record import Passing, Recorder
 
 DATA = {
     "empty": "",
@@ -72,9 +74,9 @@ def test_the_command_prints_verdicts(tmp_path, capsys):
     assert main([str(query), "--schema", str(schema)]) == 0
     out = capsys.readouterr().out
     assert f"run        {query}:3  comparison: > -> >=" in out
-    assert out.splitlines()[-1] == "3 mutants, 3 run"
+    assert out.splitlines()[-1] == "4 mutants, 4 run"
     assert main([str(query), "--schema", str(schema), "--all"]) == 0
-    assert capsys.readouterr().out.splitlines()[-1] == "4 mutants, 4 run"  # and a DISTINCT
+    assert capsys.readouterr().out.splitlines()[-1] == "5 mutants, 5 run"  # and a DISTINCT
 
 
 @pytest.mark.usefixtures("con")
@@ -83,3 +85,144 @@ def test_the_command_reports_a_bad_query(tmp_path, capsys):
     query.write_text("SELEC 1")
     assert main([str(query)]) == 2
     assert "syntax error" in capsys.readouterr().err
+
+
+# --- files, whose plan DuckDB does not write out --------------------------------------------
+
+
+@pytest.fixture
+def recorder(con):
+    recorder = Recorder(Passing(lambda: None))
+    recorder.start()
+    yield recorder
+    recorder.stop()
+
+
+@pytest.fixture
+def same(con, recorder):
+    """Whether two queries get one plan without the rows of their files."""
+
+    def ask(one, other):
+        with pytest.raises(RuntimeError):  # the reason for all this
+            optimised_plan(con, one)
+        files = Files(recorder, con)
+        try:
+            files.match(con, recorder.catalog(con, True))
+            plans = [optimised_plan(files.con, files.text(sql)) for sql in (one, other)]
+        finally:
+            files.close()
+        assert None not in plans
+        return plans[0] == plans[1]
+
+    return ask
+
+
+@pytest.fixture(params=["csv", "parquet"])
+def file(request, con, tmp_path):
+    """Writes a query's rows to a file, and gives what reads it."""
+
+    def write(name, sql):
+        path = tmp_path / f"{name}.{request.param}"
+        con.execute(f"COPY ({sql}) TO '{path}'")
+        options = ", types = {'c': 'INTEGER'}" if request.param == "csv" and name == "o" else ""
+        return f"read_{request.param}('{path}'{options})"
+
+    return write
+
+
+ROWS = "SELECT i::INTEGER AS id, c::INTEGER AS c FROM (VALUES {}) v(i, c) WHERE c < 9"
+EMPTY = ROWS.format("(9, 9)")
+AGREEING, DIFFERING = ROWS.format("(1, 5), (2, 6)"), ROWS.format("(1, 0), (2, 1), (3, 2)")
+
+
+@pytest.mark.parametrize("rows", [EMPTY, AGREEING, DIFFERING], ids=DATA.keys())
+@pytest.mark.parametrize("through", ["", "a view", "a view of a view"])
+def test_the_known_pairs_over_a_file(con, file, same, rows, through):
+    source = file("o", rows)
+    for i, _ in enumerate(through.split(" of ") if through else []):
+        con.execute(f"CREATE VIEW v{i} AS SELECT * FROM {source}")
+        source = f"v{i}"
+    original = f"SELECT id FROM {source} WHERE c > 1"
+    assert same(original, f"SELECT id FROM {source} WHERE 1 < c")
+    assert not same(original, f"SELECT id FROM {source} WHERE c >= 1")
+
+
+def test_a_join_of_two_files(file, same):
+    one, two = file("one", "SELECT 1 AS k, 2 AS v"), file("two", "SELECT 1 AS k, 2 AS v")
+    join = "SELECT o.v, t.v AS w FROM {} o {} JOIN {} t ON o.k = t.k"
+    both = f"(SELECT a.* FROM {one} a JOIN {two} b USING (k))"
+    inner, right = join.format(both, "INNER", two), join.format(both, "RIGHT", two)
+    # Without a match `o.v` is NULL, which the WHERE leaves out.
+    assert same(f"{inner} WHERE o.v > 0", f"{right} WHERE o.v > 0")
+    assert not same(f"{inner} WHERE t.v > 0", f"{right} WHERE t.v > 0")
+    # The same columns do not make it the same file, but the same call does.
+    assert not same(join.format(one, "LEFT", two), join.format(two, "LEFT", one))
+    assert not same(f"SELECT * FROM {one}", f"SELECT * FROM {two}")
+    assert same(join.format(one, "LEFT", one), join.format(one, "LEFT", one))
+
+
+def test_how_a_file_is_read_counts(con, same, tmp_path):
+    path = tmp_path / "o.csv"
+    path.write_text("a,b\n1,2\n3,4\n")
+    call = f"SELECT * FROM read_csv('{path}', header = true, skip = {{}}, names = ['a', 'b'])"
+    assert not same(call.format(0), call.format(1))
+
+
+def test_a_file_named_as_a_table(con, same, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    con.execute("COPY (SELECT 1 AS c) TO 'o.parquet'; COPY (SELECT 1 AS c) TO 'p.csv'")
+    for name, alias in (("o.parquet", "o"), ("p.csv", "p"), ("*.parquet", '"*.parquet"')):
+        original = f"SELECT {alias}.c FROM '{name}' WHERE c > 1"
+        assert same(original, original.replace("c > 1", "1 < c"))
+        assert not same(original, original.replace(">", ">="))
+
+
+def test_the_columns_of_a_file_are_all_there(con, same, tmp_path):
+    for year in (2025, 2026):
+        (tmp_path / f"year={year}").mkdir()
+        path = tmp_path / f"year={year}" / "a.parquet"
+        con.execute(
+            f"COPY (SELECT 1 AS c, 'a'::ENUM ('a', 'b') AS e, {year} AS n{year}) TO '{path}'"
+        )
+    options = "hive_partitioning = true, union_by_name = true, filename = true"
+    original = (
+        f"SELECT * FROM read_parquet('{tmp_path}/*/*.parquet', {options}) "
+        "WHERE year > 2025 AND n2025 IS NULL AND filename > 'a'"
+    )
+    assert same(original, original.replace("year > 2025", "2025 < year"))
+    assert not same(original, original.replace("year >", "year >="))
+
+
+# What an empty table in the file's place may not show, on the connection of the test.
+OWN = "something of its own"
+UNSURE = {
+    "a hidden column": ("", "SELECT filename FROM {} WHERE c > 1", "hidden"),
+    "one under another name": ("", "SELECT 1 AS file_index FROM {} WHERE file_index = 0", "hidden"),
+    "a macro": ("CREATE TEMP MACRO lower(x) AS x", "SELECT lower('A') FROM {}", OWN),
+    "a variable": ("SET VARIABLE n = 1", "SELECT getvariable('n') FROM {}", OWN),
+    "a temporary table": ("CREATE TEMP TABLE a AS SELECT 1 AS x", "SELECT * FROM {}, a", OWN),
+    "a new table": ("BEGIN; CREATE TABLE new (i INTEGER)", "SELECT * FROM {}, new", OWN),
+    "another kind of file": ("", "SELECT * FROM {}, read_text('nothing')", "no plan"),
+}
+
+
+@pytest.mark.parametrize(("before", "sql", "reason"), UNSURE.values(), ids=UNSURE.keys())
+def test_what_a_stand_in_may_hide_is_an_error(con, file, same, before, sql, reason):
+    source = file("o", AGREEING)
+    con.execute(before)
+    with pytest.raises((ValueError, RuntimeError), match=reason):
+        same(sql.format(source), sql.format(source))
+
+
+def test_settings_are_those_of_the_test(con, file, same):
+    sql = f"SELECT id FROM {file('o', AGREEING)} ORDER BY c"
+    assert not same(sql, f"{sql} DESC")
+    con.execute("SET default_order = 'desc'")
+    assert same(sql, f"{sql} DESC")
+
+
+def test_nothing_is_left_on_the_tests_connection(con, file, same):
+    before = [con.execute(q).fetchall() for q in ("FROM duckdb_tables()", "FROM duckdb_settings()")]
+    same(*[f"SELECT * FROM {file('o', AGREEING)}"] * 2)
+    after = [con.execute(q).fetchall() for q in ("FROM duckdb_tables()", "FROM duckdb_settings()")]
+    assert after == before

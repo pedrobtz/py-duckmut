@@ -28,7 +28,7 @@ def con():
     return con
 """
 # The changes of `x > 1` in the view `v`, and what they give for x in 1, 2, 3.
-OF_V = {"drop WHERE": [1, 2, 3], "> -> >=": [1, 2, 3], "> -> =": [1]}
+OF_V = {"drop WHERE": [1, 2, 3], "> -> >=": [1, 2, 3], "> -> =": [1], "1 -> 2": [3]}
 
 
 class Found:
@@ -99,24 +99,26 @@ def test_a_weak_suite_has_exactly_its_known_survivors(mutate):
         "drop WHERE": "survived",
         "> -> >=": "survived",
         "> -> =": "killed",
+        "1 -> 2": "survived",
     }
     assert found.verdicts(sql="SELECT y FROM t WHERE x >= 3") == {
         "drop WHERE": "killed",
         ">= -> >": "killed",
         ">= -> =": "survived",
+        "3 -> 2": "killed",
     }
-    assert found.json["counts"] == {"survived": 3, "killed": 3}
+    assert found.json["counts"] == {"survived": 4, "killed": 4}
     assert found.json["score"] == 50
     assert found.result.ret == 0
     found.result.stdout.fnmatch_lines(
         [
-            "view main.v: 2 survived",
+            "view main.v: 3 survived",
             "  line 1: drop WHERE  [[]*",
             "  line 1: > -> >=  [[]*",
             "    test_*.py::test_weak",
-            "Score: 50.0%, 3 of 6 changes were noticed",
-            "     3  killed *",
-            "     3  survived *",
+            "Score: 50.0%, 4 of 8 changes were noticed",
+            "     4  killed *",
+            "     4  survived *",
         ]
     )
 
@@ -129,7 +131,7 @@ def test_a_strong_suite_has_no_survivor(mutate):
             assert con.execute("SELECT y FROM t WHERE x > 2").fetchall() == [(30,)]
     """)
     assert found.json["score"] == 100
-    assert found.json["counts"] == {"killed": 9}
+    assert found.json["counts"] == {"killed": 12}
 
 
 def test_each_mutant_reruns_exactly_the_tests_that_read_it(mutate, pytester):
@@ -158,8 +160,8 @@ def test_each_mutant_reruns_exactly_the_tests_that_read_it(mutate, pytester):
     ran = (pytester.path / "log.txt").read_text().split()
     suite = ["test_w", "test_nothing", "test_v", "test_neither"]
     again = ["test_w", "test_v", "test_neither"]
-    # Three mutants each, between two runs with the original.
-    w, v, query = ["test_w"] * 5, ["test_w", "test_v"] * 5, ["test_neither"] * 5
+    # Four mutants each, between two runs with the original.
+    w, v, query = ["test_w"] * 6, ["test_w", "test_v"] * 6, ["test_neither"] * 6
     assert ran == [*suite, *again, *w, *v, *query]
 
 
@@ -172,7 +174,7 @@ def test_a_killed_mutant_runs_no_more_tests(mutate, pytester):
     """
     assert_killed(mutate(test.format("one") + test.format("two")))
     ran = (pytester.path / "log.txt").read_text().split()
-    assert len(ran) == 2 * 2 + 2 * 2 + 3 * 1
+    assert len(ran) == 2 * 2 + 2 * 2 + 4 * 1
 
 
 def test_failure_error_and_timeout_are_apart(mutate):
@@ -229,14 +231,14 @@ def test_invalid_and_equivalent_mutants_are_dropped_first(mutate, pytester):
         def test_it(con):
             before = con.execute("SELECT current_setting('disabled_optimizers')").fetchone()
             assert before == ("",)
-            assert con.execute("SELECT 1 AS a WHERE 2 > 1").fetchall() == [(1,)]
+            assert con.execute("SELECT 'a' AS a WHERE 2.0 > 1.0").fetchall() == [("a",)]
             assert con.execute("SELECT avg(d) FROM (SELECT DATE '2020-01-01' AS d)").fetchone()
             with Path("log.txt").open("a") as file:
                 file.write("ran\\n")
     """)
     invalid = found.verdicts(sql="SELECT avg(d) FROM (SELECT DATE '2020-01-01' AS d)")
     assert invalid == {"avg() -> sum()": "invalid"}
-    assert found.verdicts(sql="SELECT 1 AS a WHERE 2 > 1") == {
+    assert found.verdicts(sql="SELECT 'a' AS a WHERE 2.0 > 1.0") == {
         "drop WHERE": "equivalent",
         "> -> >=": "equivalent",
         "> -> =": "killed",
@@ -249,15 +251,15 @@ def test_invalid_and_equivalent_mutants_are_dropped_first(mutate, pytester):
 
 
 def test_a_change_equivalent_in_one_database_only_is_judged(mutate, pytester):
-    (pytester.path / "one.csv").write_text("x\n1\n")
+    (pytester.path / "one.json").write_text('{"x": 1}')
     found = mutate("""
         import duckdb
 
         def test_it():
-            for source in ("(SELECT 1 AS x)", "'one.csv'"):
+            for source in ("(SELECT 1 AS x)", "'one.json'"):
                 con = duckdb.connect()
                 con.execute(f"CREATE VIEW one AS FROM {source}")
-                con.execute("CREATE VIEW v AS SELECT x FROM one WHERE 2 > 1")
+                con.execute("CREATE VIEW v AS SELECT x FROM one WHERE 2.0 > 1.0")
                 assert con.execute("SELECT x FROM v").fetchall() == [(1,)]
     """)
     assert found.verdicts(view="main.v") == {
@@ -425,6 +427,35 @@ def test_views_that_share_a_name_are_changed_apart(mutate):
     assert set(found.verdicts(view="main.v").values()) == {"survived"}
 
 
+@pytest.mark.parametrize("kind", ["csv", "parquet"])
+def test_equivalent_mutants_over_a_file_are_dropped(mutate, kind):
+    """`= 1` and `<= 1` are one for a row number, and `x < 2 AND 2 > x` says it twice."""
+    found = mutate(
+        f"""
+        import duckdb
+
+        def test_it(tmp_path):
+            file = tmp_path / "a.{kind}"
+            con = duckdb.connect()
+            con.execute(f"COPY (SELECT unnest([1, 2, 3]) AS x) TO '{{file}}'")
+            con.execute(f"CREATE VIEW f AS SELECT * FROM read_{kind}('{{file}}')")
+            con.execute("CREATE VIEW first AS SELECT x FROM f"
+                " QUALIFY row_number() OVER (ORDER BY x) = 1")
+            assert con.execute("SELECT x FROM first").fetchall() == [(1,)]
+            assert con.execute("SELECT x FROM f WHERE x < 2 AND 2 > x").fetchall() == [(1,)]
+            assert con.execute("SELECT avg(DATE '2020-01-01') FROM f").fetchone()
+    """
+    )
+    first = found.verdicts(view="main.first")
+    assert first.pop("= -> <=") == "equivalent"
+    assert first == {"= -> >=": "killed", "1 -> 2": "killed"}
+    twice = found.entry(sql="SELECT x FROM f WHERE x < 2 AND 2 > x")["mutants"]
+    dropped = {m["change"] for m in twice if m["verdict"] == "equivalent"}
+    assert dropped >= {"drop condition 1 of 2", "drop condition 2 of 2"}
+    invalid = found.verdicts(sql="SELECT avg(DATE '2020-01-01') FROM f")
+    assert invalid == {"avg() -> sum()": "invalid"}
+
+
 def test_a_read_only_database(mutate):
     found = mutate("""
         import duckdb
@@ -432,7 +463,7 @@ def test_a_read_only_database(mutate):
         def test_it(tmp_path):
             file = str(tmp_path / "a.db")
             with duckdb.connect(file) as con:
-                con.execute("CREATE VIEW kept AS SELECT x FROM range(1, 4) r(x) WHERE x > 1")
+                con.execute("CREATE VIEW kept AS SELECT x FROM unnest([1.0, 2.0, 3.0]) r(x) WHERE x > 1")
             with duckdb.connect(file, read_only=True) as con:
                 assert con.execute("SELECT x FROM kept").fetchall() == [(2,), (3,)]
     """)
@@ -447,7 +478,12 @@ def test_a_view_made_again_in_the_test_is_the_new_one(mutate):
             assert con.execute("SELECT x FROM v").fetchall() == [(5,)]
     """)
     first, second = [e for e in found.json["recorded"] if e["view"] == "main.v"]
-    assert [m["verdict"] for m in first["mutants"]] == ["survived", "survived", "killed"]
+    assert [m["verdict"] for m in first["mutants"]] == [
+        "survived",
+        "survived",
+        "killed",
+        "survived",
+    ]
     assert {m["change"]: m["verdict"] for m in second["mutants"]}["> -> ="] == "killed"
 
 
@@ -500,7 +536,10 @@ def test_a_way_that_only_a_mutant_takes_is_watched_too(mutate):
                 con.execute("SELECT 1")
                 con.sql("SELECT x FROM v").fetchall
     """)
-    assert found.verdicts(view="main.v") == dict.fromkeys(OF_V, "not judged")
+    assert found.verdicts(view="main.v") == {
+        **dict.fromkeys(OF_V, "not judged"),
+        "1 -> 2": "survived",  # which does not give the row that the test looks for
+    }
 
 
 def test_a_test_that_only_reads_the_view_unseen_counts_too(mutate):
@@ -515,6 +554,7 @@ def test_a_test_that_only_reads_the_view_unseen_counts_too(mutate):
         "drop WHERE": "not judged",
         "> -> >=": "not judged",
         "> -> =": "killed",
+        "1 -> 2": "not judged",
     }
     assert "::test_unseen" in found.text.partition("Not judged")[2]
 
@@ -530,7 +570,7 @@ def test_a_result_kept_between_tests_is_not_judged(mutate):
 
         def test_it(con):
             assert rows() == [(0,)]
-            con.execute("SELECT 2 AS b")
+            con.execute("SELECT 'b' AS b")
     """)
     query = "SELECT x FROM range(3) r(x) WHERE x < 1"
     assert set(found.verdicts(sql=query).values()) == {"not judged"}
@@ -594,7 +634,7 @@ def test_a_failed_test_does_not_keep_its_database_open(pytester):
     """)
     # In this process pytester itself would keep every error.
     result = pytester.runpytest_subprocess("--duckmut")
-    result.stdout.fnmatch_lines(["Score: 100.0%, 3 of 3 changes were noticed", "     3  killed *"])
+    result.stdout.fnmatch_lines(["Score: 100.0%, 4 of 4 changes were noticed", "     4  killed *"])
 
 
 def test_recording_does_not_keep_a_failed_tests_database_open(pytester):
@@ -633,7 +673,7 @@ def test_a_broken_fixture_is_not_a_kill(mutate, scope):
             duckdb.connect().execute("SELECT x FROM range(3) r(x) WHERE x < 1").fetchall()
     """)
     entry = found.entry(sql="SELECT x FROM range(3) r(x) WHERE x < 1")
-    assert [m["verdict"] for m in entry["mutants"]] == ["not judged", "not judged", "survived"]
+    assert [m["verdict"] for m in entry["mutants"]] == ["not judged"] * 2 + ["survived"] * 3
     assert entry["mutants"][0]["reason"] == "a fixture, setUp or tearDown failed"
 
 
@@ -653,7 +693,7 @@ def test_a_broken_set_up_is_not_a_kill(mutate):
                 duckdb.connect().execute("SELECT x FROM range(3) r(x) WHERE x < 1").fetchall()
     """)
     entry = found.entry(sql="SELECT x FROM range(3) r(x) WHERE x < 1")
-    assert [m["verdict"] for m in entry["mutants"]] == ["not judged", "survived", "survived"]
+    assert [m["verdict"] for m in entry["mutants"]] == ["not judged"] + ["survived"] * 4
 
 
 def test_a_crash_of_the_plugin_is_not_a_verdict(mutate, monkeypatch):
@@ -764,6 +804,7 @@ def big():
             "drop WHERE": "survived",
             ">= -> >": "killed",  # without the row with 0, the first row is another
             ">= -> =": "killed",
+            "0 -> -1": "survived",
         }
         orders |= set((pytester.path / "orders.txt").read_text().split()[1:])
     assert len(orders) == 1
@@ -893,9 +934,9 @@ def test_a_view_over_a_temporary_file_keeps_its_names(mutate):
     """
     runs = [mutate(suite), mutate(suite)]
     names = [[m["name"] for e in r.json["recorded"] for m in e["mutants"]] for r in runs]
-    assert names[0] == names[1] and len(names[0]) == 6
+    assert names[0] == names[1] and len(names[0]) == 8
     assert_killed(runs[0], view="main.f")
-    assert runs[0].json["counts"] == {"killed": 6}
+    assert runs[0].json["counts"] == {"killed": 8}
 
 
 def test_one_view_over_two_temporary_files_is_one_view(mutate):
@@ -1055,10 +1096,10 @@ def test_only_limits_the_run(mutate):
 def test_the_score_sets_the_exit_status(mutate):
     weak = "def test_it(con):\n    assert (3,) in con.execute('SELECT x FROM v').fetchall()"
     assert mutate(weak).result.ret == 0
-    assert mutate(weak, "--duckmut-fail-under=33").result.ret == 0
-    failed = mutate(weak, "--duckmut-fail-under=34")
+    assert mutate(weak, "--duckmut-fail-under=25").result.ret == 0
+    failed = mutate(weak, "--duckmut-fail-under=26")
     assert failed.result.ret == pytest.ExitCode.TESTS_FAILED
-    assert "FAILED: the score is under --duckmut-fail-under=34" in failed.text
+    assert "FAILED: the score is under --duckmut-fail-under=26" in failed.text
     assert mutate(weak, "--duckmut-only=nope", "--duckmut-fail-under=0").result.ret == 1
 
 
@@ -1122,7 +1163,7 @@ def pytest_sessionfinish(session):
         passed=3,
         warnings=2,  # the other is about record_property
     )
-    assert found.json["counts"] == {"killed": 6}
+    assert found.json["counts"] == {"killed": 8, "survived": 1}  # range(3) as range(4)
     assert "properties: [[('a', 1)], [], []]" in found.result.stdout.str()
     assert found.left_out == {}
     pytester.runpytest_inprocess("--junitxml=plain.xml")

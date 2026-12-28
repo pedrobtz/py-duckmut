@@ -2,7 +2,7 @@
 
 A pytest plugin for mutation testing of queries that run on DuckDB. It
 reruns your tests against queries changed in one place, such as a join type,
-a comparison or a `DISTINCT`, and lists the changes that no test noticed.
+a comparison or a window's `PARTITION BY`, and lists the changes that no test noticed.
 
 **Status: early.** The package is not on PyPI. It needs DuckDB 2.x, and does not
 work with `pytest-xdist` yet. See the
@@ -62,9 +62,12 @@ fixtures; a view that the body reads is, wherever it was created.
 
 ### Limits
 
-- Some changes can never matter, and DuckDB's query plans show many of them. It cannot
-  give a plan for a query that reads a CSV or Parquet file, itself or through a view.
-  There, changes that no test can notice are listed as survivors, and lower the score.
+- Some changes can never matter, and DuckDB's query plans show many of them, also for
+  queries and views that read CSV or Parquet files. They show less for a query that
+  reads another kind of file or a Python variable, or whose connection has temporary
+  tables, macros or variables of its own. There, changes that no test can notice are
+  listed as survivors, and lower the score.
+- Constants change only if they are integers, not decimals, dates or text.
 - A test that relies on the order of rows without an `ORDER BY` can fail because a change
   gives another order. That counts as noticed, the same way in each run.
 - One thread often gives rows in the order in which they were stored. So a dropped

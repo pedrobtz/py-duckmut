@@ -56,6 +56,21 @@ def walk(node: Any, path: Path_ = ()) -> Iterator[tuple[Path_, dict]]:
             yield from walk(child, (*path, i))
 
 
+def integer(node: dict) -> int | None:
+    """The number, if the node is an integer written in the query."""
+    if node.get("class") != "CONSTANT" or node["literal"]["kind"] != "INTEGER":
+        return None
+    return int(node["literal"]["text"])
+
+
+def bare(node: Any) -> Any:
+    """The node without its alias and its place in the text, to compare it with another."""
+    if isinstance(node, dict):
+        kept = {k: v for k, v in node.items() if k != "alias" and "query_location" not in k}
+        return {k: bare(v) for k, v in kept.items()}
+    return [bare(n) for n in node] if isinstance(node, list) else node
+
+
 def first_location(node: Any) -> int | None:
     for _, child in walk(node):
         at = child.get("query_location", NO_LOCATION)
@@ -69,7 +84,7 @@ def location(tree: dict, new: dict, path: Path_) -> int:
     old, changed = get(tree, path), get(new, path)
     if changed in old.get("children", []):  # one of two conditions is left
         changed = {**old, "children": [changed]}
-    if "modifiers" in old or old.get("class") == "CONJUNCTION":
+    if "modifiers" in old or old.get("class") in ("CONJUNCTION", "WINDOW"):
         # These span lines, so look for the clause, key or condition that differs.
         for key, part in old.items():
             other = changed.get(key)
@@ -141,6 +156,24 @@ def only_truth_matters(tree: dict, path: Path_) -> bool:
         and get(tree, path[:-2]).get("class") == "CONJUNCTION"
         and only_truth_matters(tree, path[:-2])
     )
+
+
+def window_of(tree: dict, path: Path_) -> dict | None:
+    """The window function that has this node in a bound of its frame."""
+    for bound in ("start_expr", "end_expr"):
+        if bound in path:
+            return get(tree, path[: path.index(bound)])
+    return None
+
+
+def ignores_frame(window: dict) -> bool:
+    """Whether a window function looks at its whole partition whatever its frame.
+
+    An ORDER BY among its arguments makes it look at the frame.
+    """
+    kinds = ("ROW_NUMBER", "RANK", "RANK_DENSE", "PERCENT_RANK", "CUME_DIST", "NTILE")
+    kinds += ("LAG", "LEAD", "FILL")
+    return window["type"].removeprefix("WINDOW_") in kinds and not window["arg_orders"]
 
 
 def has_modifier(node: dict, kind: str) -> bool:

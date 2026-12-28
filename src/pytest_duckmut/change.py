@@ -21,6 +21,7 @@ from typing import Any
 import duckdb
 
 from pytest_duckmut.columns import Table
+from pytest_duckmut.files import Files
 from pytest_duckmut.mutate import Mutant, classify, optimised_plan
 from pytest_duckmut.record import (
     QUERIES,
@@ -28,16 +29,16 @@ from pytest_duckmut.record import (
     SELECTS,
     Call,
     Catalog,
+    Home,
     Parsed,
     Recorded,
     Recorder,
     View,
     in_turn,
     unrecorded,
+    write_out,
 )
-from pytest_duckmut.tree import get, means_cte, parse, unparse, walk
-
-Home = tuple[str, str]  # the database and schema of a view
+from pytest_duckmut.tree import get, parse, unparse
 
 NOT_BOUND = (duckdb.BinderException, duckdb.CatalogException, duckdb.ParserException)
 
@@ -50,19 +51,45 @@ class Check:
         self.plans: set[str | None] = set()
         self.found: dict[str, set[str]] = {m.name: set() for m in mutants}
         self.failed = False
+        self.may_not_bind = False  # whether only running a mutant can tell if it is invalid
 
-    def run(self, con: Any, original: str, text_of: Callable[[str], str]) -> None:
+    def run(
+        self,
+        con: Any,
+        original: str,
+        text_of: Callable[[str], str],
+        files: Callable[[], Files],
+    ) -> None:
         try:
-            plan = optimised_plan(con, original)
+            try:
+                plan = optimised_plan(con, original)
+            except RuntimeError:  # it may read a file, whose plan DuckDB does not write out
+                self.may_not_bind = True
+                self.without_files(original, text_of, files())
+                return
             if plan in self.plans:
                 return
             self.plans.add(plan)
             here = [replace(m, sql=text_of(m.sql)) for m in self.mutants]
             for name, verdict in classify(con, original, here).items():
                 self.found[name].add(verdict)
-        except (ValueError, RuntimeError, duckdb.Error):
-            # Such as a query on a Python variable, or on a file whose plan cannot be written.
-            self.failed = True
+        except (ValueError, RuntimeError, duckdb.Error):  # such as a query on a Python variable
+            self.failed = self.may_not_bind = True
+
+    def without_files(self, original: str, text_of: Callable[[str], str], files: Files) -> None:
+        """Find those with the original's plan when empty tables take the place of files."""
+        try:
+            plan = optimised_plan(files.con, files.text(original))
+            if plan is None:
+                raise ValueError("it does not bind without its files")
+            if plan in self.plans:
+                return
+            self.plans.add(plan)
+            for mutant in self.mutants:
+                same = optimised_plan(files.con, files.text(text_of(mutant.sql))) == plan
+                self.found[mutant.name].add("equivalent" if same else "run")
+        finally:
+            files.close()
 
     def dropped(self, name: str) -> str | None:
         """`invalid` or `equivalent`, if it is one of them wherever the query ran."""
@@ -132,8 +159,8 @@ class Change:
                 if self.recorder.passing.without(normal) == self.key:
                     new[-1] = self.moved(self.sql, normal)
                     if self.check:
-                        con = self.asking(call)
-                        self.check.run(con, last.text, partial(self.moved, normal=normal))
+                        text_of = partial(self.moved, normal=normal)
+                        self.check.run(self.asking(call), last.text, text_of, self.files(call))
         elif any(name[-1].lower() in self.readers for s in statements for name in s.names):
             catalog = self.recorder.catalog(call.connection, call.name in RUNS_NOW)
             for i, (statement, sure) in enumerate(in_turn(statements)):
@@ -196,7 +223,8 @@ class Change:
             for place, view in catalog.views.items():
                 if self.is_changed(view):
                     text_of = partial(self.alone, catalog=catalog, home=place[:2], view=view)
-                    self.check.run(self.asking(call), text_of(self.entry.normal), text_of)
+                    normal = text_of(self.entry.normal)
+                    self.check.run(self.asking(call), normal, text_of, self.files(call))
         return self.rewritten[key]
 
     def is_changed(self, view: View) -> bool:
@@ -212,36 +240,9 @@ class Change:
         return unparse(self.recorder.own, tree)
 
     def write_out(self, tree: dict, catalog: Catalog, home: Home | None = None) -> bool:
-        """Put SELECTs in place of the views that must change. Whether there were any.
-
-        In a view, a name means what it does in the view's schema, `home`, so the names
-        that stay get their schema.
-        """
-        found = False
-        for path, node in [(p, n) for p, n in walk(tree) if n.get("type") == "BASE_TABLE"]:
-            name = tuple(node["qualified_name"]["path"])
-            if len(name) == 1 and means_cte(tree, path, name[0]):
-                continue
-            key = catalog.find(name, home)
-            body = self.body(key, catalog) if key in catalog.views else None
-            if body:
-                select, view = body
-                aliases = node["column_name_alias"]
-                new = parse(self.recorder.own, "SELECT * FROM (SELECT 1) AS a")
-                new = get(new, ("statements", 0, "node", "from_table"))
-                new["alias"] = node["alias"] or name[-1]
-                new["sample"] = node["sample"]
-                new["column_name_alias"] = [*aliases, *view.columns[len(aliases) :]]
-                new["subquery"]["node"] = select
-                found = True
-            elif home and key:
-                database, schema, _ = key
-                where = {"catalog_name": database, "schema_name": schema}
-                new = {**node, **where, "qualified_name": {"path": [database, schema, name[-1]]}}
-            else:
-                continue
-            get(tree, path[:-1])[path[-1]] = new
-        return found
+        """Put SELECTs in place of the views that must change. Whether there were any."""
+        body = partial(self.body, catalog=catalog)
+        return write_out(self.recorder.own, tree, catalog, home, body)
 
     def body(self, key: Table, catalog: Catalog) -> tuple[dict, View] | None:
         """A view's SELECT if it is the view to change, or reads it."""
@@ -270,6 +271,19 @@ class Change:
             return SimpleNamespace(fetchone=lambda: rows[0], fetchall=lambda: rows)
 
         return SimpleNamespace(execute=execute)
+
+    def files(self, call: Call) -> Callable[[], Files]:
+        def connect() -> Files:
+            catalog = self.recorder.catalog(call.connection, call.name in RUNS_NOW)
+            files = Files(self.recorder, call.connection)
+            try:
+                files.match(self.asking(call), catalog)
+            except Exception:
+                files.close()
+                raise
+            return files
+
+        return connect
 
     def limit(self, seconds: float) -> None:
         """Interrupt whatever the test's connections run, from then until `end`.

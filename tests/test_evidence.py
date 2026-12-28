@@ -8,7 +8,7 @@ from functools import cache
 import duckdb
 import pytest
 
-from layer_a.queries import every_mutant
+from layer_a.queries import LATER, every_mutant
 from layer_a.run import RESULTS
 from pytest_duckmut.mutate import OFF_BY_DEFAULT, mutants
 
@@ -40,7 +40,7 @@ def judged(set_):
                 if schema:
                     con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema[1]}")
                 con.execute(table)
-            now = {m.name for m in mutants(con, query["sql"])}
+            now = {m.name for m in mutants(con, query["sql"], off=(*OFF_BY_DEFAULT, *LATER))}
             for m in every_mutant(con, query["sql"]):
                 off = "off" if m.operator in OFF_BY_DEFAULT else "refused"
                 remade.append((name, m, "kept" if m.name in now else off))
