@@ -17,7 +17,8 @@ Don't copy its text here.
 ## Current state
 
 Scaffolded 2026-12-28; no functionality, and no pytest entry point
-registered. **The next work is Stage 0** (design §11): the Layer A kill
+registered. **The next work is Stage 0** of the
+[roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md): the Layer A kill
 experiment on three query sets. Its exit criterion decides whether the
 project continues, so don't build plugin code before it passes. The
 maintainer still has to name their query set (§13, question 4).
