@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `--duckmut` removes the files that a rerun leaves in pytest's temporary folder. A suite
+  whose tests each make a database file could fill the disk.
 - New changes: the bounds of a window's frame, a dropped `PARTITION BY` key, `lag` or
   `lead`, a dropped `QUALIFY` condition, the direction of an `ASOF` join, and an integer
   constant that becomes one more or one less. The names of the other changes stay the

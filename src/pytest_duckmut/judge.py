@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import shutil
 import sys
 import time
 from collections import Counter
@@ -10,6 +11,7 @@ from collections.abc import Collection, Generator, Iterator
 from contextlib import contextmanager
 from functools import partial
 from itertools import zip_longest
+from pathlib import Path
 from typing import Any, NamedTuple
 
 import duckdb
@@ -90,6 +92,7 @@ class Judge:
         self.failures: list[BaseException | None] = []
         self.subtest_failed = self.skipped = False
         self.unmatched: list[str] = []
+        self.folders = self.temporary()  # those of the suite's own run, which stay
         self.chosen = self.choose(only)
         # Tests that cannot be used for any query or view, and for one.
         self.left_out = {
@@ -218,7 +221,27 @@ class Judge:
                 raise
             except (Exception, pytest.fail.Exception, pytest.skip.Exception):
                 pass  # from a fixture, after the verdict
+            self.empty_folders()
         return outcomes
+
+    def temporary(self) -> set[Path]:
+        """The folders in pytest's temporary folder, if a test has asked for one."""
+        factory = getattr(self.session.config, "_tmp_path_factory", None)
+        base = factory and factory._basetemp
+        if not base or not base.is_dir():
+            return set()
+        return {path for path in base.iterdir() if path.is_dir() and not path.is_symlink()}
+
+    def empty_folders(self) -> None:
+        """Remove the files of the rerun that has ended, or a long run fills the disk.
+
+        The folders stay, so that no later test gets the path of an earlier one: DuckDB
+        would give it the earlier database if a connection to that is still open.
+        """
+        for folder in self.temporary() - self.folders:
+            self.folders.add(folder)
+            shutil.rmtree(folder, ignore_errors=True)
+            folder.mkdir(mode=0o700, exist_ok=True)
 
     def one(
         self, item: pytest.Item, following: pytest.Item | None, change: Change | None
