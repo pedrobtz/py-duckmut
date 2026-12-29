@@ -70,26 +70,27 @@ jobs:
       - name: Release notes from CHANGELOG.md
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          NOTES: ${{ runner.temp }}/release-notes.md # in the project, it would get into the sdist
         run: |
           # The section under `## <version>`, up to the next `## `.
           awk -v v="$VERSION" '
             /^## / { if (found) exit; if (index($0, "## " v " ") == 1 || $0 == "## " v) { found = 1; next } }
             found
-          ' CHANGELOG.md > release-notes.md
-          if ! grep -q '[^[:space:]]' release-notes.md; then
+          ' CHANGELOG.md > "$NOTES"
+          if ! grep -q '[^[:space:]]' "$NOTES"; then
             echo "::error::CHANGELOG.md has no section for $VERSION"
             exit 1
           fi
           printf '\n---\n\nInstall: `pip install pytest-duckmut==%s`. On PyPI: https://pypi.org/project/pytest-duckmut/%s/\n' \
-            "$VERSION" "$VERSION" >> release-notes.md
-          cat release-notes.md
+            "$VERSION" "$VERSION" >> "$NOTES"
+          cat "$NOTES"
       - run: uv build
       - run: uvx twine==7.0.0 check --strict dist/*
       - run: uv run --no-project tests/check_dist.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
-          path: release-notes.md
+          path: ${{ runner.temp }}/release-notes.md
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
