@@ -8,7 +8,7 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Collection, Generator, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from functools import partial
 from itertools import zip_longest
@@ -304,12 +304,16 @@ class Judge:
         """Remove the files of the rerun that has ended, or a long run fills the disk.
 
         The folders stay, so that no later test gets the path of an earlier one: DuckDB
-        would give it the earlier database if a connection to that is still open.
+        would give it the earlier database if a connection to that is still open. Windows
+        refuses to remove such a file, so it goes after a later rerun.
         """
         for folder in self.temporary() - self.folders:
-            self.folders.add(folder)
             shutil.rmtree(folder, ignore_errors=True)
-            folder.mkdir(mode=0o700, exist_ok=True)
+            with suppress(OSError):  # on Windows, if it is still about to go
+                folder.mkdir(mode=0o700, exist_ok=True)
+            with suppress(OSError):
+                if not any(folder.iterdir()):
+                    self.folders.add(folder)
 
     def one(
         self, item: pytest.Item, following: pytest.Item | None, change: Change | None

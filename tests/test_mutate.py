@@ -6,6 +6,7 @@ import re
 import sys
 import time
 import xml.etree.ElementTree as ElementTree
+from pathlib import Path
 
 import duckdb
 import pytest
@@ -636,25 +637,30 @@ def test_reruns_leave_no_files_in_the_temporary_folder(mutate, pytester, asks):
     assert len(list(base.rglob("my.duckdb"))) == 2
 
 
-def test_a_file_that_a_test_keeps_open_goes_after_a_later_rerun(mutate, pytester):
+def test_a_file_that_a_test_keeps_open_goes_after_a_later_rerun(mutate, pytester, monkeypatch):
     """Windows does not remove an open file."""
     base = pytester.path / "base"
+    kept = []
+    monkeypatch.setattr(sys, "kept_by_the_suite", kept, raising=False)
     found = mutate(
         """
+        import sys
         import duckdb
 
-        kept = []
-
         def test_it(tmp_path):
-            con = duckdb.connect(str(tmp_path / "my.duckdb"))
-            kept[:] = [con]  # until the next run
-            assert con.execute("SELECT x FROM range(4) r(x) WHERE x > 1").fetchall()
+            for file in sys.kept_by_the_suite:
+                file.close()
+            sys.kept_by_the_suite.append(open(tmp_path / "log.txt", "w"))
+            assert duckdb.sql("SELECT x FROM range(4) r(x) WHERE x > 1").fetchall()
         """,
         f"--basetemp={base}",
     )
-    assert len(found.json["recorded"][0]["mutants"]) >= 4
-    # The suite's own, and on Windows the last one, which is still open.
-    assert len(list(base.rglob("my.duckdb"))) <= 1 + (sys.platform == "win32")
+    kept[-1].close()
+    assert len(kept) > 1 + len(found.json["recorded"][0]["mutants"])
+    left = {path.parent.name for path in base.rglob("log.txt")}
+    # The suite's own, and on Windows the last one, which was still open.
+    last = {Path(kept[-1].name).parent.name} if sys.platform == "win32" else set()
+    assert left == {Path(kept[0].name).parent.name} | last
 
 
 @pytest.mark.parametrize(
