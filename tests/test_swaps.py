@@ -107,6 +107,13 @@ def test_the_result_keeps_the_name_that_duckdb_gave_it(con, item, name):
         assert con.execute(mutant.sql).description[0][0] == name
 
 
+def test_shared_words_count_before_spelling_and_spelling_before_the_place(con):
+    con.execute("CREATE TABLE pay (duedate INTEGER, amount INTEGER, dueday INTEGER, i_due INTEGER)")
+    assert changes(swapped(con, "SELECT max(duedate) FROM pay")) == ["duedate -> dueday"]
+    con.execute("CREATE TABLE owe (due_date INTEGER, duerdate INTEGER, date_due INTEGER)")
+    assert changes(swapped(con, "SELECT max(due_date) FROM owe")) == ["due_date -> date_due"]
+
+
 def test_a_column_is_in_the_message_as_it_was_declared(con):
     assert changes(swapped(con, 'SELECT max(o) FROM trip t(a, O, day, "O P")')) == ["o -> O P"]
 
@@ -128,6 +135,7 @@ def test_a_column_is_in_the_message_as_it_was_declared(con):
         ("SELECT count(*) FROM stop WHERE name = '1'", ["1"]),
         ("SELECT count(*) FROM stop WHERE zone = '1'", []),
         ("SELECT count(*) FROM trip WHERE trip_day = '2020-01-01'", []),
+        ("SELECT count(*) FROM elsewhere WHERE '1' IN (SELECT zone FROM stop)", []),
         ("SELECT count(*) FROM elsewhere WHERE x = '1' OR y = 'true' OR z = 'a'", ["a"]),
         ("SELECT coalesce(trip_day, '2020-01-01') FROM trip", []),
         ("SELECT (coalesce(name, '2020') || '-01-01')::DATE FROM stop", []),
