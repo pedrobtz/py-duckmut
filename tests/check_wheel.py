@@ -1,6 +1,6 @@
-"""Use the installed package as a stranger to its source would. CI runs this on the wheel.
+"""Use the installed package as a stranger to its source would.
 
-It must be copied out of the repository first, and run with the Python that has the wheel.
+check_dist.py copies this out of the repository, and runs it with a Python that has the wheel.
 """
 
 import json

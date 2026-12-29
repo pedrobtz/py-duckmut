@@ -3,7 +3,7 @@
 DuckDB turns the query into a JSON tree, an operator replaces one node of the
 tree, and DuckDB turns the tree back into SQL. The operators are those of the
 design (§4). By default the mutants that rules.py knows to be equivalent are left
-out, and so are four noisy operators.
+out, and so are five noisy operators.
 
     uv run python -m pytest_duckmut.mutate query.sql --schema schema.sql
 """

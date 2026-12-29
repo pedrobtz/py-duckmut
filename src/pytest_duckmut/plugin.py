@@ -44,7 +44,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption(
         "--duckmut-record",
         action="store_true",
-        help="only list the changes that --duckmut would make, and the tests that read each",
+        help="only count the changes that --duckmut would make; with --duckmut-json, list them",
     )
     group.addoption(
         "--duckmut-only",
@@ -58,7 +58,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--duckmut-timeout",
         type=seconds,
         metavar="SECONDS",
-        help="stop a test that runs this much longer with a change than without (default: 10)",
+        help="stop DuckDB if a test runs this much longer with a change than without (default: 10)",
     )
     group.addoption(
         "--duckmut-fail-under",
@@ -93,10 +93,10 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
     if out and not out.absolute().parent.is_dir():
         raise pytest.UsageError(f"--duckmut-json: no directory {out.absolute().parent}")
 
-    import duckdb
+    from pytest_duckmut.tree import too_old
 
-    if int(duckdb.__version__.split(".")[0]) < 2:
-        raise pytest.UsageError(f"{used} needs DuckDB 2.0 or newer, this is {duckdb.__version__}")
+    if old := too_old():
+        raise pytest.UsageError(f"{used} {old}")
     from pytest_duckmut.record import Passing, Recorder
 
     def temporary() -> Path | None:

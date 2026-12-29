@@ -1,0 +1,89 @@
+name: Release
+
+# Builds the packages once, checks them, and uploads those same files to TestPyPI or PyPI.
+# Only started by hand. Uploading needs no token: each index trusts this file together with
+# the environment of the same name, `testpypi` or `pypi`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to upload to. A version can be uploaded only once to each.
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+        required: true
+
+run-name: Release to ${{ inputs.target }}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  UV_PYTHON_DOWNLOADS: automatic
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Refuse to publish to PyPI from anything but main
+        if: inputs.target == 'pypi' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::PyPI gets a release only from main, this is $GITHUB_REF"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # so that nothing in the packages comes from another run
+      - run: uv build
+      - run: uvx twine==7.0.0 check --strict dist/*
+      - run: uv run --no-project tests/check_dist.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  testpypi:
+    if: inputs.target == 'testpypi'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/pytest-duckmut/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    if: inputs.target == 'pypi' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pytest-duckmut/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

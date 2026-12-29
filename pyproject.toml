@@ -1,6 +1,6 @@
 [project]
 name = "pytest-duckmut"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Mutation testing for queries that run on DuckDB, as a pytest plugin."
 readme = "README.md"
 authors = [{ name = "pedrobtz" }]
@@ -13,9 +13,12 @@ dependencies = [
 ]
 keywords = ["duckdb", "mutation-testing", "pytest", "sql", "testing"]
 classifiers = [
-    "Development Status :: 1 - Planning",
+    "Development Status :: 3 - Alpha",
     "Framework :: Pytest",
     "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
@@ -33,6 +36,7 @@ duckmut = "pytest_duckmut.plugin"
 
 [project.urls]
 Homepage = "https://github.com/pedrobtz/py-duckmut"
+Documentation = "https://github.com/pedrobtz/py-duckmut/blob/main/docs/reference.md"
 Issues = "https://github.com/pedrobtz/py-duckmut/issues"
 Changelog = "https://github.com/pedrobtz/py-duckmut/blob/main/CHANGELOG.md"
 

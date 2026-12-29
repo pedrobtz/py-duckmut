@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -16,12 +17,23 @@ Path_ = tuple[str | int, ...]
 
 NO_LOCATION = 2**64 - 1
 ROOT: Path_ = ("statements", 0, "node")
+LOWEST = "2.0.1"  # also the bound in pyproject.toml
+
+
+def too_old() -> str | None:
+    """What is wrong with the installed DuckDB, if it is older than the package allows.
+
+    pip can be told to install it all the same.
+    """
+    now = duckdb.__version__
+    found, lowest = ([int(n) for n in re.findall(r"\d+", v)[:3]] for v in (now, LOWEST))
+    return None if found >= lowest else f"needs DuckDB {LOWEST} or newer, this is {now}"
 
 
 def parse(con: duckdb.DuckDBPyConnection, sql: str) -> dict:
     """The JSON tree of one SELECT. ValueError for anything else."""
-    if int(duckdb.__version__.split(".")[0]) < 2:
-        raise RuntimeError(f"Layer A needs DuckDB 2.0 or newer, this is {duckdb.__version__}")
+    if old := too_old():
+        raise RuntimeError(f"pytest-duckmut {old}")
     tree = json.loads(con.execute("SELECT json_serialize_sql(?::VARCHAR)", [sql]).fetchone()[0])
     if tree.get("error"):
         raise ValueError(tree["error_message"])
