@@ -1,9 +1,11 @@
 """Which mutants are dropped before any test runs."""
 
+import importlib
 import os
 import subprocess
 import sys
 
+import duckdb
 import pytest
 from conftest import CORPUS
 
@@ -107,9 +109,9 @@ def test_the_command_prints_verdicts(tmp_path, capsys):
     assert main([str(query), "--schema", str(schema)]) == 0
     out = capsys.readouterr().out
     assert f"run        {query}:3  comparison: > -> >=" in out
-    assert out.splitlines()[-1] == "4 mutants, 4 run"
+    assert out.splitlines()[-1] == "4 changes, 4 run"
     assert main([str(query), "--schema", str(schema), "--all"]) == 0
-    assert capsys.readouterr().out.splitlines()[-1] == "5 mutants, 5 run"  # and a DISTINCT
+    assert capsys.readouterr().out.splitlines()[-1] == "5 changes, 5 run"  # and a DISTINCT
 
 
 @pytest.mark.usefixtures("con")
@@ -118,6 +120,38 @@ def test_the_command_reports_a_bad_query(tmp_path, capsys):
     query.write_text("SELEC 1")
     assert main([str(query)]) == 2
     assert "syntax error" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("con")
+def test_the_command_explains_a_file_that_is_not_there(tmp_path, capsys):
+    query = tmp_path / "q.sql"
+    for options in ([], ["--schema", str(tmp_path / "missing.sql")]):
+        assert main([str(query), *options]) == 2
+        (line,) = capsys.readouterr().err.splitlines()
+        assert line.startswith("error: ") and "No such file" in line
+        query.write_text("SELECT 1")
+
+
+@pytest.mark.usefixtures("con")
+def test_the_command_explains_an_older_duckdb(tmp_path, capsys, monkeypatch):
+    query = tmp_path / "q.sql"
+    query.write_text("SELECT 1")
+    monkeypatch.setattr(duckdb, "__version__", "2.0.0")
+    assert main([str(query)]) == 2
+    assert capsys.readouterr().err == (
+        "error: pytest-duckmut needs DuckDB 2.0.1 or newer, this is 2.0.0\n"
+    )
+
+
+def test_the_same_plan_is_checked_once(con, monkeypatch):
+    change = importlib.import_module("pytest_duckmut.change")
+    asked = []
+    monkeypatch.setattr(change, "classify", lambda con, sql, found: asked.append(sql) or {})
+    check = change.Check([])
+    for sql in (ORIGINAL, "SELECT id FROM o WHERE 1 < c", ORIGINAL.replace("1", "2")):
+        con.execute("CREATE TABLE IF NOT EXISTS o (id INTEGER, c INTEGER)")
+        check.run(con, sql, str, None)
+    assert asked == [ORIGINAL, ORIGINAL.replace("1", "2")]
 
 
 def test_the_command_prints_any_character_to_any_stream(tmp_path):
@@ -242,6 +276,8 @@ UNSURE = {
     "a hidden column": ("", "SELECT filename FROM {} WHERE c > 1", "hidden"),
     "one under another name": ("", "SELECT 1 AS file_index FROM {} WHERE file_index = 0", "hidden"),
     "a macro": ("CREATE TEMP MACRO lower(x) AS x", "SELECT lower('A') FROM {}", OWN),
+    # DuckDB shows it as 953.6 MiB, and makes 953.5 MiB of that.
+    "a setting": ("SET operator_memory_limit = '1GB'", "SELECT * FROM {}", OWN),
     "a variable": ("SET VARIABLE n = 1", "SELECT getvariable('n') FROM {}", OWN),
     "a temporary table": ("CREATE TEMP TABLE a AS SELECT 1 AS x", "SELECT * FROM {}, a", OWN),
     "a new table": ("BEGIN; CREATE TABLE new (i INTEGER)", "SELECT * FROM {}, new", OWN),

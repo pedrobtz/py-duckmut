@@ -16,7 +16,7 @@ the [JSON file](reference.md#the-json-file), as `operator`.
 | `comparison` | `>` to `>=` and `=`, `<` to `<=` and `=`, `>=` to `>` and `=`, `<=` to `<` and `=`, `=` to `>=` and `<=`; `<>` to `=` outside of filters |
 | `logic` | `AND` to `OR`, and back |
 | `arithmetic` | `+` to `-`, and back |
-| `between` | leave the lower or the upper bound out of a `BETWEEN` |
+| `between` | leave out the value of the lower or the upper bound: `x BETWEEN 1 AND 2` to `x > 1 AND x <= 2`, and to `x >= 1 AND x < 2` |
 | `like` | drop the `%` at the start or the end of a `LIKE` or `ILIKE` pattern |
 | `is_null` | `IS NULL` to `IS NOT NULL`, and back, outside of filters |
 | `coalesce_drop` | `coalesce(x, ...)` to `x` |
@@ -74,7 +74,7 @@ The report counts most of these under "Not mutated, by reason":
   the view is changed. It is not where DuckDB cannot write that part as JSON, such as in
   `MERGE`, `INSERT ... RETURNING` or a subquery in the `SET` of an `UPDATE ... FROM`. Then a change of
   the view does not count as survived.
-- A `SELECT` that DuckDB cannot write as JSON, such as a `PIVOT`.
+- A `SELECT` that DuckDB cannot write as JSON, such as a `PIVOT` without an `IN` list. With one, it is changed.
 - Queries built with the methods of a relation, such as `con.table("t").filter("x > 2")`. If the
   text given to such a method reads a view, a change of the view does not count as survived.
 - Queries that run outside the body of a test: in a fixture, `setUp` or `tearDown`. A view is changed

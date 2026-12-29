@@ -79,6 +79,15 @@ def test_every_fault_has_an_expected_result():
     assert len(CAUGHT) == 10
 
 
+def test_what_is_under_the_apache_licence_says_that_it_was_changed():
+    texts = [path.read_text("utf-8").partition("-- tables")[0] for path in FAULTS.glob("*.sql")]
+    apache = [text for text in texts if "Apache-2.0" in text]
+    assert len(apache) == 3
+    assert all("LICENSE-Apache-2.0" in text and "file was changed" in text for text in apache)
+    licence = (FAULTS / "LICENSE-Apache-2.0").read_text("utf-8")
+    assert "Version 2.0, January 2004" in licence and "END OF TERMS AND CONDITIONS" in licence
+
+
 @pytest.mark.parametrize("name", CAUGHT)
 def test_a_default_mutant_is_the_fault_or_it_is_a_known_miss(name):
     text = (FAULTS / f"{name}.sql").read_text(encoding="utf-8")

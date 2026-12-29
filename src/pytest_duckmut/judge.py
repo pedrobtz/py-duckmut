@@ -119,6 +119,7 @@ class Judge:
         self.failures: list[BaseException | None] = []
         self.subtest_failed = self.skipped = False
         self.unmatched: list[str] = []
+        self.any_ran = bool(passed)  # whether the suite has run a test
         self.folders = self.temporary()  # those of the suite's own run, which stay
         self.chosen = self.choose(only)
         # Tests that cannot be used for any query or view, and for one.
@@ -147,7 +148,7 @@ class Judge:
         return [(r, names) for r, names in both if names]
 
     def starts(self) -> str:
-        return f"duckmut: judging {sum(len(names) for _, names in self.chosen)} mutants"
+        return f"duckmut: judging {sum(len(names) for _, names in self.chosen)} changes"
 
     # --- the run ------------------------------------------------------------------------
 

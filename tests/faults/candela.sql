@@ -1,5 +1,6 @@
 -- https://github.com/candelahq/candela/commit/6af7d31bdbf88a9731d1625b87a3e6919d3b4fbe
--- Apache-2.0; see README.md
+-- Apache-2.0; see LICENSE-Apache-2.0
+-- This file was changed: README.md says how the query differs from the project's.
 --
 -- Without a project to filter by, the list had no traces, not those of every project.
 

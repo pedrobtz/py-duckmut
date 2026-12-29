@@ -104,4 +104,4 @@ The MIT licence, for those that have it:
 > OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 > DEALINGS IN THE SOFTWARE.
 
-The Apache License 2.0 is at <https://www.apache.org/licenses/LICENSE-2.0>.
+The Apache License 2.0, for the other three, is in [LICENSE-Apache-2.0](LICENSE-Apache-2.0).

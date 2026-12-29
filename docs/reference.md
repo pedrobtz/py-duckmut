@@ -17,7 +17,7 @@ Without `--duckmut` or `--duckmut-record` the plugin does nothing and leaves Duc
 | --- | --- |
 | `--duckmut` | Run the tests, then change the queries and report what the tests noticed. |
 | `--duckmut-record` | Instead of `--duckmut`: run the tests once and only count the changes. With `--duckmut-json`, list them. |
-| `--duckmut-only NAME` | Judge only the view of this name, or the one change of this name (the code in brackets). If there is neither, judge the queries that contain this text. Can be given more than once. |
+| `--duckmut-only NAME` | Judge only the view of this name, or the one change of this name (the code in brackets). If there is neither, judge the queries that contain this text. It does not take the name of a file. Can be given more than once. |
 | `--duckmut-timeout SECONDS` | Stop DuckDB if a test takes this much longer with a change than without. The default is 10. It cannot stop Python code: if a change makes a loop in your test or program endless, the run hangs. |
 | `--duckmut-fail-under PERCENT` | Fail if the score is lower, or if nothing could be judged. |
 | `--duckmut-json FILE` | Also write the result to a file. |
@@ -41,7 +41,7 @@ them read the changed one. If not, the change is "not judged". The most common r
 - **It did not run the query again.** The text of the query differs from run to run, or the result
   is kept between tests.
 - **It may also read the view in a way that duckmut cannot change**, such as through a macro,
-  in a `PIVOT` or in the text given to a relation's `filter()`.
+  in a `PIVOT` without an `IN` list, or in the text given to a relation's `filter()`.
 - **It skips or fails as expected because of the change**, with `pytest.skip()`, `pytest.xfail()` or the
   mark `xfail`. It noticed something, but your suite would still pass.
 - **It fails when duckmut only writes the same query in another way.** For example, the test checks the text
@@ -88,7 +88,7 @@ changes its meaning, the changelog says so.
 | `recorded` | A list with one entry for each query and view that the tests read. |
 | `not_mutated` | A list of statements that were not changed, each with `reason`, `sql` and `count`. |
 | `lost` | Tests of a worker that died before it could say what they read. |
-| `score` | The score in percent, or `null` if nothing was judged. |
+| `score` | The score in percent, or `null` if no change was judged. |
 | `counts` | The number of changes by verdict. A verdict that did not occur is not there. |
 | `left_out` | The tests that were left out, each with the reason. |
 
@@ -106,13 +106,20 @@ the reason). A mutant is one change:
 | `reason` | Why it was not judged. |
 | `sql` | The changed query, if it survived. |
 
-With `--duckmut-record` there are only `recorded`, `not_mutated` and `lost`, and no verdicts.
+There are only `recorded`, `not_mutated` and `lost`, and no verdicts, with `--duckmut-record`,
+and if pytest stops before all tests have run, as with `-x` after a failure. If you stop the run
+later, while changes are judged, all keys are there, and the rest is "not judged".
 
 ## The changes of one query
 
-This lists the changes of a file with one `SELECT`, without any test. `--all` adds the kinds that
-are off by default and the changes that duckmut knows to be pointless.
+This lists the changes of a file with one `SELECT`, without any test:
 
 ```sh
-python -m pytest_duckmut.mutate totals.sql --all
+python -m pytest_duckmut.mutate totals.sql --schema tables.sql --sql
 ```
+
+| Option | |
+| --- | --- |
+| `--schema FILE` | Run the SQL in this file first, such as `CREATE TABLE`. Then each change also gets `invalid`, `equivalent` or `run`, which means that tests would have to tell. |
+| `--sql` | Also print the changed query. |
+| `--all` | Add the kinds that are off by default and the changes that duckmut knows to be pointless. |

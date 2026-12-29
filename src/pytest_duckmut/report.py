@@ -17,7 +17,7 @@ from pytest_duckmut.judge import (
     TIMEOUT,
     Judge,
 )
-from pytest_duckmut.record import Recorded
+from pytest_duckmut.record import OUTSIDE, Recorded
 
 SHOWN_TESTS = 5
 MEANINGS = {
@@ -48,14 +48,23 @@ class Report:
     def lines(self, verbose: bool) -> Iterator[str]:
         judge, counts = self.judge, self.counts
         for text in judge.unmatched:
-            yield f"--duckmut-only: no recorded view, mutant or query matches {text!r}"
+            yield f"--duckmut-only: no view, change or query matches {text!r}. It takes the name"
+            yield "of a view, the code of a change or a part of a query's text, but not the name of a file."
+        if not self.outcomes:
+            yield from self.nothing()
+            yield from judge.recorder.reasons()
+            return
         failed = judge.session.testsfailed
         if failed:
             yield f"THE SUITE FAILS WITH NOTHING CHANGED: {failed} failed, as shown above. The changes"
             yield "were judged only by the tests that pass."
-        yield "Each query and view was changed in one place at a time, and the tests that read it"
-        yield "were run again. A change that survived is one that no test noticed: give a test"
-        yield "rows for which the change matters, or let it check more of the result."
+        if self.score is None:
+            yield "Queries or views can be changed here, but no change could be judged. So this run"
+            yield "does not say how good the tests are. What became of the changes is below."
+        else:
+            yield "Each query and view was changed in one place at a time, and the tests that read it"
+            yield "were run again. A change that survived is one that no test noticed: give a test"
+            yield "rows for which the change matters, or let it check more of the result."
         for recorded, names in judge.chosen:
             survivors = [n for n in names if judge.verdict(recorded, n).verdict == SURVIVED]
             if survivors:
@@ -70,8 +79,8 @@ class Report:
                 f"Score: {self.score:.1f}%, {noticed} of {noticed + counts[SURVIVED]}"
                 " changes were noticed"
             )
-        for verdict, meaning in MEANINGS.items():
-            yield f"  {counts[verdict]:>4}  {verdict:<11}  {meaning}"
+            for verdict, meaning in MEANINGS.items():
+                yield f"  {counts[verdict]:>4}  {verdict:<11}  {meaning}"
         yield (
             f"Dropped before the tests: {counts[INVALID]} that DuckDB refuses,"
             f" {counts[EQUIVALENT]} that it runs just as it runs the original"
@@ -82,6 +91,33 @@ class Report:
             for test, reason in judge.left_out.items():
                 yield f"  {test}: {reason}"
         yield from judge.recorder.reasons()
+
+    def nothing(self) -> Iterator[str]:
+        """Why there was no change to judge, and what to do."""
+        judge, recorder = self.judge, self.judge.recorder
+        reasons = {reason for reason, _ in recorder.not_mutated}
+        if any(recorded.mutants for recorded in recorder.recorded.values()):
+            yield "Nothing was changed, because --duckmut-only leaves nothing to change."
+        elif recorder.lost:
+            yield "Nothing was changed, because a worker died before it said what its tests ran."
+            yield "Find out why it died, or run without -n."
+        elif not judge.any_ran:
+            yield "Nothing was changed, because no test ran. Check which tests pytest was told to run."
+        elif recorder.recorded:
+            yield "Nothing was changed, because the queries in the tests have nothing that duckmut"
+            yield "changes, such as a join, a condition or a sum."
+            if reasons:
+                yield "Others were left out, for the reasons below. Run the query that you want to check in"
+                yield "the body of a test."
+        elif not reasons:
+            yield "Nothing was changed, because the tests ran no query with Python's duckdb. duckmut"
+            yield "does not see the queries of another process: run them in the test itself."
+        elif reasons == {OUTSIDE}:
+            yield "Nothing was changed, because all queries ran outside the body of a test, such as in"
+            yield "a fixture. Run the query that you want to check in the test itself."
+        else:
+            yield "Nothing was changed, because no test ran a SELECT that duckmut can change. The"
+            yield "reasons are below. Run the query that you want to check in the body of a test."
 
     def survivors(self, recorded: Recorded, names: list[str], verbose: bool) -> Iterator[str]:
         yield f"{recorded.title}: {len(names)} survived"

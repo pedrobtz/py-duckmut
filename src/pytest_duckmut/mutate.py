@@ -628,21 +628,25 @@ def classify(con: duckdb.DuckDBPyConnection, sql: str, found: list[Mutant]) -> d
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="pytest_duckmut.mutate", description="List a query's mutants."
+        prog="pytest_duckmut.mutate", description="List the changes of one query."
     )
     parser.add_argument("query", type=Path, help="a file with one SELECT")
     parser.add_argument("--schema", type=Path, help="SQL that creates the tables; adds verdicts")
-    parser.add_argument("--sql", action="store_true", help="print each mutant's SQL too")
-    parser.add_argument("--all", action="store_true", help="every operator, and no rules")
+    parser.add_argument("--sql", action="store_true", help="print the SQL of each change too")
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="also the kinds that are off by default, and pointless changes",
+    )
     args = parser.parse_args(argv)
-    sql = args.query.read_text(encoding="utf-8")
     with duckdb.connect() as con:
         try:
+            sql = args.query.read_text(encoding="utf-8")
             if args.schema:
                 con.execute(args.schema.read_text(encoding="utf-8"))
             found = mutants(con, sql, off=(), rules=False) if args.all else mutants(con, sql)
             verdicts = classify(con, sql, found) if args.schema else {}
-        except (ValueError, duckdb.Error) as error:
+        except (OSError, ValueError, RuntimeError, duckdb.Error) as error:
             print(f"error: {error}", file=sys.stderr)
             return 2
     for m in found:
@@ -651,7 +655,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.sql:
             print(f"    {m.sql}")
     counts = "".join(f", {n} {verdict}" for verdict, n in Counter(verdicts.values()).items())
-    print(f"{len(found)} mutants{counts}")
+    print(f"{len(found)} changes{counts}")
     return 0
 
 

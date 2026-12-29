@@ -1,5 +1,6 @@
 -- https://github.com/laithalsaadoon/claude-sql/commit/dbac4783ad3710a68221c1ae4ecac4b50421343f
--- Apache-2.0; see README.md
+-- Apache-2.0; see LICENSE-Apache-2.0
+-- This file was changed: README.md says how the query differs from the project's.
 --
 -- A pair of messages that was classified again was counted once for each time, not only as it
 -- was classified last.

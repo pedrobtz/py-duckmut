@@ -193,7 +193,7 @@ def has_modifier(node: dict, kind: str) -> bool:
 
 
 def has_limit(node: dict) -> bool:
-    return has_modifier(node, "LIMIT_MODIFIER") or has_modifier(node, "LIMIT_PERCENT_MODIFIER")
+    return has_modifier(node, "LIMIT_MODIFIER")  # also LIMIT 5%
 
 
 def ignores_duplicates(tree: dict, path: Path_) -> bool:

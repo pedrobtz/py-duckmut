@@ -51,7 +51,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="append",
         default=[],
         metavar="NAME",
-        help="judge only the view or the mutant of this name, or else the queries that contain"
+        help="judge only the view or the change of this name, or else the queries that contain"
         " this text; can be given more than once",
     )
     group.addoption(
@@ -92,6 +92,8 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
     used = "--duckmut" if options.duckmut else "--duckmut-record"
     if out and not out.absolute().parent.is_dir():
         raise pytest.UsageError(f"--duckmut-json: no directory {out.absolute().parent}")
+    if out and out.is_dir():
+        raise pytest.UsageError(f"--duckmut-json: {out.absolute()} is a directory, not a file")
 
     from pytest_duckmut.tree import too_old
 
@@ -121,6 +123,7 @@ class Recording:
         self.passed: dict[str, bool] = {}
         self.controller: Controller | None = None  # with pytest-xdist, but not in a worker
         self.is_worker = False
+        self.failed: list[str] = []  # why the run fails although the tests pass
 
     @pytest.hookimpl(tryfirst=True)
     def pytest_sessionstart(self, session: pytest.Session) -> None:
@@ -242,12 +245,20 @@ class Recording:
             report = Report(self.judge)
             found = report.as_json()
             least = option.duckmut_fail_under
-            self.too_low = least is not None and (report.score is None or report.score < least)
-            if self.too_low and session.exitstatus == pytest.ExitCode.OK:
-                session.exitstatus = pytest.ExitCode.TESTS_FAILED
+            if least is not None and report.score is None:
+                self.failed.append(
+                    f"no score for --duckmut-fail-under={least:g}: no change was judged"
+                )
+            elif least is not None and report.score < least:
+                self.failed.append(f"the score is under --duckmut-fail-under={least:g}")
         if option.duckmut_json:
             text = json.dumps(found, indent=1, ensure_ascii=False)
-            option.duckmut_json.write_text(text + "\n", encoding="utf-8")
+            try:
+                option.duckmut_json.write_text(text + "\n", encoding="utf-8")
+            except OSError as error:
+                self.failed.append(f"--duckmut-json could not be written: {error}")
+        if self.failed and session.exitstatus == pytest.ExitCode.OK:
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
     def pytest_terminal_summary(self, terminalreporter: pytest.TerminalReporter) -> None:
         option = terminalreporter.config.option
@@ -263,8 +274,5 @@ class Recording:
             lines = Report(self.judge).lines(verbose=terminalreporter.verbosity > 0)
         for line in lines:
             terminalreporter.line(line)
-        if self.judge and self.too_low:
-            terminalreporter.line(
-                f"FAILED: the score is under --duckmut-fail-under={option.duckmut_fail_under:g}",
-                red=True,
-            )
+        for why in self.failed:
+            terminalreporter.line(f"FAILED: {why}", red=True)
