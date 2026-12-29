@@ -22,6 +22,9 @@ def root(pytester):
     pytester.makeini("[pytest]")
 
 
+# These suites write their queries in the test file, which a run leaves out without this.
+JUDGE = ("--duckmut", "--duckmut-test-queries")
+
 CONFTEST = """
 import duckdb
 import pytest
@@ -67,7 +70,7 @@ def mutate(pytester):
         pytester.makeconftest(conftest)
         pytester.makepyfile(test_file)
         out = pytester.path / "out.json"
-        result = pytester.runpytest_inprocess("--duckmut", "--duckmut-json", str(out), *options)
+        result = pytester.runpytest_inprocess(*JUDGE, "--duckmut-json", str(out), *options)
         result.assert_outcomes(**(outcomes or {"passed": test_file.count("def test_")}))
         return Found(result, out)
 
@@ -1421,7 +1424,7 @@ def test_a_failed_test_does_not_keep_its_database_open(pytester):
             con.close()
     """)
     # In this process pytester itself would keep every error.
-    result = pytester.runpytest_subprocess("--duckmut")
+    result = pytester.runpytest_subprocess(*JUDGE)
     result.stdout.fnmatch_lines(["Score: 100.0%, 4 of 4 changes were noticed", "     4  killed *"])
 
 
@@ -1440,7 +1443,7 @@ def test_recording_does_not_keep_a_failed_tests_database_open(pytester):
             duckdb.connect("kept.db", read_only=True)
     """)
     pytester.runpytest_subprocess("-p", "no:duckmut").assert_outcomes(passed=1, failed=1)
-    pytester.runpytest_subprocess("--duckmut").assert_outcomes(passed=1, failed=1)
+    pytester.runpytest_subprocess(*JUDGE).assert_outcomes(passed=1, failed=1)
 
 
 @pytest.mark.parametrize("scope", ["function", "module"])
@@ -1510,7 +1513,7 @@ def test_an_interrupt_stops_the_run_and_the_rest_is_not_judged(pytester):
     """)
     out = pytester.path / "out.json"
     result = pytester.runpytest_inprocess(
-        "--duckmut", "--duckmut-json", str(out), "--pdb", no_reraise_ctrlc=True
+        *JUDGE, "--duckmut-json", str(out), "--pdb", no_reraise_ctrlc=True
     )
     assert result.ret == pytest.ExitCode.INTERRUPTED
     found = Found(result, out)
@@ -1990,7 +1993,7 @@ NOTHING = {
 def test_a_run_with_nothing_to_judge_says_why(pytester, suite, options, why, workers):
     pytester.makeconftest(CONFTEST)
     pytester.makepyfile(suite)
-    result = pytester.runpytest_subprocess("--duckmut", *options, *workers)
+    result = pytester.runpytest_subprocess(*JUDGE, *options, *workers)
     ran = "-k" not in options
     assert result.ret == (pytest.ExitCode.OK if ran else pytest.ExitCode.NO_TESTS_COLLECTED)
     text = result.stdout.str().partition("= duckmut =")[2]
@@ -2032,7 +2035,7 @@ def test_a_result_that_cannot_be_written_still_has_its_report(pytester, workers)
             Path("out.json").mkdir(exist_ok=True)
             assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
     """)
-    result = pytester.runpytest_subprocess("--duckmut", "--duckmut-json=out.json", *workers)
+    result = pytester.runpytest_subprocess(*JUDGE, "--duckmut-json=out.json", *workers)
     assert result.ret == pytest.ExitCode.TESTS_FAILED
     result.assert_outcomes(passed=1)
     result.stdout.fnmatch_lines(
@@ -2044,7 +2047,7 @@ def test_a_result_that_cannot_be_written_still_has_its_report(pytester, workers)
 @pytest.mark.parametrize("workers", [[], ["-n2"]], ids=["", "xdist"])
 def test_a_folder_is_refused_before_any_test_runs(pytester, workers):
     pytester.makepyfile("def test_it(): open('ran', 'w').close()")
-    result = pytester.runpytest_subprocess("--duckmut", "--duckmut-json=.", *workers)
+    result = pytester.runpytest_subprocess(*JUDGE, "--duckmut-json=.", *workers)
     assert result.ret == pytest.ExitCode.USAGE_ERROR
     assert "is a directory, not a file" in result.stderr.str()
     assert not (pytester.path / "ran").exists()
@@ -2056,6 +2059,7 @@ def test_a_folder_is_refused_before_any_test_runs(pytester, workers):
         (["--duckmut", "--duckmut-record"], "do not go together"),
         (["--duckmut-only=v"], "--duckmut-only needs --duckmut"),
         (["--duckmut-record", "--duckmut-timeout=1"], "--duckmut-timeout needs --duckmut"),
+        (["--duckmut-test-queries"], "--duckmut-test-queries needs --duckmut"),
         (["--duckmut-since="], "--duckmut-since needs --duckmut"),
         (["--duckmut-record", "--duckmut-accept"], "--duckmut-accept needs --duckmut"),
         (["--duckmut-fail-under=0"], "--duckmut-fail-under needs --duckmut"),

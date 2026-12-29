@@ -57,7 +57,9 @@ class Report:
     def nothing_to_do(self) -> bool:
         """Whether there is no score only because of what the user has set aside."""
         choice, recorder = self.judge.choice, self.judge.recorder
-        none_changed = choice.since and (recorder.recorded or not choice.changed)
+        # What is left out because it is written in the tests, the user did not set aside.
+        others = recorder.recorded and (choice.before or not choice.in_tests)
+        none_changed = choice.since and (others or not choice.changed)
         return bool(
             self.score is None
             and (choice.accepted or none_changed)
@@ -124,7 +126,11 @@ class Report:
         elif choice.before:
             yield "Nothing was judged, because no query or view that the tests read has changed since"
             yield f"{choice.since}."
-        elif any(recorded.mutants for recorded in recorder.recorded.values()):
+        elif choice.in_tests and not recorder.lost:
+            yield "Nothing was judged, because each query that duckmut can change here is written in the"
+            yield "tests. Let a test run a query or read a view of your project. Or use"
+            yield "--duckmut-test-queries, which judges the queries of the tests too."
+        elif not choice.in_tests and any(r.mutants for r in recorder.recorded.values()):
             yield "Nothing was changed, because --duckmut-only leaves nothing to change."
         elif recorder.lost:
             yield "Nothing was changed, because a worker died before it said what its tests ran."
@@ -150,6 +156,11 @@ class Report:
     def set_aside(self) -> Iterator[str]:
         """What was not judged because the user said so."""
         choice = self.judge.choice
+        if choice.in_tests:
+            yield (
+                f"Queries left out because they are written in the tests: {choice.in_tests}"
+                " (--duckmut-test-queries judges them too)"
+            )
         if self.counts[ACCEPTED]:
             yield f"Accepted in {FILE}, so not run and not in the score: {self.counts[ACCEPTED]}"
         if choice.after:

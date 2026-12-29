@@ -360,6 +360,7 @@ class Recorded:
     file: str | None = None  # the .sql file that has its text
     lines: dict[str, int] = field(default_factory=dict)  # by mutant; in `file`, or in its text
     texts: dict[str, None] = field(default_factory=dict)  # of the statements that read it
+    in_tests: bool = False  # whether it is a query that is written only in the tests
 
     @property
     def title(self) -> str:
@@ -377,6 +378,7 @@ class Recorder:
         self.broken: list[BaseException] = []  # raised by fixtures for another reason
         self.change: Change | None = None
         self.origins: Origins | None = None  # with --duckmut-since
+        self.test_files: set[str] = set()  # those that pytest collected
         self.listing = False  # or done with it, so that nothing more is recorded
         self.creating: dict[str, None] = {}  # each text that creates a view or macro
         self.seen: dict[Seen, None] = {}
@@ -718,6 +720,7 @@ class Recorder:
                     "view": r.view,
                     "sql": r.sql,
                     "file": r.file,
+                    "in_tests": r.in_tests,
                     "tests": list(r.tests),
                     "mutants": [
                         {k: getattr(m, k) for k in shown} | {"line": r.lines.get(m.name)}
@@ -743,6 +746,9 @@ class Recorder:
         )
         for r in found:
             yield f"  {r.title:<60} {len(r.mutants):>4} changes {len(r.tests):>4} tests"
+        if left := sum(r.in_tests for r in found):
+            yield f"--duckmut leaves out {left} of these queries, because they are written in the tests, unless"
+            yield "you also use --duckmut-test-queries"
         yield from self.reasons()
 
     def reasons(self) -> Iterator[str]:

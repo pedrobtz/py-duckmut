@@ -8,15 +8,12 @@ have changed it, so then it is judged.
 
 from __future__ import annotations
 
-import ast
 import inspect
 import os
 import subprocess
 import sys
 import sysconfig
-import unicodedata
-import warnings
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Collection, Iterable
 from functools import cache
 from pathlib import Path
 
@@ -25,6 +22,7 @@ import pytest
 from pytest_duckmut.accepted import FILE as ACCEPTED
 from pytest_duckmut.record import CREATES_VIEW, Recorded, Recorder, split_name
 from pytest_duckmut.sources import VIEW_NAME, Files
+from pytest_duckmut.texts import one_name, one_space, pieces
 
 OPTION = "--duckmut-since"
 SHALLOW = (
@@ -81,28 +79,6 @@ def git(folder: Path | str, *arguments: str) -> tuple[int, str]:
         raise pytest.UsageError(f"{OPTION} needs git, which could not be run: {error}") from None
     out = (done.stderr if done.returncode else done.stdout).decode("utf-8", "surrogateescape")
     return done.returncode, out.strip().partition("\n")[0] if done.returncode else out
-
-
-def one_name(path: str) -> str:
-    """The same for the same file, whatever the system does with letters and slashes."""
-    return unicodedata.normalize("NFC", path.replace(os.sep, "/")).casefold()
-
-
-def one_space(text: str) -> str:
-    return " ".join(text.split()).strip("; ")
-
-
-def pieces(name: str, text: str) -> Iterator[str]:
-    """Each text in a file that can be a query: also each statement, if it has several."""
-    texts = [text]
-    if name.endswith(".py"):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            nodes = ast.walk(ast.parse(text))
-        texts = [n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)]
-    for each in texts:
-        yield one_space(each)
-        yield from map(one_space, each.split(";"))
 
 
 class Since:

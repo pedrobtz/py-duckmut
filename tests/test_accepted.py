@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from tests.test_mutate import CONFTEST, Found
+from tests.test_mutate import CONFTEST, JUDGE, Found
 
 pytest_plugins = ["pytester"]
 
@@ -30,7 +30,7 @@ def suite(pytester):
         out = pytester.path / "out.json"
         workers = any(option.startswith("-n") for option in options)
         run = pytester.runpytest_subprocess if workers else pytester.runpytest_inprocess
-        result = run("--duckmut", "--duckmut-json", str(out), *options)
+        result = run(*JUDGE, "--duckmut-json", str(out), *options)
         result.assert_outcomes(passed=passed)
         return Found(result, out)
 
@@ -218,7 +218,7 @@ def test_out_of_date_with_testpaths(suite, pytester):
 def test_a_skipped_test_may_have_the_entry(suite, pytester):
     suite.file.write_text('{"accepted": [{"name": "gone"}]}')
     pytester.makepyfile(test_other="import pytest\n\ndef test_other(): pytest.skip()")
-    result = pytester.runpytest_inprocess("--duckmut")
+    result = pytester.runpytest_inprocess(*JUDGE)
     result.stdout.fnmatch_lines(["*But 1 tests were skipped or failed. Keep an entry*"])
 
 
@@ -250,7 +250,7 @@ def test_nothing_is_left_to_judge(suite):
 def test_a_broken_file_is_an_error_before_the_tests(pytester, suite, content, error):
     suite.file.write_bytes(content) if content else suite.file.mkdir()
     workers = ["-n2"] if content == b"[]" else []
-    result = pytester.runpytest_subprocess("--duckmut", *workers)
+    result = pytester.runpytest_subprocess(*JUDGE, *workers)
     assert result.ret == pytest.ExitCode.USAGE_ERROR
     result.stderr.fnmatch_lines([f"ERROR: *duckmut-accepted.json*{error.replace('[', '[[]')}*"])
     assert "passed" not in result.stdout.str()

@@ -19,9 +19,10 @@ Without `--duckmut` or `--duckmut-record` the plugin does nothing and leaves Duc
 | `--duckmut-record` | Instead of `--duckmut`: run the tests once and only count the changes. With `--duckmut-json`, list them. |
 | `--duckmut-only NAME` | Judge only the view of this name, or the one change of this name (the code in brackets). If there is neither, judge the queries that contain this text. It does not take the name of a file. Can be given more than once. |
 | `--duckmut-since REF` | Judge only the queries and views that [changed](#only-what-changed) since the last commit that `HEAD` shares with `REF`, such as `origin/main`. |
+| `--duckmut-test-queries` | Also judge the queries that are [written only in the tests](#queries-written-in-tests). |
 | `--duckmut-accept` | Add the changes that survive to `duckmut-accepted.json`, so that [later runs leave them out](#accepted-changes). |
 | `--duckmut-timeout SECONDS` | Stop DuckDB if a test takes this much longer with a change than without. The default is 10. It cannot stop Python code: if a change makes a loop in your test or program endless, the run hangs. |
-| `--duckmut-fail-under PERCENT` | Fail if the score is lower, or if nothing could be judged. It does not fail if there was nothing to judge because of `--duckmut-since` or because all is accepted. |
+| `--duckmut-fail-under PERCENT` | Fail if the score is lower, or if nothing could be judged. It does not fail if there was nothing to judge because of `--duckmut-since` or because all is accepted. It does fail if all queries are left out because they are written in the tests. |
 | `--duckmut-json FILE` | Also write the result to a file. |
 
 The other options of pytest work as always. For example, `pytest --duckmut tests/test_orders.py`
@@ -63,6 +64,32 @@ Statements that create or load tables are left alone. But duckmut cannot know wh
 the rows of a `SELECT`. If it only prepares data with them, as with `SELECT max(id)` before an
 `INSERT` or with `con.sql("SELECT ...").create("orders")`, the `SELECT` is changed all the same, and a
 survivor there says little about your tests.
+
+## Queries written in tests
+
+A test often checks a view with a query of its own:
+
+```python
+rows = con.execute(f"SELECT total FROM sales WHERE day = '{DAY}'").fetchall()
+```
+
+To change this query says little about the SQL of your project. So duckmut leaves it out, and the
+report says how many there are. The view `sales` is judged as always.
+
+A query is left out only if its text is in a test file that pytest collected, or in a
+`conftest.py`, and in no other `.py` or `.sql` file below pytest's root directory. White space does not matter. If
+duckmut is not sure, it judges the query:
+
+- An f-string counts as the text of the test if its fixed parts have at least two words that are not
+  SQL, such as a table and a column. What is put in must be a plain value, such as a name or a
+  date, or be written in the tests too.
+- A text that the test puts together with `+`, `%`, `.format()` or `join()` does not count.
+- A text that the test compares with `==` or `in` does not count: it can be what your code should make.
+- If an f-string or a template in another file can make the same text, the query is judged.
+- A helper module of the tests is another file. So is a test file that is not part of this run.
+
+A view is always judged, also if a test creates it. So is a query that `--duckmut-only`
+names or finds by its text. To judge all, use `--duckmut-test-queries`.
 
 ## Accepted changes
 
@@ -168,7 +195,8 @@ changes its meaning, the changelog says so.
 | `out_of_date` | The names in `duckmut-accepted.json` that fit no change any more, as far as this run can know. |
 
 An entry of `recorded` has `view` (its name, or `null` for a query), `sql`, `file` (the `.sql` file,
-or `null`), `tests`, `mutants` and `not_used` (tests that could not be used for this query, with
+or `null`), `in_tests` (whether it is a query that is
+[written only in the tests](#queries-written-in-tests)), `tests`, `mutants` and `not_used` (tests that could not be used for this query, with
 the reason). A mutant is one change:
 
 | Key | |
@@ -177,7 +205,7 @@ the reason). A mutant is one change:
 | `family`, `operator` | The kind of change, as in [the list](changes.md). |
 | `change` | The change in words, such as `LEFT JOIN -> INNER JOIN`. |
 | `line` | The line in `file`, or in the query if there is no file; `null` if it is not known. |
-| `verdict` | `killed`, `query error`, `timeout`, `survived`, `invalid`, `equivalent`, `accepted` or `not judged`. Not there if `--duckmut-only` or `--duckmut-since` left the change out. |
+| `verdict` | `killed`, `query error`, `timeout`, `survived`, `invalid`, `equivalent`, `accepted` or `not judged`. Not there if the change was left out: by `--duckmut-only` or `--duckmut-since`, or because its query is written in the tests. |
 | `reason` | Why it was not judged, or the reason in `duckmut-accepted.json`. |
 | `sql` | The changed query, if it survived. |
 

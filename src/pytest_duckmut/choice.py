@@ -20,6 +20,7 @@ class Choice:
     # Those that are not run, each with the reason that a person gave.
     accepted: list[tuple[Recorded, str, str]] = field(default_factory=list)
     out_of_date: list[dict] = field(default_factory=list)  # entries of the file that fit nothing
+    in_tests: int = 0  # queries left out because they are written only in the tests
     since: str | None = None  # the REF of --duckmut-since
     changed: bool = True  # whether git shows any change
     before: int = 0  # the queries and views before --duckmut-since
@@ -67,9 +68,15 @@ def choose(
     since: Since | None,
     accepted: Accepted | None,
     whole: bool,
+    test_queries: bool,
 ) -> Choice:
-    """`whole` is whether every test of the project was asked to run."""
+    """`whole` is whether every test of the project was asked to run, `test_queries` whether to
+    judge the queries that are written only in the tests. What `only` names is judged anyway."""
     choice = only_these(recorder, only)
+    if not (test_queries or only):
+        everything = choice.chosen
+        choice.chosen = [(r, names) for r, names in everything if not r.in_tests]
+        choice.in_tests = len(everything) - len(choice.chosen)
     if since:
         why = since.judge_these(recorder, [r for r, _ in choice.chosen])
         choice.since, choice.changed = since.ref, bool(since.changed)

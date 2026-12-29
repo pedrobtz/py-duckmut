@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from pytest_duckmut.workers import Controller, Suite
-from tests.test_mutate import CONFTEST, OF_V, Found
+from tests.test_mutate import CONFTEST, JUDGE, OF_V, Found
 
 pytest_plugins = ["pytester"]
 
@@ -23,14 +23,14 @@ LOST = "a worker died before duckmut knew what its tests read, and they might ha
 
 @pytest.fixture
 def mutate(pytester):
-    def run(test_file, *options, conftest=CONFTEST, mode="--duckmut", **outcomes):
+    def run(test_file, *options, conftest=CONFTEST, mode=JUDGE, **outcomes):
         pytester.makeconftest(conftest)
         pytester.makepyfile(test_file)
         out = pytester.path / "out.json"
         out.unlink(missing_ok=True)
         # A test that hangs is stopped, so that a worker nobody answers fails the test.
         result = pytester.runpytest_subprocess(
-            mode, "--duckmut-json", str(out), *options, timeout=100
+            *mode, "--duckmut-json", str(out), *options, timeout=100
         )
         result.assert_outcomes(**(outcomes or {"passed": test_file.count("def test_")}))
         return Found(result, out)
@@ -209,7 +209,7 @@ def test_each_way_to_spread_the_tests(mutate, dist):
 
 def test_record_lists_the_same(mutate):
     found = [
-        everything(mutate(SUITE, *options, mode="--duckmut-record", failed=1, passed=17))
+        everything(mutate(SUITE, *options, mode=("--duckmut-record",), failed=1, passed=17))
         for options in ([], ["-n3"])
     ]
     assert found[0]["recorded"] == found[1]["recorded"]
@@ -259,7 +259,7 @@ def test_failures_in_two_workers_add_up_to_maxfail(most, stops):
     assert Controller.stopped(controller) is stops
 
 
-@pytest.mark.parametrize("mode", ["--duckmut", "--duckmut-record"])
+@pytest.mark.parametrize("mode", [JUDGE, ("--duckmut-record",)])
 def test_what_a_worker_recorded_is_listed_if_xdist_stops_first(mutate, mode):
     """xdist stops when it hears of the failure, which can be before the worker is done."""
     slow_to_end = """
@@ -510,7 +510,7 @@ def test_an_interrupt_leaves_the_rest_not_judged(pytester, monkeypatch, to_all):
     """)
     out = pytester.path / "out.json"
     start = ["-c", HEARS] if WINDOWS else ["-m", "pytest"]
-    command = [sys.executable, *start, "--duckmut", "-n2", f"--duckmut-json={out}"]
+    command = [sys.executable, *start, *JUDGE, "-n2", f"--duckmut-json={out}"]
     if WINDOWS:
         apart = {"creationflags": subprocess.CREATE_NEW_CONSOLE}
     else:
