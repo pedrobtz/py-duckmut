@@ -6,7 +6,7 @@ from functools import partial
 
 import duckdb
 import pytest
-from conftest import CORPUS
+from conftest import CORPUS, SCHEMA
 
 from pytest_duckmut.mutate import OPERATORS, changed_trees, mutants
 from pytest_duckmut.tree import get, parse, replaced, walk
@@ -133,6 +133,18 @@ CASES = [
     ("asof_reverse", "ASOF < -> >",
      "SELECT a.x, b.x FROM a ASOF JOIN b ON a.x * 0 = b.x * 0 AND a.x < b.x",
      [(1, 2), (2, 4), (2, 4), (3, 4)], [(3, 2)]),
+    ("order_reverse", "ORDER BY key 1: ASC -> DESC", "SELECT x FROM a ORDER BY x LIMIT 1",
+     [(1,)], [(3,)]),
+    ("order_reverse", "ORDER BY key 1: DESC -> ASC", "SELECT x FROM a ORDER BY x DESC LIMIT 2",
+     [(2,), (3,)], [(1,), (2,)]),
+    ("order_reverse", "ORDER BY key 2: ASC -> DESC",
+     "SELECT DISTINCT ON (p) p, q FROM (VALUES (1, 1), (1, 2)) t(p, q) ORDER BY p, q",
+     [(1, 1)], [(1, 2)]),
+    ("order_reverse", "ORDER BY key 1: ASC -> DESC", "SELECT x, rank() OVER (ORDER BY x) FROM a",
+     [(1, 1), (2, 2), (2, 2), (3, 4)], [(1, 4), (2, 2), (2, 2), (3, 1)]),
+    ("order_reverse", "ORDER BY key 1: DESC -> ASC",
+     "SELECT string_agg(z, ',' ORDER BY x DESC NULLS FIRST) FROM b", [("four,two",)],
+     [("two,four",)]),
     ("constant", "1 -> 2", "SELECT x FROM a WHERE x > 1", [(2,), (2,), (3,)], [(3,)]),
     ("constant", "2 -> 1", "SELECT x FROM a WHERE 2 > x", [(1,)], []),
     ("constant", "2 -> 1", "SELECT x FROM a WHERE x >= 2",
@@ -143,6 +155,11 @@ CASES = [
      [(3,)], [(4,)]),
     ("constant", "1 -> 2", "SELECT x FROM a ORDER BY x LIMIT 1", [(1,)], [(1,), (2,)]),
     ("constant", "1 -> 2", "SELECT x FROM a WHERE x IN (1, y)", [(1,)], [(2,), (2,)]),
+    ("column_swap", "x -> y", "SELECT max(x) FROM a", [(3,)], [(20,)]),
+    ("column_swap", "a.x -> a.y", "SELECT z FROM a JOIN b ON a.x = b.x", [("two",), ("two",)], []),
+    ("text", "'two' -> 'two_duckmut'", "SELECT x FROM b WHERE z = 'two'", [(2,)], []),
+    ("text", "'' -> '_duckmut'", "SELECT coalesce(z, '') FROM a LEFT JOIN b USING (x)",
+     [("",), ("",), ("two",), ("two",)], [("_duckmut",), ("_duckmut",), ("two",), ("two",)]),
 ]  # fmt: skip
 
 
@@ -194,6 +211,19 @@ REFUSALS = [
     ("constant", "SELECT count(1) FROM a"),
     ("constant", "SELECT x FROM a WHERE EXISTS (SELECT 1 FROM b LIMIT 1)"),
     ("constant", "SELECT 1.5, '1', DATE '2020-01-01'"),
+    ("column_swap", "SELECT x, z FROM b"),  # no other of its type
+    ("column_swap", "SELECT count(*) FROM a WHERE x = y"),  # nobody writes `y = y`
+    ("column_swap", "SELECT x, count(*) FROM a GROUP BY x"),  # invalid
+    ("column_swap", "SELECT v.c FROM (SELECT x * 2 AS c, 1 / 2 AS d FROM b) v"),  # what type?
+    ("column_swap", "SELECT list_transform([1], lambda x: x + 1) FROM a"),
+    ("order_reverse", "SELECT count(*) FROM (SELECT x FROM a ORDER BY x)"),
+    ("text", "SELECT x FROM b WHERE z <> 'two' AND z NOT IN ('four')"),  # filter_drop
+    ("text", "SELECT x FROM b WHERE z LIKE '%o%' AND regexp_matches(z, 'o')"),
+    ("text", "SELECT date_trunc('month', DATE '2020-01-01'), strftime(DATE '2020-01-01', '%Y')"),
+    ("text", "SELECT INTERVAL '1 day', '7'::INTEGER, ('2020' || '-01-01')::DATE"),
+    ("text", "SELECT x FROM a WHERE x = '1' OR current_date = '2020-01-01'"),
+    ("text", "SELECT '{\"k\": 1}'::JSON ->> '$.k', {'k': 1}['k']"),
+    ("text", "SELECT x FROM a, (VALUES ('v')) v WHERE EXISTS (SELECT 'one' FROM b)"),
 ]
 
 
@@ -733,6 +763,9 @@ def test_no_rule_reads_the_rows(con):
         ("ranking", RANK),
         ("frame_mode", FRAME),
         ("null_as_value", "SELECT x = y FROM a"),
+        ("column_swap", "SELECT x FROM a"),
+        ("text", "SELECT 'one'"),
+        ("order_reverse", "SELECT x FROM a ORDER BY x"),
     ],
 )
 def test_a_noisy_operator_is_off_until_asked_for(con, operator, sql):
@@ -842,11 +875,15 @@ def test_a_dropped_condition_is_found_beside_an_or(con):
 
 
 def test_names_are_unique_and_the_same_in_another_process(con, tmp_path):
-    query = tmp_path / "q.sql"
+    query, schema = tmp_path / "q.sql", tmp_path / "s.sql"
     query.write_text(CORPUS[3])
-    names = [m.name for m in everything(con, CORPUS[3])]
+    schema.write_text(SCHEMA)
+    found = everything(con, CORPUS[3])
+    names = [m.name for m in found]
     assert len(set(names)) == len(names) > 5
+    assert "column_swap" in {m.operator for m in found}
     command = [sys.executable, "-m", "pytest_duckmut.mutate", "--all", str(query)]
+    command += ["--schema", str(schema)]
     out = subprocess.run(command, capture_output=True, text=True, check=True).stdout
     assert [line.split()[0] for line in out.splitlines()[:-1]] == names
 

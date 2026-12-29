@@ -185,8 +185,8 @@ jobs:
 - A query that is written only in your tests, such as one that checks a view, is left out: the
   score is about the SQL of your project. The report counts them, and `--duckmut-test-queries`
   judges them too.
-- Only a `SELECT` is changed, not what creates or loads tables, and not everything in it. For example, no column is replaced
-  by another.
+- Only a `SELECT` is changed, not what creates or loads tables, and not everything in it. For example,
+  a column is replaced by another only with `--duckmut-with column_swap`.
 
 More:
 

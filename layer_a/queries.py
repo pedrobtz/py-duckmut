@@ -22,6 +22,7 @@ TIME_LIMIT = 5.0  # seconds, for one query of one test
 CONFIG = {"threads": 1, "memory_limit": "1GB", "max_temp_directory_size": "0GB"}
 # Stage 0 judged the operators of its time, before there were rules.
 LATER = tuple(o.__name__ for family in ("duckdb", "identifier") for o in OPERATORS[family])
+LATER += ("order_reverse",)
 every_mutant = partial(mutants, off=LATER, rules=False)
 
 

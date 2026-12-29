@@ -205,6 +205,26 @@ def test_a_kind_that_is_off_is_not_out_of_date(suite):
     assert suite().json["out_of_date"] == ["two"]
 
 
+@pytest.mark.parametrize("workers", [(), ("-n2",)])
+def test_a_kind_that_is_turned_on_can_be_out_of_date(suite, pytester, workers):
+    """An entry of another kind is only known to be if a run makes that kind."""
+    test = """
+def test_it(con):
+    assert con.execute("SELECT x FROM t WHERE y > 15").fetchall()
+"""
+    pytester.makepyfile(test_it=test)
+    on = "--duckmut-with=column_swap"
+    suite("--duckmut-accept", on, *workers, passed=1)
+    swaps = [e["name"] for e in suite.read() if e["operator"] == "column_swap"]
+    others = [e["name"] for e in suite.read() if e["operator"] != "column_swap"]
+    assert len(swaps) == 1
+    assert suite(*workers, passed=1).json["out_of_date"] == []
+    assert suite(on, *workers, passed=1).json["counts"]["accepted"] == len(swaps + others)
+    pytester.makepyfile(test_it=test.replace("15", "16"))
+    assert sorted(suite(*workers, passed=1).json["out_of_date"]) == sorted(others)
+    assert sorted(suite(on, *workers, passed=1).json["out_of_date"]) == sorted(swaps + others)
+
+
 def test_out_of_date_with_testpaths(suite, pytester):
     suite.file.write_text('{"accepted": [{"name": "gone"}]}')
     pytester.makeini("[pytest]\ntestpaths = test_*.py")

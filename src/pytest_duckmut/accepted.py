@@ -14,7 +14,6 @@ from typing import Any
 
 import pytest
 
-from pytest_duckmut.mutate import OFF_BY_DEFAULT
 from pytest_duckmut.record import Recorded, Recorder
 
 FILE = "duckmut-accepted.json"
@@ -59,12 +58,12 @@ class Accepted:
         self.content = content
 
     def unknown(self, recorder: Recorder) -> list[dict[str, Any]]:
-        """The entries that fit no change now, unless their kind is one that is off."""
+        """The entries that fit no change now, unless their kind is one that is off in this run."""
         known = {name for r in recorder.recorded.values() for name in r.mutants}
         return [
             entry
             for entry in self.entries
-            if entry["name"] not in known and entry.get("operator") not in OFF_BY_DEFAULT
+            if entry["name"] not in known and entry.get("operator") not in recorder.off
         ]
 
     def says(self, new: int) -> str:
