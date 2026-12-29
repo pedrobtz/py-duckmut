@@ -4,8 +4,7 @@ A pytest plugin for mutation testing of queries that run on DuckDB. It
 reruns your tests against queries changed in one place, such as a join type,
 a comparison or a window's `PARTITION BY`, and lists the changes that no test noticed.
 
-**Status: early.** The package is not on PyPI. It needs DuckDB 2.x, and does not
-work with `pytest-xdist` yet. See the
+**Status: early.** The package is not on PyPI. It needs DuckDB 2.x. See the
 [design](https://github.com/pedrobtz/duckmut/blob/main/.agents/design.md) and
 [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md).
 
@@ -59,6 +58,22 @@ needs more threads is left out.
 Each change gets new fixtures of every scope, so a slow session fixture is slow once
 per change. Only the queries that run in a test's body are changed, not those of its
 fixtures; a view that the body reads is, wherever it was created.
+
+### Parallel runs
+
+With [`pytest-xdist`](https://pytest-xdist.readthedocs.io), `pytest --duckmut -n 4`
+shares the changes among four workers. The verdicts, the report and the exit status are
+those of a run without workers, if your suite gives the same results in both.
+
+- A test can run in two workers at the same time, also with `--dist loadgroup` or
+  `loadfile`. So it must keep its files in pytest's `tmp_path`, and share no server or
+  fixed path. A test that finds its DuckDB file open in another worker is not used for a
+  verdict, but duckmut cannot see other clashes.
+- If a worker dies, the change it was trying is not judged, and another worker goes on
+  with the rest. If one dies during the suite's own run, no change is said to survive,
+  because the tests it had run might have noticed.
+- Each worker first runs the tests once more with nothing changed, so more workers do
+  not shorten that part.
 
 ### Limits
 

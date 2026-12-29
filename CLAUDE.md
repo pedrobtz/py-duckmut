@@ -17,7 +17,7 @@ Don't copy its text here.
 ## Current state
 
 Scaffolded 2026-12-28. The plugin lists a suite's mutants, runs them and reports
-the survivors, in one process (Stages 1 to 4). Stage 4's sample of a new public project
+the survivors, in one process or with `pytest-xdist` (Stages 1 to 5). Stage 4's sample of a new public project
 is in `layer_a/wowperf/`; it is evidence too, so don't edit it.
 Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
@@ -29,7 +29,7 @@ one pull request each.
 
 ```sh
 uv sync                  # install, including the dev group
-uv run pytest            # tests
+uv run pytest            # tests; -n 4 is faster
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv build                 # sdist and wheel into dist/
@@ -92,6 +92,10 @@ with `--duckmut` or `--duckmut-record`.
   about how it was made. Every fixture is torn down after each mutant.
 - `threads.py`: one DuckDB thread while tests are judged, also when they run with nothing
   changed. The suite's own run and `--duckmut-record` keep the suite's setting.
+- `workers.py`: the same with `pytest-xdist`. Workers send what they recorded, the
+  controller joins it, lists the mutants and deals them out in pieces. Each piece runs the
+  original before and after its mutants, and `Judge.join` gives the verdicts, also without
+  workers. It uses a channel of its own and one private name of xdist, `_active_nodes`.
 - `report.py`: the text and the JSON.
 - A mutant survives only if each test that read it passed, and is known to have read
   the change. In any doubt it is "not judged", with the reason.
