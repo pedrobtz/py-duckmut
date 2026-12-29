@@ -78,8 +78,13 @@ class Schema:
                 self.tables[tuple(table)][columns[0]] = True
         for table, keys in self.keys.items():  # a UNIQUE column can hold many NULLs
             keys[:] = [key for key in keys if all(self.tables[table][c] for c in key)]
-        ((*here,),) = ask("SELECT lower(current_database()), lower(current_schema())")
+        ((*here, order),) = ask(
+            "SELECT lower(current_database()), lower(current_schema()),"
+            " current_setting('default_order')"
+        )
         self.searched = (tuple(here), ("temp", "main"))
+        # What a key of an ORDER BY means that says no direction.
+        self.descending = order.upper().startswith("DESC")
 
     def part(self, names: Collection[str], home: tuple[str, str] | None = None) -> Schema:
         """Only the tables with these names, as a view in the schema `home` sees them."""
@@ -89,6 +94,7 @@ class Schema:
         new.keys = {t: keys for t, keys in self.keys.items() if t[2] in names}
         new.kinds = {t: kinds for t, kinds in self.kinds.items() if t[2] in names}
         new.spelled = {t: found for t, found in self.spelled.items() if t[2] in names}
+        new.descending = self.descending
         new.searched = (home or self.searched[0], self.searched[1])
         return new
 

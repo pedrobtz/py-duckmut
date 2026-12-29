@@ -42,7 +42,7 @@ import pytest
 @pytest.fixture
 def con():
     con = duckdb.connect()
-    con.execute("CREATE TABLE t (x INTEGER, y INTEGER)")
+    con.execute("CREATE TABLE t (x INTEGER, y SMALLINT)")
     con.execute("INSERT INTO t VALUES (1, 10), (2, 20), (3, 30)")
     con.execute("CREATE VIEW v AS SELECT x FROM t WHERE x > 1")
     return con

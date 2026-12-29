@@ -10,10 +10,10 @@ The first release.
   they are.
 - A query in a fixture, `setUp` or `setUpClass` is changed too, and judged by all tests that use the
   fixture. Statements that create or load tables stay as they are.
-- 19 kinds of change, such as another kind of join, `>` to `>=`, `sum` to `avg`, a dropped
-  condition or a window's `PARTITION BY` key, and an integer that is one more. Eight more kinds are
-  off, because they gave almost only noise or are not measured yet: `--duckmut-with NAME` turns one
-  on. Three are new: another column, another text, and `DESC` for `ASC`. See
+- 22 kinds of change, such as another kind of join, `>` to `>=`, `sum` to `avg`, a dropped
+  condition or a window's `PARTITION BY` key, an integer that is one more, another column of the
+  same type, another text, and `DESC` for `ASC` in a window. Six more kinds are off, because they
+  gave almost only noise: `--duckmut-with NAME` turns one on. See
   [what is changed and what is not](https://github.com/pedrobtz/py-duckmut/blob/main/docs/changes.md).
 - Changes that cannot matter are left out if the query, the constraints of its tables or
   DuckDB's query plan proves it, also for queries that read CSV or Parquet files.

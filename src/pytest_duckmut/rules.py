@@ -225,7 +225,8 @@ class Rules:
         if groups:
             if len(select["group_sets"]) != 1:
                 return False
-            return all(bare(group) in bare(keys) for group in groups)
+            # `GROUP BY 1` is the first column of the result, and `PARTITION BY 1` is a constant.
+            return all(integer(g) is None and bare(g) in bare(keys) for g in groups)
         if select["aggregate_handling"] != "STANDARD_HANDLING":  # GROUP BY ALL
             return False
         source = (*at, "from_table")

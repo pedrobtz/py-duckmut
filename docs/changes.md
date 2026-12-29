@@ -26,6 +26,9 @@ the [JSON file](reference.md#the-json-file), as `operator`.
 | `qualify_drop` | drop a `QUALIFY`, or one of its conditions joined with `AND` |
 | `asof_reverse` | the direction of an `ASOF JOIN`, such as `>=` to `<=` |
 | `constant` | an integer, one more or one less |
+| `column_swap` | a column to [another](#another-column) of the same type in the same table |
+| `text` | a text to the [same text](#another-text) with `_duckmut` at its end |
+| `order_reverse` | `ASC` to `DESC`, and back, for one key of the `ORDER BY` [in a window or an aggregate](#the-other-direction) |
 
 "Outside of filters": in a filter that change would turn the condition around. Tests that
 notice a dropped condition notice that too, so only the drop is tried.
@@ -35,11 +38,10 @@ notice a dropped condition notice that too, so only the drop is tried.
 A test run makes these only if you ask for them, each by its name:
 
 ```sh
-pytest --duckmut --duckmut-with column_swap --duckmut-with text
+pytest --duckmut --duckmut-with ranking --duckmut-with query_order_reverse
 ```
 
-The first five gave almost only noise in the projects on which duckmut was tried. The last three are
-new, and nobody has measured yet how much of what they find is noise.
+They gave almost only noise in the projects on which duckmut was tried.
 
 | Name | Change | Why it is off |
 | --- | --- | --- |
@@ -48,9 +50,12 @@ new, and nobody has measured yet how much of what they find is noise.
 | `null_as_value` | `=` to `IS NOT DISTINCT FROM`, `<>` to `IS DISTINCT FROM` | No test noticed one, and none of the 11 that were read showed a gap. |
 | `ranking` | `rank`, `dense_rank` or `row_number` to each of the others | It matters only where rows tie. |
 | `frame_mode` | `ROWS` to `RANGE` in a window's frame, and back | It matters only where rows tie. No test noticed any of the 11 of `ranking` and `frame_mode`. |
-| `column_swap` | a column to another of the same type in the same table | Not measured yet. It adds many changes: from about a third to three quarters more in two projects. |
-| `text` | a text to the same text with `_duckmut` at its end | Not measured yet. |
-| `order_reverse` | `ASC` to `DESC` for one key of an `ORDER BY`, and back | Not measured yet. |
+| `query_order_reverse` | `ASC` to `DESC`, and back, for one key of the `ORDER BY` of a query, a subquery, a CTE or a view | Of 17 that survived and were read, one showed a gap in the tests. For the other 16, the program that reads the rows does not depend on that order. All 17 are from one project. |
+
+If your program or your users depend on the order of the rows, turn on `query_order_reverse`.
+`order_drop`, which drops a key, is always on.
+
+## More about three of the changes
 
 ### Another column
 
@@ -66,6 +71,7 @@ of a join are there two, because a join on the wrong column is a common mistake.
 - A key of a `GROUP BY` that is also selected becomes only another key, or DuckDB would refuse the query.
 - A join on two wrong columns, one on each side, is not imitated: a change is in one place.
 - Columns in an `ORDER BY` at the end of a query are left alone, and so are columns that `USING` joins.
+- It adds many changes, and so more time: about a third more in one project and two thirds more in another.
 
 ### Another text
 
@@ -81,9 +87,10 @@ say less, because data often has it.
 
 ### The other direction
 
-Each key of an `ORDER BY` is turned around: in a window, in an aggregate such as
-`string_agg(x, ',' ORDER BY y)`, and at the end of a query where the order can be seen in the result.
-A key without a direction becomes `DESC`. `NULL`s stay where they were, so only the direction
+Each key of an `ORDER BY` is turned around in a window and in an aggregate such as
+`string_agg(x, ',' ORDER BY y)`. `query_order_reverse` does the same for the `ORDER BY` of a query, where
+the order can be seen in the result. A key without a direction becomes `DESC`, or `ASC` if
+the setting `default_order` is `DESC`. `NULL`s stay where they were, so only the direction
 changes. (If you set `default_null_order` to a value that depends on the direction, they move with a key
 that does not say `NULLS FIRST` or `NULLS LAST`.) It is not tried where the order surely does not matter, such
 as for `count(*)` over a whole partition.
@@ -105,7 +112,7 @@ What it cannot prove stays in the list of survivors, so some of those are equiva
 
 ## What is not changed in a SELECT
 
-- Tables: none is replaced by another. A column and a text only with `--duckmut-with`, as above.
+- Tables: none is replaced by another.
 - Constants that are not integers or text: decimals and dates.
 - `*` and `/`, `CASE` branches, `NOT`, casts, and functions that are not in the table above.
 - `CROSS JOIN` and tables with a comma between them, `UNION BY NAME`, and `ASOF JOIN ... USING`.
@@ -156,11 +163,23 @@ These are not seen at all, so the report does not mention them:
 
 We do not know in general. This is what was measured, on small samples:
 
-- **Survivors that no test can notice.** 44 survivors from the public project
-  [wowperf](https://github.com/Dudesons/wowperf) were read, all of kinds that are on by default. 35
-  showed a gap in the tests, 8 were equivalent and 1 was neither. A rule for joins that was added
-  afterwards removes 2 of the 8, which leaves 6 of 42, counted on the same sample. An AI model
-  proposed the labels and the maintainer accepted them.
+- **Survivors that no test can notice, of the first 19 kinds.** 44 survivors from the public project
+  [wowperf](https://github.com/Dudesons/wowperf) were read. 35 showed a gap in the tests, 8 were
+  equivalent and 1 was neither: it differs only for rows that should not occur. A rule for joins
+  that was added afterwards removes 2 of the 8, which leaves 6 of 42, counted on the same sample.
+- **The same for the last three kinds.** 58 survivors from wowperf and
+  [sydney-bus-reliability](https://github.com/pashri/sydney-bus-reliability) were read:
+
+  | Name | Read | A gap in the tests | Neither | Equivalent |
+  | --- | --- | --- | --- | --- |
+  | `column_swap` | 25 | 22 | 2 | 1 |
+  | `text` | 25 | 23 | 0 | 2 |
+  | `order_reverse` | 8 | 5 | 3 | 0 |
+
+  `order_reverse` was first one kind with `query_order_reverse`. It was split after these labels
+  were known, and its 8 are all from sydney-bus-reliability. So its numbers are the weakest.
+- **Who read them.** An AI model proposed all these labels, twice for each survivor, and the maintainer
+  accepted them. The two readings agreed, but the same model can make the same mistake twice.
 - **Real mistakes.** Ten faults that public projects had fixed in their queries were compared with
   the changes that duckmut makes to the fixed query. Four are made exactly. For two there is a weak
   match, which a test can notice without seeing the fault. Four are missed: a join on
