@@ -72,21 +72,15 @@ class Listed(NamedTuple):
     passed: dict[str, bool]
 
 
-def join(recorder: Recorder, recordings: Iterable[Recording], tests: Iterable[str]) -> None:
-    """Add what the workers recorded, in the order in which one process runs the tests."""
-    place = {test: i for i, test in enumerate(tests)}
-    seen: dict[Seen, None] = {}
-    ran: dict[tuple[str, str], str] = {}
+def join(recorder: Recorder, recordings: Iterable[Recording]) -> None:
+    """Add what the workers recorded."""
     for each in recordings:
         same = {id(c): recorder.catalogs.setdefault(key, c) for key, c in each.catalogs.items()}
         for one in each.seen:
-            seen[replace(one, catalog=one.catalog and same[id(one.catalog)])] = None
-        ran |= each.ran
+            recorder.seen[replace(one, catalog=one.catalog and same[id(one.catalog)])] = None
+        recorder.ran |= each.ran
         recorder.creating |= each.creating
         recorder.not_mutated.update(each.not_mutated)
-    last = len(place)
-    recorder.seen |= dict.fromkeys(sorted(seen, key=lambda one: place.get(one.test, last)))
-    recorder.ran |= dict(sorted(ran.items(), key=lambda entry: place.get(entry[0][0], last)))
 
 
 # --- in a worker ------------------------------------------------------------------------
@@ -345,7 +339,7 @@ class Controller:
 
     def list(self, stopped: bool) -> None:
         suites = [node.suite for node in self.nodes.values() if node.suite]
-        join(self.recorder, [suite.recording for suite in suites], self.tests)
+        join(self.recorder, [suite.recording for suite in suites])
         self.passed: dict[str, bool] = {}
         for suite in suites:
             for test, passed in suite.passed.items():

@@ -55,6 +55,7 @@ def everything(found):
 # of each scope, and tests that fail, that fail when they run again or that are no proof.
 SUITE = """
 import functools
+import unittest
 import duckdb
 import pytest
 
@@ -102,6 +103,42 @@ def test_text(con):
 def test_shared(shared):
     assert shared.execute("SELECT x FROM v").fetchall()
 
+# The worker of a test sets up its own `rows`, which gets `found` for the first one only.
+@pytest.fixture(scope="module")
+def found(shared):
+    return shared.execute("SELECT x FROM s WHERE x < 4 AND x > 1").fetchall()
+
+@pytest.fixture(scope="module")
+def rows(request):
+    return request.getfixturevalue("found")
+
+@pytest.fixture(params=[2, 3])
+def of_view(shared, request):
+    return shared.execute("SELECT x FROM v WHERE x > ?", [request.param]).fetchall()
+
+def test_rows_weak(rows):
+    assert (3,) in rows
+
+def test_rows_of_view(of_view, rows):
+    assert (4,) in of_view
+
+def test_rows(rows):
+    assert len(rows) == 2
+
+class TestSetUp(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.all = duckdb.connect().execute("SELECT x FROM range(5) r(x) WHERE x <> 3").fetchall()
+
+    def setUp(self):
+        (self.last,) = [x for x, in self.all if x > 3]
+
+    def test_first(self):
+        assert self.all
+
+    def test_last(self):
+        assert self.last == 4
+
 def test_shared_again(shared):
     assert shared.table("v").fetchall()[0] == (3,)
 
@@ -129,13 +166,22 @@ def test_kept(con):
 
 def test_verdicts_are_the_same_with_no_worker_one_and_four(mutate):
     none, one, four = (
-        everything(mutate(SUITE, *options, failed=1, passed=11))
+        everything(mutate(SUITE, *options, failed=1, passed=17))
         for options in ([], ["-n1"], ["-n4"])
     )
     verdicts = {m["verdict"] for e in none["recorded"] for m in e["mutants"]}
     assert verdicts == {"killed", "survived", "query error", "not judged", "equivalent"}
     assert len(none["left_out"]) == 2
     assert max(len(e["mutants"]) for e in none["recorded"]) >= 32  # four pieces of eight
+    of_rows = "SELECT x FROM s WHERE x < 4 AND x > 1"
+    (entry,) = [e for e in none["recorded"] if e["sql"] == of_rows]
+    assert [t.rpartition("::")[2] for t in entry["tests"]] == [
+        "test_rows_weak",
+        "test_rows_of_view[2]",
+        "test_rows_of_view[3]",
+        "test_rows",
+    ]
+    assert "killed" in {m["verdict"] for m in entry["mutants"]}
     lines = {m["line"] for e in none["recorded"] if e["view"] == "main.f" for m in e["mutants"]}
     assert lines == {3}
     assert one == none
@@ -163,7 +209,7 @@ def test_each_way_to_spread_the_tests(mutate, dist):
 
 def test_record_lists_the_same(mutate):
     found = [
-        everything(mutate(SUITE, *options, mode="--duckmut-record", failed=1, passed=11))
+        everything(mutate(SUITE, *options, mode="--duckmut-record", failed=1, passed=17))
         for options in ([], ["-n3"])
     ]
     assert found[0]["recorded"] == found[1]["recorded"]
@@ -539,7 +585,7 @@ def test_a_database_that_another_process_has_open_is_not_a_verdict(mutate, worke
 
 def test_reruns_leave_no_files_in_any_workers_folder(mutate, pytester):
     base = pytester.path / "base"
-    found = mutate(SUITE, "-n3", f"--basetemp={base}", failed=1, passed=11)
+    found = mutate(SUITE, "-n3", f"--basetemp={base}", failed=1, passed=17)
     assert sum(found.json["counts"].values()) > 60
     # One for each test of the suite's own run that asks for it.
     assert len(list(base.rglob("my.duckdb"))) == 10

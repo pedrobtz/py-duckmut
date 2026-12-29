@@ -285,6 +285,21 @@ def test_the_time_that_a_test_takes_anyway_is_not_part_of_the_limit(mutate):
     assert found.verdicts(sql=query) == {"drop WHERE": "killed"}
 
 
+def test_a_query_on_the_default_connection_is_stopped_too(mutate):
+    """Python's object for that connection does not last."""
+    slow = "SELECT count(*) FROM range(300000) a, range(300000) b WHERE a.range = b.range"
+    found = mutate(
+        f"""
+        import duckdb
+
+        def test_it():
+            assert duckdb.sql("{slow}").fetchall() == [(300000,)]
+    """,
+        "--duckmut-timeout=0.3",
+    )
+    assert found.verdicts(sql=slow)["drop WHERE"] == "timeout"
+
+
 def test_the_timeout_can_be_longer_or_shorter(mutate, pytester):
     joined = "FROM range(300000) a, range(300000) b WHERE a.range = b.range"
     start = time.monotonic()
@@ -800,6 +815,376 @@ def test_a_failed_test_outranks_a_skipped_one(mutate):
             assert con.execute(QUERY).fetchall() == [(3,)]
     """)
     assert set(found.verdicts(sql="SELECT x FROM t WHERE x > 2").values()) == {"killed"}
+
+
+# --- queries in fixtures ----------------------------------------------------------------
+
+BASE = """
+import duckdb
+import pytest
+import unittest
+
+QUERY = "SELECT x FROM t WHERE x > 1"
+
+def ask():
+    con = duckdb.connect()
+    con.execute("CREATE TABLE t AS SELECT unnest([1, 2, 3]) AS x")
+    return con.execute(QUERY).fetchall()
+"""
+# The query runs before the body of `test_uses` or `test_checks`, or of both. CHECK is in the
+# second only, so a kill shows that a fixture set up for the first counts for both.
+ROWS = """
+def test_uses(rows): pass
+def test_checks(rows): CHECK
+"""
+KEPT = """
+kept = {}
+def test_uses(): assert "rows" in kept
+def test_checks(): rows = kept["rows"]; CHECK
+"""
+CASE = """
+class Test(unittest.TestCase):
+    SETUP
+    def test_a_uses(self): pass
+    def test_checks(self): rows = self.rows; CHECK
+"""
+
+
+def fixture(name, body, scope="function", asks="", **more):
+    options = "".join(f", {key}={value}" for key, value in more.items())
+    return f"@pytest.fixture(scope={scope!r}{options})\ndef {name}({asks}): {body}\n"
+
+
+IN_FIXTURES = {
+    "function": fixture("rows", "return ask()") + ROWS,
+    "module": fixture("rows", "return ask()", "module") + ROWS,
+    "package": fixture("rows", "return ask()", "package") + ROWS,
+    "session, with a yield": fixture("rows", "yield ask()", "session") + ROWS,
+    "through another": fixture("found", "return ask()", "module")
+    + fixture("rows", "return found", asks="found")
+    + ROWS,
+    # The second test gets `rows` from the first, and pytest does not say that it had `found`.
+    "asked for by name": fixture("found", "return ask()", "session")
+    + fixture("rows", "return request.getfixturevalue('found')", "module", "request")
+    + ROWS,
+    "asked for by name, after another test": fixture("found", "return ask()", "session")
+    + fixture("rows", "return request.getfixturevalue('found')", "module", "request")
+    + "def test_uses(found): pass\ndef test_also(rows): pass\ndef test_checks(rows): CHECK\n",
+    "asked for in the body": fixture("late", "return ask()", "module")
+    + "def test_uses(late): pass\n"
+    + "def test_checks(request): rows = request.getfixturevalue('late'); CHECK\n",
+    "overridden": fixture("rows", "return ask()", "module")
+    + "class TestInner:\n"
+    + "    @pytest.fixture(scope='class')\n    def rows(self, rows): return rows\n"
+    + "    def test_uses(self, rows): pass\n    def test_checks(self, rows): CHECK\n",
+    "parametrised": fixture("rows", "return [(1,)] if request.param else ask()", "module", "request",
+        params=[0, 1]) + "def test_checks(request, rows):\n    if request.node.name[-2] == '0': CHECK\n",
+    "autouse": KEPT + fixture("keeps", "kept['rows'] = ask()", "module", autouse=True),
+    "usefixtures": KEPT.replace("def test", "@pytest.mark.usefixtures('keeps')\ndef test")
+    + fixture("keeps", "kept['rows'] = ask()", "module"),
+    "setup_module": KEPT + "def setup_module(): kept['rows'] = ask()\n",
+    "setup_function": KEPT + "def setup_function(): kept['rows'] = ask()\n",
+    "setUpModule": KEPT + "def setUpModule(): kept['rows'] = ask()\n",
+    "setup_class": "class TestIt:\n    def setup_class(cls): cls.rows = ask()\n"
+    "    def test_uses(self): pass\n    def test_checks(self): rows = self.rows; CHECK\n",
+    "setUp": CASE.replace("SETUP", "def setUp(self): self.rows = ask()"),
+    "setUpClass": CASE.replace("SETUP", "@classmethod\n    def setUpClass(cls): cls.rows = ask()"),
+    "asyncSetUp": CASE.replace("SETUP", "async def asyncSetUp(self): self.rows = ask()")
+    .replace("unittest.TestCase", "unittest.IsolatedAsyncioTestCase"),
+    "setUp of async tests": CASE.replace("SETUP", "def setUp(self): self.rows = ask()")
+    .replace("unittest.TestCase", "unittest.IsolatedAsyncioTestCase")
+    .replace("    def test", "    async def test"),
+}  # fmt: skip
+QUERY = "SELECT x FROM t WHERE x > 1"
+
+
+@pytest.mark.parametrize("suite", IN_FIXTURES.values(), ids=IN_FIXTURES.keys())
+def test_a_query_in_a_fixture_is_judged_by_the_tests_that_use_it(mutate, suite):
+    if not re.search("autouse|def setup_[mf]|setUpModule", suite):  # each test uses those
+        suite += "\ndef test_other(): duckdb.connect().execute('SELECT 1')\n"
+    for check, survive in (
+        ("assert rows == [(2,), (3,)]", set()),
+        ("assert (3,) in rows", {change for change, rows in OF_V.items() if 3 in rows}),
+    ):
+        passed = suite.count("def test_") + ("params=" in suite)
+        found = mutate(BASE + suite.replace("CHECK", check), passed=passed)
+        tests = {test.rpartition("::")[2] for test in found.entry(sql=QUERY)["tests"]}
+        assert tests & {"test_checks", "test_checks[0]"}
+        assert not tests & {"test_checks[1]", "test_other"}
+        assert found.verdicts(sql=QUERY) == {
+            change: "survived" if change in survive else "killed" for change in OF_V
+        }
+
+
+def test_every_test_that_uses_a_fixture_is_named(mutate):
+    found = mutate(
+        BASE
+        + fixture("found", "return ask()", "session")
+        + fixture("rows", "return request.getfixturevalue('found')", "module", "request")
+        + fixture(
+            "each", "return (rows, request.param)", "function", "rows, request", params=[1, 2]
+        )
+        + "def test_a(each): pass\ndef test_b(): pass\ndef test_c(rows): pass\n",
+        passed=4,
+    )
+    tests = [test.partition("::")[2] for test in found.entry(sql=QUERY)["tests"]]
+    assert tests == ["test_a[1]", "test_a[2]", "test_c"]
+
+
+def test_a_view_that_a_fixture_reads_is_judged_by_the_tests_that_use_it(mutate):
+    found = mutate("""
+        import pytest
+
+        @pytest.fixture
+        def rows(con):
+            return con.execute("SELECT x FROM w").fetchall()
+
+        @pytest.fixture
+        def lazy(con):
+            return con.view("v")
+
+        def test_w(rows):
+            assert rows == [(2,)]
+
+        def test_v(lazy):
+            assert (3,) in lazy.fetchall()
+    """)
+    assert set(found.verdicts(view="main.w").values()) == {"killed"}
+    assert found.verdicts(view="main.v")["> -> ="] == "killed"
+    assert [t.partition("::")[2] for t in found.entry(view="main.v")["tests"]] == [
+        "test_w",
+        "test_v",
+    ]
+
+
+def test_a_view_that_a_fixture_reads_in_a_pivot_is_not_said_to_survive(mutate):
+    """As in a body: the test may have read the original."""
+    found = mutate("""
+        import pytest
+
+        @pytest.fixture(scope="module")
+        def pivot():
+            import duckdb
+            con = duckdb.connect()
+            con.execute("CREATE TABLE t AS SELECT range AS x FROM range(4)")
+            con.execute("CREATE VIEW v AS SELECT x FROM t WHERE x > 1")
+            con.execute("PIVOT v ON x USING count(*)").fetchall()
+            return con
+
+        def test_uses(pivot): pass
+
+        def test_reads(pivot):
+            assert (3,) in pivot.execute("SELECT x FROM v").fetchall()
+    """)
+    assert found.verdicts(view="main.v")["drop WHERE"] == "not judged"
+    reasons = {m.get("reason", "") for m in found.entry(view="main.v")["mutants"]}
+    assert any("such as a PIVOT" in reason for reason in reasons)
+
+
+# A fixture that fails because of the change, and what that is.
+FAILS_IN_SETUP = {
+    "it checks": (fixture("rows", "assert ask() == [(2,), (3,)]"), "killed"),
+    "it breaks": (fixture("rows", "(a,), (b,) = ask()"), "killed"),
+    "DuckDB raises": (
+        fixture("rows", "duckdb.execute(\"SELECT CAST(if(? = 2, '1', 'no') AS INTEGER)\", [len(ask())]).fetchall()", "module"),
+        "query error",
+    ),
+    "another gets the rows": (
+        fixture("found", "return ask()", "module") + fixture("rows", "assert len(found) == 2", asks="found"),
+        "killed",
+    ),
+    "another finds other data": (
+        KEPT.splitlines()[1]
+        + "\n"
+        + fixture("a_first", "kept['rows'] = ask()", "module", autouse=True)
+        + fixture("rows", "assert len(kept['rows']) == 2"),
+        "killed",
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(("suite", "verdict"), FAILS_IN_SETUP.values(), ids=FAILS_IN_SETUP.keys())
+def test_a_fixture_that_fails_because_of_the_change_notices_it(mutate, suite, verdict):
+    found = mutate(BASE + suite + "def test_it(rows): pass\ndef test_too(rows): pass\n")
+    verdicts = found.verdicts(sql=QUERY)
+    assert {verdicts[change] for change, rows in OF_V.items() if len(rows) != 2} == {verdict}
+
+
+@pytest.mark.parametrize("base", ["TestCase", "IsolatedAsyncioTestCase"])
+def test_a_set_up_that_fails_because_of_the_change_notices_it(mutate, base):
+    method = "def setUp" if base == "TestCase" else "async def asyncSetUp"
+    found = mutate(f"""{BASE}
+class Test(unittest.{base}):
+    @classmethod
+    def setUpClass(cls): cls.rows = ask()
+    {method}(self): self.assertEqual(self.rows, [(2,), (3,)])
+    def test_it(self): pass
+""")
+    assert {found.verdicts(sql=QUERY)[change] for change in OF_V} == {"killed"}
+
+
+@pytest.mark.parametrize("scope", ["function", "module"])
+def test_a_fixture_that_fails_before_the_change_is_not_a_kill(mutate, scope):
+    """It fails for another reason, for the first mutant."""
+    found = mutate(f"""{BASE}
+made = []
+
+@pytest.fixture(scope="{scope}")
+def rows():
+    made.append(1)
+    assert len(made) != 4
+    return ask()
+
+def test_it(rows): assert rows == [(2,), (3,)]
+""")
+    first, *others = found.entry(sql=QUERY)["mutants"]
+    assert (first["verdict"], first["reason"]) == (
+        "not judged",
+        "a fixture, setUp or tearDown failed",
+    )
+    assert "not judged" not in {m["verdict"] for m in others}
+
+
+@pytest.mark.parametrize("scope", ["function", "module"])
+def test_a_failing_teardown_is_not_a_verdict(mutate, scope):
+    found = mutate(f"""{BASE}
+@pytest.fixture(scope="{scope}")
+def rows():
+    rows = ask()
+    yield rows
+    assert rows == [(2,), (3,)]
+
+def test_it(rows): assert (3,) in rows
+""")
+    assert found.verdicts(sql=QUERY)["> -> ="] == "killed"
+    assert found.verdicts(sql=QUERY)["drop WHERE"] == "not judged"
+    assert "a fixture, setUp or tearDown failed" in found.reasons(sql=QUERY)
+
+
+def test_what_prepares_data_in_a_fixture_is_never_changed(mutate, pytester):
+    found = mutate(
+        """
+        import duckdb
+        import pytest
+
+        @pytest.fixture(scope="module")
+        def data(tmp_path_factory):
+            con = duckdb.connect()
+            file = tmp_path_factory.mktemp("data") / "t.csv"
+            con.execute("CREATE TABLE t AS SELECT range AS x FROM range(9) WHERE range > 2")
+            con.execute("CREATE VIEW v AS SELECT x FROM t WHERE x < 6")
+            con.execute("CREATE TABLE of_v AS SELECT x FROM v; INSERT INTO of_v SELECT x + 1 FROM v")
+            con.execute(f"COPY (SELECT x FROM v WHERE x > 3) TO '{file}'")
+            found = [con.table(name).count("*").fetchall()[0][0] for name in ("t", "of_v")]
+            with open("seen.txt", "a") as seen:
+                print(*found, len(file.read_text().split()), file=seen)
+            return con
+
+        def test_it(data):
+            assert data.execute("SELECT count(*) FROM v").fetchone()
+            assert data.execute("SELECT count(*) FROM of_v").fetchone() == (6,)
+        """,
+    )
+    tried = sum(m["verdict"] == "survived" for e in found.json["recorded"] for m in e["mutants"])
+    seen = (pytester.path / "seen.txt").read_text().splitlines()
+    assert set(found.verdicts(view="main.v").values()) == {"survived"}
+    assert len(seen) > tried > 2
+    assert set(seen) == {"6 6 3"}
+    reasons = {n["reason"] for n in found.json["not_mutated"]}
+    assert reasons == {"not a SELECT", "built with relation methods"}
+
+
+def test_rows_that_a_fixture_loads_again_are_changed(mutate):
+    """Nothing tells such a SELECT from one whose rows a test checks."""
+    found = mutate("""
+        import pytest
+
+        @pytest.fixture
+        def more(con):
+            (last,) = con.execute("SELECT max(x) FROM t").fetchone()
+            con.execute("INSERT INTO t VALUES (?, 0)", [last + 1])
+            return con
+
+        def test_it(more):
+            assert more.sql("SELECT x FROM t WHERE y = 0").fetchall() == [(4,)]
+    """)
+    assert found.verdicts(sql="SELECT max(x) FROM t") == {"max() -> min()": "killed"}
+
+
+def test_no_value_of_a_fixture_lasts_until_the_next_rerun(mutate, monkeypatch):
+    """One from another change, or from the suite's own run, would have other rows."""
+    made = []
+    monkeypatch.setattr(sys, "made_by_fixtures", made, raising=False)
+    scopes = ("session", "package", "module", "class", "function")
+    fixtures = "".join(fixture(f"of_{s}", f"yield made({s!r})", s, autouse=True) for s in scopes)
+    names = [f"of_{scope}" for scope in scopes]
+    found = mutate(
+        f"""{BASE}
+import sys
+
+def made(scope):
+    sys.made_by_fixtures.append(scope)
+    return ask()
+
+{fixtures}
+@pytest.mark.parametrize("n", [1, 2])
+def test_it({", ".join(names)}, n):
+    assert {" == ".join(names)}
+""",
+        passed=2,
+    )
+    verdicts = found.verdicts(sql=QUERY)
+    assert set(verdicts.values()) == {"survived"}
+    # The suite's own run, the one with nothing changed, and the original before and after.
+    reruns = len(verdicts) + 4
+    assert {scope: made.count(scope) for scope in scopes} == {
+        scope: reruns * (1 + (scope in ("class", "function"))) for scope in scopes
+    }
+
+
+def test_the_limit_is_also_for_a_fixture(mutate):
+    slow = "SELECT count(*) FROM range(300000) a, range(300000) b WHERE a.range = b.range"
+    found = mutate(
+        BASE
+        + fixture("rows", f"return duckdb.sql('{slow}').fetchall()", "module")
+        + "def test_it(rows): pass\ndef test_too(rows): assert rows == [(300000,)]\n",
+        "--duckmut-timeout=0.3",
+    )
+    assert found.verdicts(sql=slow)["drop WHERE"] == "timeout"
+
+
+def test_a_slow_fixture_of_an_earlier_test_is_not_part_of_the_limit(mutate):
+    found = mutate(
+        BASE
+        + fixture("slow", "time.sleep(1.5)", "session")
+        + "import time\n"
+        + "def test_a(slow): duckdb.connect().execute('SELECT 1 WHERE 2 > 1')\n"
+        + "def test_b(slow): assert (3,) in ask()\n",
+        "--duckmut-timeout=1",
+    )
+    assert found.verdicts(sql=QUERY)["drop WHERE"] == "survived"
+
+
+def test_a_change_that_duckdb_refuses_in_a_fixture_is_invalid(mutate):
+    """DuckDB gives no plan here, so only running it tells."""
+    query = "SELECT avg(DATE '2020-01-01'), max(a) FROM frame WHERE a > 1"
+    found = mutate(
+        BASE
+        + f"""
+@pytest.fixture(scope="module")
+def row():
+    con = duckdb.connect()
+    frame = con.sql("FROM range(4) r(a)")
+    return con.execute("{query}").fetchone()
+
+def test_uses(row): pass
+def test_checks(row): assert row[1] == 3
+"""
+    )
+    verdicts = found.verdicts(sql=query)
+    assert verdicts["avg() -> sum()"] == "invalid"
+    assert verdicts["max() -> min()"] == "killed"
+    assert verdicts["> -> >="] == "survived"
 
 
 # --- the original does not always bind ------------------------------------------------------
@@ -1542,25 +1927,22 @@ def test_the_score_sets_the_exit_status(mutate):
     assert "the score is under" not in nothing.text
 
 
-IN_A_FIXTURE = """
-        import pytest
-
-        @pytest.fixture
-        def rows(con):
-            return con.execute("SELECT x FROM v").fetchall()
-
-        def test_it(rows, con):
-            assert rows == [(2,), (3,)]
-"""
 # A suite, options, the words that say why nothing was judged.
 NOTHING = {
     "no query": ("def test_it(): pass", [], "ran no query with Python's duckdb"),
-    "a fixture": (IN_A_FIXTURE, [], "all queries ran outside the body of a test"),
+    "only on import": (
+        "import duckdb\n\nROWS = duckdb.sql('SELECT 1 WHERE 2 > 1').fetchall()\n\ndef test_it(): assert ROWS",
+        [],
+        "all queries ran outside the tests and their fixtures, such\nas on import",
+    ),
+    "a fixture that loads data": (
+        "def test_it(con): pass", [], "no test ran a SELECT that duckmut can.*a test or a fixture"
+    ),
     "no SELECT": (
         "def test_it(con): con.execute('DELETE FROM t')", [], "no test ran a SELECT that duckmut can"
     ),
     "a fixture, and nothing to change": (
-        IN_A_FIXTURE + "            con.execute('SELECT x FROM t')",
+        "def test_it(con): con.execute('SELECT x FROM t')",
         [],
         "have nothing that duckmut.*Others were left out",
     ),
@@ -1569,7 +1951,7 @@ NOTHING = {
         [],
         "have nothing that duckmut\nchanges, such as a join, a condition or a sum.$",
     ),
-    "only": (IN_A_FIXTURE.replace("rows, con", "con").replace("rows ==", "con.sql('FROM v').fetchall() =="),
+    "only": ("def test_it(con): assert con.sql('FROM v').fetchall()",
         ["--duckmut-only=nope"], "--duckmut-only leaves nothing"),
     "no test": ("def test_it(con): con.execute('SELECT x FROM v')", ["-k", "nope"], "no test ran"),
 }  # fmt: skip

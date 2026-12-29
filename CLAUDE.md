@@ -18,7 +18,7 @@ Don't copy its text here.
 
 Scaffolded 2026-12-28. The plugin lists a suite's mutants, runs them and reports
 the survivors, in one process or with `pytest-xdist`. Stages 1 to 6 are done; Stage 7 makes
-it ready to release as 0.1.0, which the maintainer starts. Stage 4's sample
+it ready to release as 0.1.0, which the maintainer starts. Stage 9, queries in fixtures, is done too. Stage 4's sample
 of a new public project is in `layer_a/wowperf/`; it is evidence too, so don't edit it.
 Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
@@ -85,6 +85,11 @@ with `--duckmut` or `--duckmut-record`.
 
 - `record.py`: during a test it only notes each query's text and the catalog as
   that connection sees it. Views are resolved and mutants listed after the last test.
+- `fixtures.py`: a query in a fixture belongs to a `Setup`, one time that the fixture ran.
+  `Recorder.settle` gives it to each test that used that one. pytest does not say so for a kept fixture
+  that asked for another by name, so `Fixtures.follow` listens. A failing setup is a kill only if a
+  fixture that the test used until then ran the change; a failing teardown never is, because
+  one of a wide scope fails in whichever test comes last.
 - `Recorder.reads` finds the `SELECT` in a statement that writes, and says with `known` whether
   that is all it reads. If not, or for text given to a relation's method, no change of a view
   that the text names may survive.
@@ -144,8 +149,9 @@ Fixed by the design:
 
 - Off means off: without its option, the plugin leaves DuckDB's methods
   untouched.
-- Mutation is on for the test body only, never for fixtures. A view that a
-  body reads is mutated wherever it was created (§6).
+- Mutation is on for the body of a test and for the setup of its fixtures, never for a teardown
+  or on import. In a fixture only a `SELECT` is touched: what creates or loads tables stays, also
+  when it reads a view (§6). A view that is read is mutated wherever it was created.
 - Mutant names are the same in every process and run (§6).
 - The rules that skip a mutant read declared constraints, never the rows in a
   table: weak test data must not hide a mutant (§7).

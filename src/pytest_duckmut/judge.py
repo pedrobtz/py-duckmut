@@ -22,6 +22,7 @@ from _pytest.runner import runtestprotocol
 from _pytest.unittest import TestCaseFunction
 
 from pytest_duckmut.change import Change, Check
+from pytest_duckmut.fixtures import Reader
 from pytest_duckmut.reads import Reads
 from pytest_duckmut.record import Recorded, Recorder
 
@@ -114,7 +115,7 @@ class Judge:
         self.items = {item.nodeid: item for item in session.items}
         self.catalogs = dict(recorder.catalogs)
         self.verdicts: dict[tuple[int, str], Outcome] = {}  # by entry and mutant
-        self.started = 0.0  # when the last test's body did
+        self.started = 0.0  # when the last test did
         self.took: dict[str, float] = {}  # by each test, unchanged
         self.failures: list[BaseException | None] = []
         self.subtest_failed = self.skipped = False
@@ -336,15 +337,17 @@ class Judge:
         finally:
             if change:
                 change.end()
-        if not change:
-            self.took[item.nodeid] = time.monotonic() - self.started
-        outcome = self.outcome(change)
+        fixtures = self.recorder.fixtures
+        if not change:  # as long as if no fixture had been there from an earlier test
+            kept = sum(each.took for each in fixtures.used if each not in fixtures.made)
+            self.took[item.nodeid] = time.monotonic() - self.started + kept
+        outcome = self.outcome(change, [item.nodeid, *fixtures.used])
         self.forget_errors(change)
         return outcome
 
     def forget_errors(self, change: Change | None) -> None:
         """An error keeps the test's connections open, and so its database for the next test."""
-        if self.failures:
+        if self.failures or self.recorder.broken or self.recorder.raised:
             self.failures.clear()
             self.recorder.broken.clear()
             self.recorder.raised = None
@@ -353,7 +356,8 @@ class Judge:
             if change and any(con() for con in change.connections):
                 gc.collect()
 
-    def outcome(self, change: Change | None) -> Outcome:
+    def outcome(self, change: Change | None, readers: list[Reader]) -> Outcome:
+        """`readers` are the test and the fixtures that it used."""
         if change and change.timed_out:
             return Outcome(TIMEOUT)
         if any(locked(error) for error in self.failures):
@@ -366,9 +370,10 @@ class Judge:
             return Outcome(NOT_JUDGED if self.skipped else PASSED)
         if self.skipped:
             return Outcome(NOT_JUDGED, SKIPS)
-        if change.applied:
-            return Outcome(PASSED, change.missed)
-        return Outcome(NOT_JUDGED, change.missed or NOT_AGAIN)
+        missed = next((change.missed[each] for each in readers if each in change.missed), "")
+        if change.applied.isdisjoint(readers):
+            return Outcome(NOT_JUDGED, missed or NOT_AGAIN)
+        return Outcome(PASSED, missed)
 
     def blame(self, error: BaseException | None) -> str:
         """The verdict of a failure."""
@@ -413,7 +418,7 @@ class Judge:
         return True
 
     @pytest.hookimpl(tryfirst=True)
-    def pytest_runtest_call(self, item: pytest.Item) -> None:
+    def pytest_runtest_setup(self, item: pytest.Item) -> None:
         self.started = time.monotonic()
         change = self.recorder.change
         if change and not change.check:
