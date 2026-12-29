@@ -23,7 +23,7 @@ from _pytest.unittest import TestCaseFunction
 
 from pytest_duckmut.change import Change, Check
 from pytest_duckmut.choice import Choice
-from pytest_duckmut.fixtures import Reader
+from pytest_duckmut.fixtures import Setup
 from pytest_duckmut.reads import Reads
 from pytest_duckmut.record import Recorded, Recorder
 
@@ -63,7 +63,7 @@ class Outcome(NamedTuple):
     """What one test says of what is in place: a verdict, or PASSED."""
 
     verdict: str
-    reason: str = ""  # of NOT_JUDGED, or why a test that passed may have read the original
+    reason: str = ""  # of NOT_JUDGED, or why a test that passed may not have read the change
 
 
 @dataclass
@@ -215,6 +215,7 @@ class Judge:
         trying(None)
         tried = any(outcome.verdict not in (INVALID, EQUIVALENT) for outcome in found.values())
         after = self.control(tests, put(recorded.normal)) if tests and tried else {}
+        unsure = {t: o.reason for t, o in after.items() if o.verdict == PASSED} | unsure
         return Part(found, unsure, any(o.verdict != PASSED for o in after.values()))
 
     def control(self, tests: list[str], original: Change) -> dict[str, Outcome]:
@@ -313,7 +314,7 @@ class Judge:
         if not change:  # as long as if no fixture had been there from an earlier test
             kept = sum(each.took for each in fixtures.used if each not in fixtures.made)
             self.took[item.nodeid] = time.monotonic() - self.started + kept
-        outcome = self.outcome(change, [item.nodeid, *fixtures.used])
+        outcome = self.outcome(change, item.nodeid, fixtures.used)
         self.forget_errors(change)
         return outcome
 
@@ -328,8 +329,8 @@ class Judge:
             if change and any(con() for con in change.connections):
                 gc.collect()
 
-    def outcome(self, change: Change | None, readers: list[Reader]) -> Outcome:
-        """`readers` are the test and the fixtures that it used."""
+    def outcome(self, change: Change | None, test: str, setups: list[Setup]) -> Outcome:
+        """`setups` are those of the fixtures that the test used."""
         if change and change.timed_out:
             return Outcome(TIMEOUT)
         if any(locked(error) for error in self.failures):
@@ -342,10 +343,13 @@ class Judge:
             return Outcome(NOT_JUDGED if self.skipped else PASSED)
         if self.skipped:
             return Outcome(NOT_JUDGED, SKIPS)
+        readers = (test, *setups)
         missed = next((change.missed[each] for each in readers if each in change.missed), "")
-        if change.applied.isdisjoint(readers):
-            return Outcome(NOT_JUDGED, missed or NOT_AGAIN)
-        return Outcome(PASSED, missed)
+        if change.ran_again(test, setups):
+            return Outcome(PASSED, missed)
+        # A test that ran it in some places can still notice a change, but is no proof if not.
+        some = not change.applied.isdisjoint(readers)
+        return Outcome(PASSED if some else NOT_JUDGED, missed or NOT_AGAIN)
 
     def blame(self, error: BaseException | None) -> str:
         """The verdict of a failure."""

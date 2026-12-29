@@ -848,6 +848,16 @@ kept = {}
 def test_uses(): assert "rows" in kept
 def test_checks(): rows = kept["rows"]; CHECK
 """
+# A fixture that keeps its `request`, so that a later test can ask for `rows` through it.
+LATER = (
+    """
+def test_uses(load): load("rows")
+def test_checks(load): rows = load("rows"); CHECK
+def test_not_this_one(load): load("nothing")
+"""
+    + "@pytest.fixture(scope='session')\ndef nothing(): pass\n"
+)
+LOAD = "return lambda name: request.getfixturevalue(name)"
 CASE = """
 class Test(unittest.TestCase):
     SETUP
@@ -900,6 +910,30 @@ IN_FIXTURES = {
     "setUp of async tests": CASE.replace("SETUP", "def setUp(self): self.rows = ask()")
     .replace("unittest.TestCase", "unittest.IsolatedAsyncioTestCase")
     .replace("    def test", "    async def test"),
+    **{
+        f"through a {scope}'s request": fixture("rows", "return ask()", scope)
+        + fixture("load", LOAD, scope, "request")
+        + LATER
+        for scope in ("module", "package", "session")
+    },
+    "through a class's request": fixture("rows", "return ask()", "class")
+    + "class TestInner:\n    @pytest.fixture(scope='class', autouse=True)\n"
+    + "    def keeps(self, request): request.cls.load = request.getfixturevalue\n"
+    + "    def test_uses(self): self.load('rows')\n    def test_checks(self): rows = self.load('rows'); CHECK\n"
+    + "    def test_not_this_one(self): pass\n",
+    "through a request, and other fixtures": fixture("found", "return ask()", "session")
+    + fixture("rows", "return found", "session", "found")
+    + fixture("first", LOAD, "session", "request")
+    + fixture("load", "return first", "module", "first")
+    + LATER,
+    "through a request, in another fixture": fixture("found", "return ask()", "module")
+    + fixture("load", LOAD, "module", "request")
+    + fixture("rows", "return load('found')", asks="load")
+    + ROWS,
+    "through a request, in setUp": fixture("rows", "return ask()", "module")
+    + "@pytest.fixture(scope='class')\ndef keeps(request): request.cls.load = request.getfixturevalue\n"
+    + CASE.replace("SETUP", "def setUp(self): self.rows = self.load('rows')")
+    .replace("class Test", "@pytest.mark.usefixtures('keeps')\nclass Test"),
 }  # fmt: skip
 QUERY = "SELECT x FROM t WHERE x > 1"
 
@@ -916,7 +950,7 @@ def test_a_query_in_a_fixture_is_judged_by_the_tests_that_use_it(mutate, suite):
         found = mutate(BASE + suite.replace("CHECK", check), passed=passed)
         tests = {test.rpartition("::")[2] for test in found.entry(sql=QUERY)["tests"]}
         assert tests & {"test_checks", "test_checks[0]"}
-        assert not tests & {"test_checks[1]", "test_other"}
+        assert not tests & {"test_checks[1]", "test_other", "test_not_this_one"}
         assert found.verdicts(sql=QUERY) == {
             change: "survived" if change in survive else "killed" for change in OF_V
         }
@@ -1065,6 +1099,110 @@ def test_it(rows): assert (3,) in rows
     assert found.verdicts(sql=QUERY)["> -> ="] == "killed"
     assert found.verdicts(sql=QUERY)["drop WHERE"] == "not judged"
     assert "a fixture, setUp or tearDown failed" in found.reasons(sql=QUERY)
+
+
+# What runs the query again in one place, and has kept the rows of the original in another. The
+# test would notice each change to those, and none to what it runs again.
+AGAIN = "assert ask()\n"
+ONCE = "\n@functools.cache\ndef once(): return ask()\n"
+KEPT_ROWS = {
+    "a fixture, and the body": fixture("a", AGAIN, autouse=True) + "def test_it(): rows = once(); CHECK\n",
+    "the body, and a fixture": fixture("rows", "return once()") + "def test_it(rows): ask(); CHECK\n",
+    "two fixtures": fixture("a", AGAIN, "module") + fixture("rows", "return once()", "module", "a")
+    + "def test_it(rows): CHECK\n",
+    "a kept fixture, for the second test": fixture("a", AGAIN, "module", autouse=True)
+    + "def test_a(): pass\ndef test_it(): rows = once(); CHECK\n",
+    "one body": "def test_it(): ask(); rows = once(); CHECK\n",
+    "one body, in turns": "def test_it(): rows = once(); ask(); CHECK\n",
+    "one fixture": fixture("rows", "ask(); return once()") + "def test_it(rows): CHECK\n",
+    "setUp, and the body": CASE.replace("SETUP", "def setUp(self): ask(); self.rows = []")
+    .replace("self.rows; CHECK", "once(); CHECK"),
+    "setUpClass, and the body": CASE.replace("SETUP", "@classmethod\n    def setUpClass(cls): ask(); cls.rows = []")
+    .replace("self.rows; CHECK", "once(); CHECK"),
+    "a query that DuckDB refuses": "def test_it():\n"
+    "    with pytest.raises(duckdb.CatalogException): duckdb.connect().execute(QUERY)\n"
+    "    rows = once(); CHECK\n",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("suite", KEPT_ROWS.values(), ids=KEPT_ROWS.keys())
+def test_what_runs_the_query_again_says_nothing_of_what_does_not(mutate, suite):
+    suite = suite.replace("CHECK", "assert rows == [(2,), (3,)]")
+    found = mutate("import functools\n" + BASE + ONCE + suite)
+    assert set(found.verdicts(sql=QUERY).values()) == {"not judged"}
+    assert "it did not run the query again" in found.text
+
+
+def test_a_result_that_is_kept_beside_a_text_with_two_queries(mutate):
+    """Nobody gets the rows of the first, so it is no second place that reads the view."""
+    found = mutate("""
+        import functools
+
+        @functools.cache
+        def rows():
+            import duckdb
+            con = duckdb.connect()
+            con.execute("CREATE TABLE t AS SELECT range AS x FROM range(4)")
+            con.execute("CREATE VIEW v AS SELECT x FROM t WHERE x > 1")
+            return con.execute("SELECT x FROM v").fetchall()
+
+        def test_it(con):
+            con.execute("CREATE TABLE IF NOT EXISTS t AS SELECT range AS x FROM range(4)")
+            con.execute("CREATE OR REPLACE VIEW v AS SELECT x FROM t WHERE x > 1")
+            con.execute("SELECT x FROM v; SELECT 1").fetchall()
+            assert rows() == [(2,), (3,)]
+    """)
+    assert set(found.verdicts(view="main.v").values()) == {"not judged"}
+
+
+def test_a_test_that_kept_a_result_can_still_notice_a_change(mutate):
+    found = mutate(
+        "import functools\n" + BASE + ONCE + "def test_it(): assert once()\n"
+        "def test_too(): once(); assert (3,) in ask()\n"
+    )
+    # Only the first test ran it for `once`, so it is no proof, and the second is one.
+    verdicts = found.verdicts(sql=QUERY)
+    assert verdicts == {c: "not judged" if 3 in rows else "killed" for c, rows in OF_V.items()}
+    found = mutate(
+        "import functools\n" + BASE + ONCE + "def test_it(): once(); assert (3,) in ask()\n"
+    )
+    assert found.verdicts(sql=QUERY) == verdicts
+
+
+# A query that runs more or less often because of a change, or another number of times for
+# another test, and always as often with the original.
+OFTEN = {
+    "a loop over the rows": "def test_it():\n    for _ in ask(): ask()\n",
+    "a loop until there are rows": "def test_it():\n    left = 3\n"
+    "    while left and (1,) not in ask(): left -= 1\n",
+    "a fixture for each test": fixture("rows", "return ask()")
+    + "def test_it(rows): ask()\ndef test_too(rows): ask(); ask()\n",
+    "a fixture that is set up again": fixture("rows", "return ask()", "module", "request", params=[1, 2])
+    + fixture("other", "pass", "module", params=[1, 2])
+    + "def test_a(rows): pass\ndef test_b(other): pass\ndef test_c(rows, other): pass\n",
+    "tests in between": fixture("rows", "return ask()", "class")
+    + "class TestA:\n    def test_a(self, rows): pass\n    def test_b(self): pass\n    def test_c(self, rows): ask()\n",
+    "an error that is expected": "def test_it():\n"
+    "    with pytest.raises(duckdb.CatalogException): duckdb.connect().execute(QUERY)\n    ask()\n",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("suite", OFTEN.values(), ids=OFTEN.keys())
+def test_how_often_a_query_runs_can_differ(mutate, suite):
+    found = mutate(BASE + suite, passed=8 if "params=" in suite else suite.count("def test_"))
+    assert set(found.verdicts(sql=QUERY).values()) == {"survived"}
+
+
+def test_two_views_with_one_name_in_one_query(mutate):
+    found = mutate("""
+        def test_it(con):
+            con.execute("CREATE SCHEMA s")
+            con.execute("CREATE VIEW main.w2 AS SELECT 5 AS x WHERE 1 < 2")
+            con.execute("ATTACH ':memory:' AS other")
+            con.execute("CREATE VIEW other.main.w2 AS SELECT 5 AS x WHERE 1 < 2")
+            con.execute("SELECT * FROM w2 JOIN other.main.w2 AS o USING (x)").fetchall()
+    """)
+    assert "it did not run the query again" not in found.text
 
 
 def test_what_prepares_data_in_a_fixture_is_never_changed(mutate, pytester):

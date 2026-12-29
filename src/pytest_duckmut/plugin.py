@@ -297,10 +297,8 @@ class Recording:
     def pytest_fixture_setup(self, fixturedef: Any, request: Any) -> Generator[None, Any, Any]:
         """Also in the body of a test, which can use request.getfixturevalue()."""
         name = (request.node.nodeid, fixturedef.baseid, fixturedef.argname, request.param_index)
-        with (
-            self.setting_up("/".join(map(str, name))) as setup,
-            self.recorder.fixtures.follow(setup, fixturedef, request),
-        ):
+        with self.setting_up("/".join(map(str, name))) as setup:
+            self.recorder.fixtures.follow(setup, fixturedef, request)
             return (yield)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:

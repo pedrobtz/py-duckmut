@@ -89,9 +89,13 @@ with `--duckmut` or `--duckmut-record`.
   that connection sees it. Views are resolved and mutants listed after the last test.
 - `fixtures.py`: a query in a fixture belongs to a `Setup`, one time that the fixture ran.
   `Recorder.settle` gives it to each test that used that one. pytest does not say so for a kept fixture
-  that asked for another by name, so `Fixtures.follow` listens. A failing setup is a kill only if a
+  that asked for another by name, nor for a test that asks through the `request` that a fixture has
+  kept, so `Fixtures.follow` listens for as long as that `request` lives. A failing setup is a kill only if a
   fixture that the test used until then ran the change; a failing teardown never is, because
   one of a wide scope fails in whichever test comes last.
+- `Recorded.tests` also counts how often each place (a test's body, a fixture) ran the query in
+  the suite's own run, and `Change.ran_again` compares: the original must run as often in each place, and a
+  change at least once. If not, the test can still kill, but nothing survives by it.
 - `Recorder.reads` finds the `SELECT` in a statement that writes, and says with `known` whether
   that is all it reads. If not, or for text given to a relation's method, no change of a view
   that the text names may survive.
