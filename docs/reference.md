@@ -87,7 +87,8 @@ This adds it to `duckmut-accepted.json` in pytest's
 - If a query changes, its changes get new names and are judged again. The report then lists the
   old entries as out of date, and you can delete them: duckmut never removes one. It can only know
   this if the whole suite runs, so not with a path, `-k`, `--duckmut-only` or
-  `--duckmut-since`.
+  `--duckmut-since`. An entry of a kind that is off by default is only listed in a run with its
+  `--duckmut-with`.
 
 ## Only what changed
 
