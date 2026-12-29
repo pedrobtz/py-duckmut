@@ -195,6 +195,13 @@ def test_a_key_beside_the_primary_key_says_nothing(con, sql):
     assert of_start_s() == ["start_s -> trip_start_s"]
 
 
+def test_a_key_that_a_number_is_added_to_is_kept(con):
+    """In a RANGE with an offset, a large value of one column can fail where another does not."""
+    sql = "SELECT sum(1) OVER (PARTITION BY trip_id ORDER BY start_s RANGE 1 PRECEDING) FROM trip"
+    assert "start_s -> trip_start_s" in changes(swapped(con, sql))
+    assert "start_s" not in str(changes(swapped(con, sql.replace("RANGE 1", "RANGE UNBOUNDED"))))
+
+
 # Each with places for columns and texts, so that a rule meets what it was not written for.
 TEMPLATES = [
     "SELECT count({any}), count(DISTINCT {any}) FROM {from} GROUP BY {col}, {col}",
