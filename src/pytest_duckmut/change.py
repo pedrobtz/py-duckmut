@@ -24,7 +24,7 @@ import duckdb
 
 from pytest_duckmut.columns import Table
 from pytest_duckmut.files import Files
-from pytest_duckmut.fixtures import Reader
+from pytest_duckmut.fixtures import Reader, Setup
 from pytest_duckmut.mutate import Mutant, classify, optimised_plan
 from pytest_duckmut.names import FROM_STRING, Names, uses_session
 from pytest_duckmut.record import (
@@ -138,6 +138,9 @@ class Change:
         self.applied: set[Reader] = set()
         self.missed: dict[Reader, str] = {}
         self.calls: Counter[str] = Counter()
+        # How many changed statements of each DuckDB did not refuse, and how many had no error.
+        self.taken: Counter[Reader] = Counter()
+        self.ran: Counter[Reader] = Counter()
         self.connections: list[Callable[[], Any]] = []
         # The changed calls that DuckDB refused and those that bound, by reader and number.
         self.refused: set[tuple[str, int]] = set()
@@ -156,40 +159,64 @@ class Change:
     # --- one call -----------------------------------------------------------------------
 
     def look(self, call: Call) -> tuple[Callable | None, Callable[[Exception | None], None]]:
-        run, missed = None, ""
+        run, times, missed = None, 0, ""
         try:
             if call.name in QUERIES or call.name in ("table", "view"):
                 # Python's object for the default connection does not last.
                 default = call.is_default and duckdb.default_connection
                 self.connections.append(default or weakref.ref(call.connection))
                 if isinstance(call.text, str):
-                    run = self.changed(call)
+                    run, times = self.changed(call)
                     if self.readers and call.name in QUERIES:
                         for statement in self.recorder.statements(call.text):
                             missed = missed or self.unseen(statement.text, statement.unread)
         except Exception as error:
             missed = unrecorded(error)
-        number = None
+        number, reader = None, self.recorder.reader
         if run:
-            reader = self.recorder.reader
             self.applied.add(reader)
             name = reader if isinstance(reader, str) else reader.name
             self.calls[name] += 1
             number = name, self.calls[name]
             self.watch()
-        return run, partial(self.done, number, missed)
+        return run, partial(self.done, reader, times, number, missed)
 
-    def done(self, number: tuple[str, int] | None, missed: str, error: Exception | None) -> None:
+    def done(
+        self,
+        reader: Reader,
+        times: int,
+        number: tuple[str, int] | None,
+        missed: str,
+        error: Exception | None,
+    ) -> None:
         refused = isinstance(error, NOT_BOUND)
-        if error is None and missed:
-            self.missed.setdefault(self.recorder.reader, missed)
+        if not refused:
+            self.taken[reader] += times
+        if error is None:
+            self.ran[reader] += times
+            if missed:
+                self.missed.setdefault(reader, missed)
         if number:
             (self.refused if refused else self.bound).add(number)
             if refused and self.original and number not in self.original.refused:
-                self.unfit.add(self.recorder.reader)
+                self.unfit.add(reader)
                 error._duckmut_unfit = True  # pytest raises a fixture's error again for each test
         if self.check:
             self.check.ran(bound=not refused)
+
+    def ran_again(self, test: str, setups: list[Setup]) -> bool:
+        """Whether it ran wherever this test ran it in the suite's own run: in its body, and in
+        each of the fixtures that it uses. One place says nothing of another, which can have
+        kept the rows of the original.
+
+        The original must also run as often, or a place that runs it twice can have kept one of
+        the two. A change can end a loop sooner, so it only has to run in each place.
+        """
+        readers: dict[str, Reader] = {test: test} | {each.name: each for each in setups}
+        return all(
+            self.taken[readers.get(name)] if self.original else self.ran[readers.get(name)] >= times
+            for name, times in self.entry.tests[test].items()
+        )
 
     def does_not_fit(
         self, readers: Collection[Reader], errors: Iterable[BaseException | None]
@@ -213,8 +240,9 @@ class Change:
         unread = NOT_CHANGED if FROM_STRING.search(text) else unread
         return unread if unread and self.names.within(text) else ""
 
-    def changed(self, call: Call) -> Callable | None:
-        """What to call instead, if anything."""
+    def changed(self, call: Call) -> tuple[Callable | None, int]:
+        """What to call instead, if anything, and how many changed statements it runs. That
+        leaves out those that Recorder.script leaves out, because nobody gets their rows."""
         relation = call.name not in QUERIES
         text = f"FROM {call.text}" if relation else call.text
         statements = self.recorder.statements(text)
@@ -234,12 +262,16 @@ class Change:
                 if sure and statement.start is not None:
                     new[i] = self.with_view(statement, catalog, call)
         if not any(new):
-            return None
+            return None, 0
+        times = sum(
+            bool(n) and (s is statements[-1] or s.kind not in SELECTS)
+            for n, s in zip(new, statements, strict=True)
+        )
         texts = [n or s.text.rstrip().rstrip(";") for n, s in zip(new, statements, strict=True)]
         if relation:
             alias = statements[0].names[0][-1]
-            return partial(self.recorder.sql, call.connection, texts[0], alias=alias)
-        return self.call_with(call, ";".join(texts))
+            return partial(self.recorder.sql, call.connection, texts[0], alias=alias), times
+        return self.call_with(call, ";".join(texts)), times
 
     def moved(self, sql: str, normal: str) -> str:
         """`sql` with the temporary folders of this run instead of those it was listed with."""
