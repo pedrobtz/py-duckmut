@@ -198,6 +198,24 @@ def test_a_run_that_pytest_stops_is_not_judged(mutate):
         assert found.result.ret != 0
 
 
+@pytest.mark.parametrize("mode", ["--duckmut", "--duckmut-record"])
+def test_what_a_worker_recorded_is_listed_if_xdist_stops_first(mutate, mode):
+    """xdist stops when it hears of the failure, which can be before the worker is done."""
+    slow_to_end = """
+import time
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtestloop(session):
+    result = yield
+    if hasattr(session.config, "workerinput"):
+        time.sleep(0.5)
+    return result
+"""
+    test = "def test_it(con):\n    assert con.execute('SELECT x FROM v').fetchall() == []"
+    found = mutate(test, "-x", "-n1", mode=mode, conftest=CONFTEST + slow_to_end, failed=1)
+    assert found.entry(view="main.v")["tests"]
+
+
 def test_a_file_that_cannot_be_collected_stops_the_run(mutate, pytester):
     pytester.makepyfile(test_broken="import nothing_of_this_name")
     for options in ([], ["-n1"]):
