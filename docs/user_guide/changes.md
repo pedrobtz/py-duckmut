@@ -1,4 +1,6 @@
-# What is changed and what is not
+---
+title: What is changed and what is not
+---
 
 duckmut changes one place of a query at a time. The names in the first column are in
 the [JSON file](reference.md#the-json-file), as `operator`.

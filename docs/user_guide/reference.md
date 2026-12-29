@@ -1,4 +1,6 @@
-# Reference
+---
+title: Reference
+---
 
 `pytest --duckmut` does this:
 

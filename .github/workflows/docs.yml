@@ -1,0 +1,103 @@
+name: Docs
+
+# Builds the website (docs/great-docs.yml, README.md as the home page and docs/user_guide/) and
+# publishes it to GitHub Pages from main. A pull request only builds it. If nothing that the site
+# is made from changed, the build is skipped. A manual run on main always builds and publishes.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A pull request's superseded builds are cancelled; a deploy from main never is.
+concurrency:
+  group: docs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  QUARTO_VERSION: "1.11.9"
+  UV_PYTHON_DOWNLOADS: automatic
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      site: ${{ steps.filter.outputs.site }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Does the change reach the site?
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ] || [ -z "$BASE" ] \
+             || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$BASE^{commit}" 2> /dev/null; then
+            echo "site=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE...$HEAD"; else range="$BASE..$HEAD"; fi
+          files=$(git diff --name-only "$range")
+          printf '%s\n' "$files"
+          if printf '%s\n' "$files" | grep -E '^(docs/great-docs\.yml|README\.md|docs/user_guide/|pyproject\.toml|uv\.lock|\.github/workflows/docs\.yml)' > /dev/null; then
+            echo "site=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing the site is made from changed: build skipped."
+            echo "site=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # page dates come from git history
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
+        with:
+          version: ${{ env.QUARTO_VERSION }}
+      - name: Build the site
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run --frozen --group docs great-docs build 2>&1 | tee build.log
+      - name: The configuration parses, and every page and link is there
+        shell: bash
+        run: |
+          # great-docs only warns about a great-docs.yml that it cannot parse.
+          if grep 'Error parsing great-docs.yml' build.log; then exit 1; fi
+          python3 tests/check_site.py docs/_site index.html \
+            user-guide/reference.html user-guide/changes.html
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs/_site
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

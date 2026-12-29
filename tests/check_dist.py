@@ -33,7 +33,6 @@ def check_files(wheel: Path, sdist: Path) -> None:
         assert set(file.namelist()) == wanted, set(file.namelist()) ^ wanted
     # hatchling always adds .gitignore, so that a wheel built from this leaves out the same.
     others = ["CHANGELOG.md", "LICENSE", "PKG-INFO", "README.md", "pyproject.toml", ".gitignore"]
-    others += [f"docs/{path.name}" for path in (ROOT / "docs").iterdir()]
     wanted = {f"{release}/{name}" for name in (*others, *(f"src/{name}" for name in code))}
     with tarfile.open(sdist) as file:
         found = {member.name for member in file if not member.isdir()}
