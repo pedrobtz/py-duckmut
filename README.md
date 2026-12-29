@@ -121,14 +121,14 @@ Not mutated, by reason:
 | In the report | Meaning | In the score |
 | --- | --- | --- |
 | killed | A test failed, so your tests noticed the change. | yes, as noticed |
-| query error, timeout | A test failed because DuckDB raised an error, or because the query ran for too long or out of memory. | yes, as noticed |
+| query error, timeout | DuckDB raised an error that made a test fail, or a test ran for too long or out of memory. | yes, as noticed |
 | survived | Every test that read the query passed. No test noticed. | yes, as not noticed |
-| that DuckDB refuses | The changed query is invalid, so it was not tried. | no |
+| that DuckDB refuses | The changed query is invalid, so it says nothing about your tests. | no |
 | that it runs just as it runs the original | The changed query is equivalent: DuckDB has the same plan for both. It was not tried. | no |
 | not judged | It could not be tried in a way that says something. The report gives the reason. | no |
 
 `totals.sql:3` is the file and line. A query that is not in a `.sql` file has only `line 3`,
-counted from the start of the query. The code in brackets is the name of the change.
+counted from the start of the query or its `CREATE VIEW`. The code in brackets is the name of the change.
 
 ## What to do with a survivor
 
