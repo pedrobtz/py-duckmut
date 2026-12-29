@@ -77,7 +77,8 @@ The report counts most of these under "Not mutated, by reason":
 - A `SELECT` that DuckDB cannot write as JSON, such as a `PIVOT` without an `IN` list. With one, it is changed.
 - Queries built with the methods of a relation, such as `con.table("t").filter("x > 2")`. If the
   text given to such a method reads a view, a change of the view does not count as survived.
-- Queries that run outside the body of a test: in a fixture, `setUp` or `tearDown`. A view is changed
+- Queries that run outside the tests and their fixtures: on import, in a hook of pytest, in `tearDown`
+  or after the `yield` of a fixture. A view is changed
   wherever it was created. The queries of an `async` test method of `unittest` count as outside, too.
 - A `SELECT` that is not the last in a string with several statements, because nobody gets its rows.
 
@@ -85,6 +86,9 @@ These are not seen at all, so the report does not mention them:
 
 - Queries in another process, such as a script that a test starts, or the `duckdb` command.
 - The query inside a macro. The query that calls it is changed as usual.
+- A view that a fixture reads only to load data, as in `CREATE TABLE ... AS`, `INSERT` or `COPY`. There
+  the view is not changed, so a change of it can count as survived although a test of that data would
+  notice it. In the body of a test it is changed.
 - What `EXECUTE` runs, if a fixture prepared the statement. If it reads a view, that is not
   changed, and a change of the view can count as survived although this test would notice it.
 

@@ -205,6 +205,49 @@ def test_it_still_fails_if_it_should(project):
     assert "no change was judged" in found.text
 
 
+SHELF = """
+import duckdb
+import pytest
+
+@pytest.fixture(scope="session")
+def books():
+    return duckdb.connect().execute("SELECT x FROM range(5) r(x) WHERE x > 1").fetchall()
+"""
+READER = """
+import pytest
+from shelf import books
+
+@pytest.fixture(scope="module")
+def reader(request):
+    return request.getfixturevalue("books")
+
+def test_reader(reader):
+    assert (4,) in reader
+
+def test_kept(reader):
+    assert len(reader) == 3
+"""
+
+
+@pytest.mark.parametrize("workers", [(), ("-n2",)])
+def test_a_query_in_a_fixture_whose_file_alone_changed(project, workers):
+    project.write("shelf.py", SHELF)
+    project.write("tests/test_reader.py", READER)
+    project.commit()
+    project.passed = 7
+    query = "SELECT x FROM range(5) r(x) WHERE x > 1"
+    assert project.judged(*workers) == set()
+    project.touch("app.py")
+    assert project.judged(*workers) == {APP}
+    project.commit()
+    project.touch("shelf.py")
+    found = project.run(*workers, ref="HEAD")
+    assert judged(found) == {query}
+    entry = found.entry(sql=query)
+    assert [test.partition("::")[2] for test in entry["tests"]] == ["test_reader", "test_kept"]
+    assert {m["verdict"] for m in entry["mutants"]} == {"killed"}
+
+
 BUILT = """
 from texts import built
 

@@ -12,9 +12,9 @@ import functools
 import re
 import threading
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,6 +24,7 @@ import duckdb
 
 from pytest_duckmut.calls import _duckmut_wrapper
 from pytest_duckmut.columns import Ask, Schema, Table
+from pytest_duckmut.fixtures import Fixtures, Reader, Setup
 from pytest_duckmut.mutate import Mutant, mutants
 from pytest_duckmut.threads import Threads
 from pytest_duckmut.tree import ROOT, get, means_cte, parse, tables, unparse, walk
@@ -50,7 +51,7 @@ ALSO_READ_TEXT = ("query_df", "table_function")
 # The first argument's name, where it is a query or the name of a table.
 FIRST = ("query", "table_name", "view_name")
 
-OUTSIDE = "run outside a test's body, such as in a fixture"
+OUTSIDE = "run outside a test and its fixtures, such as on import or in a teardown"
 NOT_SELECT = "not a SELECT"
 NOT_SERIALISED = "a SELECT that DuckDB does not serialise, such as a PIVOT without IN"
 RELATION = "built with relation methods"
@@ -247,6 +248,9 @@ class Reading(NamedTuple):
     known: bool = False  # whether it reads nothing but `names`
 
 
+NOTHING = Reading(known=True)
+
+
 class Parsed(NamedTuple):
     kind: str
     text: str
@@ -334,10 +338,14 @@ class Seen:
 
     text: str
     reason: str | None = None  # why it is not mutated
-    test: str | None = None  # whose body ran it
+    test: Reader | None = None  # whose body ran it, or the fixture until `settle`
     names: tuple[Name, ...] = ()
     catalog: Catalog | None = None  # None if it reads none, or if it is not known
     unread: str = ""  # why it may read more than `names`, if it may
+
+
+def used_by(reader: Reader) -> Iterable[str]:
+    return reader.tests if isinstance(reader, Setup) else [reader]
 
 
 @dataclass
@@ -363,18 +371,19 @@ class Recorded:
 class Recorder:
     def __init__(self, passing: Passing) -> None:
         self.passing = passing
-        self.test: str | None = None  # whose body is running
-        self.raised: BaseException | None = None  # by a test's body
-        self.broken: list[BaseException] = []  # raised by fixtures
+        self.fixtures = Fixtures()
+        self.reader: Reader | None = None  # whose body, or which fixture, is running
+        self.raised: BaseException | None = None  # by a test's body, or because of the change
+        self.broken: list[BaseException] = []  # raised by fixtures for another reason
         self.change: Change | None = None
         self.origins: Origins | None = None  # with --duckmut-since
         self.listing = False  # or done with it, so that nothing more is recorded
         self.creating: dict[str, None] = {}  # each text that creates a view or macro
         self.seen: dict[Seen, None] = {}
-        self.ran: dict[tuple[str, str], str] = {}  # by test and text, as Seen.unread
+        self.ran: dict[tuple[Reader, str], str] = {}  # by test and text, as Seen.unread
         self.not_mutated: Counter[tuple[str, str]] = Counter()  # by reason and text
         self.recorded: dict[tuple[str | None, str], Recorded] = {}
-        self.parsed: dict[str, tuple[Parsed, ...]] = {}
+        self.parsed: dict[tuple[str, bool], tuple[Parsed, ...]] = {}
         self.read: dict[str, Reading] = {}
         self.normal: dict[str, str] = {}
         self.listed: dict[tuple[str, str], tuple[str, list[Mutant]]] = {}
@@ -414,19 +423,27 @@ class Recorder:
         self.connection.close()
 
     @contextmanager
-    def during(self, test: str | None) -> Iterator[None]:
-        before, self.test = self.test, test
+    def during(self, reader: Reader) -> Iterator[None]:
+        before, self.reader = self.reader, reader
+        if self.fixtures_changed():  # a relation from there runs the query without a call
+            self.change.watch()
         try:
             yield
         except BaseException as error:
             if self.listing:  # tests run again; before that, an error kept is a connection kept
-                if test is None:
-                    self.broken.append(error)
-                else:
+                if isinstance(reader, str) or self.fixtures_changed():
                     self.raised = error
+                else:
+                    self.broken.append(error)
             raise
         finally:
-            self.test = before
+            self.reader = before
+
+    def fixtures_changed(self) -> bool:
+        """Whether a fixture that the test has used until now ran the changed query. What fails
+        after that can be another fixture, which got the rows or finds other data."""
+        change = self.change
+        return bool(change and any(each in change.applied for each in self.fixtures.so_far()))
 
     # --- one call -----------------------------------------------------------------------
 
@@ -443,7 +460,7 @@ class Recorder:
             return None, lambda error: None
         if self.listing:
             run, done = None, lambda error: None
-            if self.change and self.test is not None:
+            if self.change and self.reader is not None:
                 run, done = self.change.look(call)
             if self.threads.one and isinstance(call.text, str) and "threads" in call.text.lower():
                 return run, functools.partial(self.set_threads, call, done)
@@ -460,7 +477,7 @@ class Recorder:
         self, args: tuple, kwargs: dict
     ) -> tuple[None, Callable[[Exception | None], None]]:
         """The same for READ_TEXT: what such a text reads is never changed."""
-        text = " ".join(sql_in((*args, kwargs))) if self.test is not None else ""
+        text = " ".join(sql_in((*args, kwargs))) if self.reader is not None else ""
 
         def done(error: Exception | None) -> None:
             if error or not text:
@@ -469,7 +486,8 @@ class Recorder:
             if self.change:
                 self.change.see(text, unread)
             elif self.replaced and not self.listing:
-                self.ran[self.test, text] = self.ran.get((self.test, text)) or unread
+                key = self.reader, text
+                self.ran[key] = self.ran.get(key) or unread
 
         return None, done
 
@@ -487,7 +505,7 @@ class Recorder:
             shown = text if isinstance(text, str) else repr(type(text))
             if isinstance(text, str) and CREATES.search(text):
                 self.creating[text] = None
-        if self.test is None:
+        if self.reader is None:
             return [Seen(shown, OUTSIDE)]
         try:
             if name in RELATIONS:
@@ -495,7 +513,7 @@ class Recorder:
                 statements = self.statements(f"FROM {text}") if reads else ()
                 names = statements[0].names if len(statements) == 1 else ()
             elif not isinstance(text, str):
-                return [Seen(shown, NOT_TEXT, self.test)]
+                return [Seen(shown, NOT_TEXT, self.reader)]
             else:
                 statements = self.statements(text)
                 names = tuple(name for s in statements for name in s.names)
@@ -503,17 +521,17 @@ class Recorder:
             if names:
                 catalog = self.catalog(call.connection, name in RUNS_NOW)
             if name in RELATIONS:
-                return [Seen(shown, RELATION, self.test, names, catalog)]
+                return [Seen(shown, RELATION, self.reader, names, catalog)]
             return self.script(statements, catalog)
         except duckdb.ParserException:
-            return [Seen(shown, RAISED, self.test)]  # as the call itself is about to
+            return [Seen(shown, RAISED, self.reader)]  # as the call itself is about to
         except Exception as error:
-            return [Seen(shown, unrecorded(error), self.test, unread=unrecorded(error))]
+            return [Seen(shown, unrecorded(error), self.reader, unread=unrecorded(error))]
 
     def done(self, seen: list[Seen], error: Exception | None) -> None:
         if error:
             text = "".join(s.text for s in seen)
-            seen = [Seen(text, RAISED if self.test else OUTSIDE)] if seen else []
+            seen = [Seen(text, RAISED if self.reader else OUTSIDE)] if seen else []
         for each in seen:
             if each.test:
                 self.ran[each.test, each.text] = each.unread
@@ -529,22 +547,32 @@ class Recorder:
             names, known = statement.names, catalog
             if catalog and not sure:
                 unsure = catalog.unsure(names)
-                seen += [Seen(".".join(n), CHANGED, self.test, unread=CHANGED) for n in unsure]
+                seen += [Seen(".".join(n), CHANGED, self.reader, unread=CHANGED) for n in unsure]
                 names, known = (), None
             reason = None if statement.kind in SELECTS else NOT_SELECT
+            if reason and isinstance(self.reader, Setup):  # it prepares data
+                seen.append(Seen(statement.text, reason))
+                continue
             if not reason and statement is not statements[-1]:
                 reason, names = NOT_LAST, ()  # nobody gets its rows
-            seen.append(Seen(statement.text, reason, self.test, names, known, statement.unread))
+            seen.append(Seen(statement.text, reason, self.reader, names, known, statement.unread))
         return seen
 
     def statements(self, text: str) -> tuple[Parsed, ...]:
+        """In a fixture, what is not a SELECT prepares data. That is left alone, so there it
+        is as if it read nothing."""
+        prepares = isinstance(self.reader, Setup)
+        key = text, prepares
         with self.lock:
-            if text not in self.parsed:
-                found = self.connection.extract_statements(text)
-                self.parsed[text] = tuple(
-                    Parsed(s.type.name, s.query, *self.reads(s.query)) for s in found
+            if key not in self.parsed:
+                found = [(s.type.name, s.query) for s in self.connection.extract_statements(text)]
+                self.parsed[key] = tuple(
+                    Parsed(kind, sql, *NOTHING)
+                    if prepares and kind not in SELECTS
+                    else Parsed(kind, sql, *self.reads(sql))
+                    for kind, sql in found
                 )
-            return self.parsed[text]
+            return self.parsed[key]
 
     def reads(self, text: str) -> Reading:
         """DuckDB's get_table_names() would bind the query, which on the test's connection can
@@ -559,7 +587,7 @@ class Recorder:
             return tuple(dict.fromkeys(tables(parse(self.own, sql))))
 
         if READS_NOTHING.match(text):
-            return Reading(known=True)
+            return NOTHING
         with suppress(ValueError):
             return Reading(names(text), 0, known=True)
         tokens = outline(text)
@@ -619,6 +647,24 @@ class Recorder:
             return self.execute(con, query, values).fetchall()
 
     # --- after the last test ------------------------------------------------------------
+
+    def settle(self, tests: Iterable[str]) -> None:
+        """Give what ran in fixtures to the tests that use them, all in the order of `tests`.
+
+        So the order is the same with pytest-xdist, where each worker sets up its own.
+        """
+        place = {test: i for i, test in enumerate(tests)}
+        seen: dict[Seen, None] = {}
+        ran: dict[tuple[str, str], str] = {}
+        for each in self.seen:
+            for test in used_by(each.test):
+                seen[replace(each, test=test)] = None
+        for (reader, text), unread in self.ran.items():
+            for test in used_by(reader):
+                ran[test, text] = ran.get((test, text)) or unread
+        last = len(place)
+        self.seen = dict.fromkeys(sorted(seen, key=lambda one: place.get(one.test, last)))
+        self.ran = dict(sorted(ran.items(), key=lambda entry: place.get(entry[0][0], last)))
 
     def finish(self) -> None:
         """List the mutants of all that was seen."""

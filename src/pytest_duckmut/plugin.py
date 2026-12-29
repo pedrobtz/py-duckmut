@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import functools
 import json
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from contextlib import AbstractContextManager, contextmanager
 from functools import partial
 from glob import glob
 from pathlib import Path
@@ -17,6 +18,7 @@ from _pytest.unittest import TestCaseFunction
 if TYPE_CHECKING:
     from pytest_duckmut.accepted import Accepted
     from pytest_duckmut.choice import Choice
+    from pytest_duckmut.fixtures import Setup
     from pytest_duckmut.judge import Judge
     from pytest_duckmut.record import Recorder
     from pytest_duckmut.report import Report
@@ -168,6 +170,14 @@ class Recording:
             )
             session.config.pluginmanager.register(self.controller, "duckmut-controller")
 
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_runtest_setup(self, item: pytest.Item) -> None:
+        self.recorder.fixtures.begin(item)
+
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_runtest_teardown(self) -> None:
+        self.recorder.fixtures.end()
+
     def prepare(self, config: pytest.Config) -> None:
         """Raises a pytest.UsageError before the first test, if there is reason for one."""
         option, root = config.option, config.rootpath
@@ -209,26 +219,56 @@ class Recording:
         if not isinstance(item, TestCaseFunction):
             with self.recorder.during(item.nodeid):
                 return (yield)
-        # unittest runs setUp and tearDown in this phase too, so only the method counts.
-        method = item.obj
-        if is_async_function(method):  # unittest does not call it through `obj`
-            return (yield)  # so all its queries are reported as outside a body
-
-        @functools.wraps(method)
-        def body(*args: Any, **kwargs: Any) -> Any:
-            with self.recorder.during(item.nodeid):
-                return method(*args, **kwargs)
-
-        item.obj = body
+        # unittest runs setUp and tearDown in this phase too, so each part counts for itself.
+        case, method = getattr(item, "_testcase", None) or item.instance, item.obj
+        parts = {item.name: self.part(method, lambda: self.recorder.during(item.nodeid))}
+        for name in ("setUp", "asyncSetUp"):
+            if hasattr(case, name):
+                before = partial(self.setting_up, f"{item.nodeid}/{name}")
+                parts[name] = self.part(getattr(case, name), before)
+        own = {name: vars(case)[name] for name in parts if name in vars(case)}
+        vars(case).update(parts)
+        item.obj = parts[item.name]  # pytest puts this in the test case, unless it is async
         try:
             return (yield)
         finally:
             item.obj = method
+            for name in parts:
+                vars(case).pop(name, None)
+            vars(case).update(own)
+
+    def part(self, method: Callable, during: Callable[[], AbstractContextManager]) -> Callable:
+        """A method of a test case that runs in this context. Both kinds stay what they are,
+        because unittest treats an async one differently."""
+        if is_async_function(method):
+
+            @functools.wraps(method)
+            async def run(*args: Any, **kwargs: Any) -> Any:
+                with during():
+                    return await method(*args, **kwargs)
+
+        else:
+
+            @functools.wraps(method)
+            def run(*args: Any, **kwargs: Any) -> Any:
+                with during():
+                    return method(*args, **kwargs)
+
+        return run
+
+    @contextmanager
+    def setting_up(self, name: str) -> Generator[Setup, None, None]:
+        with self.recorder.fixtures.set_up(name) as setup, self.recorder.during(setup):
+            yield setup
 
     @pytest.hookimpl(wrapper=True)
-    def pytest_fixture_setup(self) -> Generator[None, Any, Any]:
-        """A test can ask for a fixture from its body, with request.getfixturevalue()."""
-        with self.recorder.during(None):
+    def pytest_fixture_setup(self, fixturedef: Any, request: Any) -> Generator[None, Any, Any]:
+        """Also in the body of a test, which can use request.getfixturevalue()."""
+        name = (request.node.nodeid, fixturedef.baseid, fixturedef.argname, request.param_index)
+        with (
+            self.setting_up("/".join(map(str, name))) as setup,
+            self.recorder.fixtures.follow(setup, fixturedef, request),
+        ):
             return (yield)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
@@ -272,6 +312,7 @@ class Recording:
         option = session.config.option
         worker = Worker(session)
         stopped = bool(session.shouldstop or session.shouldfail)
+        self.recorder.settle([])  # the controller puts them in order
         recording = Recording.of(self.recorder)
         some = self.partial or bool(broken)
         suite = Suite(recording, self.passed, session.testsfailed, broken, stopped, some)
@@ -290,6 +331,10 @@ class Recording:
             return
         from pytest_duckmut.sources import Files, locate
 
+        items = getattr(session, "items", [])
+        self.recorder.settle(
+            self.controller.tests if self.controller else [item.nodeid for item in items]
+        )
         self.recorder.finish()
         locate(
             self.recorder, Files(session.config.rootpath, session.config.getini("norecursedirs"))

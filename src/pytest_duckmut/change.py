@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import threading
 import weakref
+from collections import Counter
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
@@ -23,6 +24,7 @@ import duckdb
 
 from pytest_duckmut.columns import Table
 from pytest_duckmut.files import Files
+from pytest_duckmut.fixtures import Reader
 from pytest_duckmut.mutate import Mutant, classify, optimised_plan
 from pytest_duckmut.names import FROM_STRING, Names, uses_session
 from pytest_duckmut.record import (
@@ -134,19 +136,22 @@ class Change:
         self.rewritten: dict[tuple[int, str], str | None] = {}
         self.bodies: dict[tuple[int, Table], tuple[dict, View] | None] = {}
         self.names = Names(readers)
-        # The changed calls that DuckDB refused and those that bound, by test and number.
+        # What ran the changed query, and why it may also have read the original.
+        self.applied: set[Reader] = set()
+        self.missed: dict[Reader, str] = {}
+        self.calls: Counter[str] = Counter()
+        self.connections: list[Callable[[], Any]] = []
+        # The changed calls that DuckDB refused and those that bound, by reader and number.
         self.refused: set[tuple[str, int]] = set()
         self.bound: set[tuple[str, int]] = set()
         self.begin()
 
     def begin(self) -> None:
-        """Forget what the last test did."""
-        self.applied = self.timed_out = False
-        self.missed = ""  # why the test may have read the original
-        self.calls = 0
-        self.connections: list[weakref.ref] = []
+        """Before each test. What its fixtures did for an earlier test stays."""
+        self.timed_out = False
         self.over = threading.Event()
         self.watcher: threading.Thread | None = None
+        self.seconds: float | None = None  # the limit for `watch`, if there is one
 
     # --- one call -----------------------------------------------------------------------
 
@@ -154,7 +159,9 @@ class Change:
         run, missed = None, ""
         try:
             if call.name in QUERIES or call.name in ("table", "view"):
-                self.connections.append(weakref.ref(call.connection))
+                # Python's object for the default connection does not last.
+                default = call.is_default and duckdb.default_connection
+                self.connections.append(default or weakref.ref(call.connection))
                 if isinstance(call.text, str):
                     run = self.changed(call)
                     if self.readers and call.name in QUERIES:
@@ -164,14 +171,18 @@ class Change:
             missed = unrecorded(error)
         number = None
         if run:
-            self.applied, self.calls = True, self.calls + 1
-            number = self.recorder.test, self.calls
+            reader = self.recorder.reader
+            self.applied.add(reader)
+            name = reader if isinstance(reader, str) else reader.name
+            self.calls[name] += 1
+            number = name, self.calls[name]
+            self.watch()
         return run, partial(self.done, number, missed)
 
     def done(self, number: tuple[str, int] | None, missed: str, error: Exception | None) -> None:
         refused = isinstance(error, NOT_BOUND)
-        if error is None:
-            self.missed = self.missed or missed
+        if error is None and missed:
+            self.missed.setdefault(self.recorder.reader, missed)
         if number:
             (self.refused if refused else self.bound).add(number)
         if self.check:
@@ -179,7 +190,8 @@ class Change:
 
     def see(self, text: str, unread: str) -> None:
         """What a relation's method was given, which reads the original."""
-        self.missed = self.missed or self.unseen(text, unread)
+        if missed := self.unseen(text, unread):
+            self.missed.setdefault(self.recorder.reader, missed)
 
     def unseen(self, text: str, unread: str) -> str:
         """Why a text may read the original of the view, or a view that reads it."""
@@ -336,11 +348,17 @@ class Change:
 
         return connect
 
-    def limit(self, seconds: float) -> None:
-        """Interrupt whatever the test's connections run, from then until `end`.
+    def watch(self) -> None:
+        """Interrupt whatever the test's connections run when the time is over, until `end`.
+
+        It starts with the changed query. How long the rest takes varies, as for a fixture
+        that writes files, and that says nothing about the change.
 
         Not only once: a test may go on, and pytest reads a relation again to show it.
         """
+        if self.seconds is None or self.watcher:
+            return
+        seconds = self.seconds
 
         def watch() -> None:
             if self.over.wait(seconds):
