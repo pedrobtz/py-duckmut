@@ -88,6 +88,9 @@ duckmut is not sure, it judges the query:
 - If an f-string or a template in another file can make the same text, the query is judged.
 - A helper module of the tests is another file. So is a test file that is not part of this run.
 
+The same holds for a query in a fixture: one that is written there is left out, and one that the
+fixture reads from a `.sql` file or that your code runs is judged.
+
 A view is always judged, also if a test creates it. So is a query that `--duckmut-only`
 names or finds by its text. To judge all, use `--duckmut-test-queries`.
 

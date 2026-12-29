@@ -20,11 +20,15 @@ LITERAL = "SELECT x FROM v WHERE x = 2"
 F_STRING = "SELECT x, y FROM t WHERE y = 20 AND x = 2"
 HELPED = "SELECT y FROM t WHERE x < 2"
 IN_CONFTEST = "SELECT y FROM t WHERE x = 3"
-OF_TESTS = {LITERAL, F_STRING, HELPED, IN_CONFTEST}
+FIXTURE = "SELECT y, x FROM t WHERE y = 10"
+CONFTEST_FIXTURE = "SELECT y, x FROM t WHERE y >= 30"
+OF_TESTS = {LITERAL, F_STRING, HELPED, IN_CONFTEST, FIXTURE, CONFTEST_FIXTURE}
 IN_APP = "SELECT x FROM t WHERE x > 2"
 IN_FILE = "SELECT y FROM t WHERE y > 20"
 BUILT = "SELECT x FROM t WHERE x <= 1"
-OF_PROJECT = {IN_APP, IN_FILE, BUILT}
+APP_FIXTURE = "SELECT x FROM t WHERE x BETWEEN 2 AND 3"
+FILE_FIXTURE = "SELECT y FROM t WHERE x IN (1, 2)"
+OF_PROJECT = {IN_APP, IN_FILE, BUILT, APP_FIXTURE, FILE_FIXTURE}
 
 FILES = {
     "conftest.py": f"""
@@ -42,16 +46,28 @@ def con():
 @pytest.fixture
 def last():
     return "{IN_CONFTEST}"
+
+@pytest.fixture(scope="module")
+def shared():
+    con = duckdb.connect()
+    con.execute("CREATE TABLE t AS SELECT 3 AS x, 30 AS y")
+    return con.execute("{CONFTEST_FIXTURE}").fetchall()
 """,
     "app.py": f"""
 QUERY = "{IN_APP}"
 
 def built(con, *conditions):
     return con.execute("SELECT x FROM t WHERE " + " AND ".join(conditions)).fetchall()
+
+def ran(con):
+    return con.execute("{APP_FIXTURE}").fetchall()
 """,
+    "sql/fixture.sql": FILE_FIXTURE,
     "sql/file.sql": f"-- What the project reads\n{IN_FILE};\n",
 }
 CHECKS = f"""
+import pytest
+
 def rows(con, sql):
     return con.execute(sql).fetchall()
 
@@ -68,12 +84,27 @@ def test_helper(con):
         FROM t WHERE x < 2
     ''') == [(10,)]
 
+@pytest.fixture
+def ready(con):
+    return con.execute("{FIXTURE}").fetchall()
+
+def test_fixtures(ready, shared):
+    assert ready == [(10, 1)] and shared == [(30, 3)]
+
 def test_conftest(con, last):
     assert rows(con, last) == [(30,)]
 """
 PROJECT = f"""
 from pathlib import Path
 import app
+import pytest
+
+@pytest.fixture
+def made(con):
+    return app.ran(con), con.execute(Path("sql/fixture.sql").read_text()).fetchall()
+
+def test_made(made):
+    assert made == ([(2,), (3,)], [(10,), (20,)])
 
 def test_app(con):
     assert con.execute(app.QUERY).fetchall() == [(3,)]
@@ -131,11 +162,11 @@ def statement(sql):
 @WORKERS
 def test_queries_written_in_tests_are_left_out_and_counted(suite, workers):
     found = suite(BOTH, *workers)
-    assert found.passed == 7
+    assert found.passed == 9
     assert judged(found) == OF_PROJECT | {"main.v"}
     marked = {statement(e["sql"]) for e in found.json["recorded"] if e["in_tests"]}
     assert marked == OF_TESTS
-    line = "Queries left out because they are written in the tests: 4 (--duckmut-test-queries"
+    line = "Queries left out because they are written in the tests: 6 (--duckmut-test-queries"
     assert found.text.count(line) == 1
 
     everything = suite(BOTH, "--duckmut-test-queries", *workers)
@@ -151,7 +182,7 @@ def test_a_suite_with_nothing_else_says_why_nothing_was_judged(suite, workers):
     checks = {"test_checks.py": CHECKS.replace(LITERAL, "SELECT 2 FROM t WHERE x = 2")}
     found = suite(checks, "--duckmut-fail-under=0", *workers)
     assert "Nothing was judged, because each query that duckmut can change here is" in found.text
-    assert "Queries left out because they are written in the tests: 4 (--duckm" in found.text
+    assert "Queries left out because they are written in the tests: 6 (--duckm" in found.text
     assert "--duckmut-only" not in found.text and "Score" not in found.text
     assert found.result.ret == pytest.ExitCode.TESTS_FAILED
     assert "FAILED: no score for --duckmut-fail-under=0: no change was judged" in found.text
@@ -182,7 +213,7 @@ def test_recording_says_which_are_left_out(suite):
     found = suite(BOTH, judge=("--duckmut-record",))
     marked = {statement(e["sql"]) for e in found.json["recorded"] if e["in_tests"]}
     assert marked == OF_TESTS
-    assert "--duckmut leaves out 4 of these queries, because" in found.result.stdout.str()
+    assert "--duckmut leaves out 6 of these queries, because" in found.result.stdout.str()
 
 
 @WORKERS
@@ -201,7 +232,7 @@ def test_accepted_changes_of_such_a_query(suite, workers):
 def test_a_doctest_does_not_make_a_file_of_the_project_a_test_file(suite):
     suite.write("app.py", '"""\n>>> 1 + 1\n2\n"""\n' + FILES["app.py"])
     found = suite(BOTH, "--doctest-modules")
-    assert found.passed == 8
+    assert found.passed == 10
     assert IN_APP in judged(found)
 
 
