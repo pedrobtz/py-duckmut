@@ -10,7 +10,7 @@ import duckdb
 import pytest
 
 from pytest_duckmut.mutate import mutants
-from pytest_duckmut.record import Passing, Recorded, Recorder
+from pytest_duckmut.record import Passing, Recorded, Recorder, why_not
 
 pytest_plugins = ["pytester"]
 
@@ -28,6 +28,9 @@ def con():
     return con
 """
 OUTSIDE = "run outside a test and its fixtures, such as on import or in a teardown"
+IN_WRITE = (
+    "a SELECT in a statement that writes, such as CREATE TABLE ... AS: this SQL was not checked"
+)
 METHODS = ("execute", "executemany", "sql", "query", "from_query", "table", "view", "read_csv")
 
 
@@ -230,7 +233,7 @@ def test_each_way_to_run_a_query_is_recorded_once(record):
     assert sorted(q.partition(" AND ")[2] for q in found.queries) == sorted(ways)
     assert all(len(e["tests"]) == 1 for e in found.entries)
     assert found.not_mutated["not a SELECT", "INSERT INTO t VALUES (?, 0)"] == 1
-    assert found.not_mutated["not a SELECT", "CREATE TABLE t AS SELECT 5 AS x"] == 1
+    assert found.not_mutated[IN_WRITE, "CREATE TABLE t AS SELECT 5 AS x"] == 1
 
 
 def test_a_function_that_a_conftest_imports_is_seen(record):
@@ -625,6 +628,74 @@ def test_a_name_means_the_view_that_duckdb_reads(record):
 
 
 # --- what is not mutated ----------------------------------------------------------------
+
+
+def reason(sql):
+    (statement,) = duckdb.extract_statements(sql)
+    return why_not(statement.type.name, statement.query)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "CREATE TABLE n AS SELECT 1",
+        "CREATE OR REPLACE TEMP TABLE n AS (WITH a AS (SELECT 1) SELECT * FROM a)",
+        "CREATE TABLE IF NOT EXISTS n AS -- VALUES (1)\nFROM t",
+        "CREATE TABLE n AS TABLE t",
+        "INSERT INTO t SELECT * FROM u",
+        "INSERT INTO t BY NAME FROM u RETURNING x",
+        "INSERT INTO t (x) TABLE u",
+        "INSERT INTO t VALUES (1, (SELECT max(x) FROM u))",
+        "WITH c AS (SELECT 1) INSERT INTO t SELECT * FROM c",
+        "COPY (SELECT 1) TO 'f.csv'",
+        "COPY (/* all */ FROM t) TO 'f.csv'",
+        "UPDATE t SET x = (SELECT max(x) FROM u)",
+        "DELETE FROM t WHERE x IN (SELECT x FROM u)",
+        "MERGE INTO t USING (SELECT * FROM u) s ON t.x = s.x WHEN MATCHED THEN DELETE",
+    ],
+)
+def test_a_select_in_a_statement_that_writes(sql):
+    assert reason(sql) == IN_WRITE
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "CREATE TABLE n (x INTEGER, y VARCHAR DEFAULT 'AS SELECT')",
+        'CREATE TABLE "select" ("from" TIMESTAMP WITH TIME ZONE, y INTEGER AS (1 + 1))',
+        "CREATE TABLE n AS VALUES (1)",
+        "CREATE VIEW n AS SELECT 1",
+        "CREATE MACRO n() AS (SELECT 1)",
+        "INSERT INTO t VALUES ('SELECT', 1) -- SELECT x FROM t",
+        "INSERT INTO t /* SELECT */ (x) (VALUES (1))",
+        "INSERT INTO t VALUES (substring('abc' FROM 2), extract(year FROM DATE '2024-01-01'))",
+        "INSERT INTO t DEFAULT VALUES",
+        "COPY t TO 'f.csv'",
+        "COPY t FROM 'f.csv' WITH (HEADER)",
+        "UPDATE t SET x = u.x FROM u WHERE u.y = t.y",
+        "DELETE FROM t USING u WHERE t.x = u.x",
+        "MERGE INTO t USING u ON t.x = u.x WHEN MATCHED THEN DELETE",
+        "EXPLAIN SELECT 1",
+        "DROP TABLE t",
+    ],
+)
+def test_other_statements_are_not_a_select(sql):
+    assert reason(sql) == "not a SELECT"
+
+
+def test_a_select_in_a_statement_that_writes_has_its_own_line(record):
+    found = record("""
+        def test_it(con):
+            con.execute("CREATE TABLE n AS SELECT x FROM t; INSERT INTO n SELECT x + 1 FROM t")
+            con.execute("INSERT INTO n VALUES (5)")
+    """)
+    assert [sql for why, sql in found.not_mutated if why == IN_WRITE] == [
+        "CREATE TABLE n AS SELECT x FROM t;",
+        " INSERT INTO n SELECT x + 1 FROM t",
+    ]
+    lines = found.result.stdout.str().splitlines()
+    assert f"     2  {IN_WRITE}" in lines
+    assert "     5  not a SELECT" in lines
 
 
 def test_each_reason_is_in_the_report(record):

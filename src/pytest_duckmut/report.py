@@ -20,7 +20,7 @@ from pytest_duckmut.judge import (
     Judge,
     Outcome,
 )
-from pytest_duckmut.record import OUTSIDE, Recorded
+from pytest_duckmut.record import IN_WRITE, NOT_SELECT, OUTSIDE, Recorded
 
 SHOWN_TESTS = 5
 MEANINGS = {
@@ -29,6 +29,10 @@ MEANINGS = {
     TIMEOUT: "a test ran for too long, or out of memory",
     SURVIVED: "every test passed",
 }
+UNCHECKED = (
+    "duckmut does not check a SELECT in a statement that writes, such as CREATE TABLE ... AS or",
+    "INSERT. It can check the same SELECT in a view that a test reads, or if a test runs it alone.",
+)
 
 
 class Report:
@@ -130,6 +134,8 @@ class Report:
             yield "Nothing was judged, because each query that duckmut can change here is written in the"
             yield "tests. Let a test run a query or read a view of your project. Or use"
             yield "--duckmut-test-queries, which judges the queries of the tests too."
+            if IN_WRITE in reasons:
+                yield from UNCHECKED
         elif not choice.in_tests and any(r.mutants for r in recorder.recorded.values()):
             yield "Nothing was changed, because --duckmut-only leaves nothing to change."
         elif recorder.lost:
@@ -143,12 +149,17 @@ class Report:
             if reasons:
                 yield "Others were left out, for the reasons below. Run the query that you want to check in"
                 yield "a test or a fixture."
+            if IN_WRITE in reasons:
+                yield from UNCHECKED
         elif not reasons:
             yield "Nothing was changed, because the tests ran no query with Python's duckdb. duckmut"
             yield "does not see the queries of another process: run them in the test itself."
         elif reasons == {OUTSIDE}:
             yield "Nothing was changed, because all queries ran outside the tests and their fixtures, such"
             yield "as on import. Run the query that you want to check in a test or a fixture."
+        elif IN_WRITE in reasons and reasons <= {IN_WRITE, NOT_SELECT}:
+            yield "Nothing was changed, because every SELECT that ran is in a statement that writes."
+            yield from UNCHECKED
         else:
             yield "Nothing was changed, because no test ran a SELECT that duckmut can change. The"
             yield "reasons are below. Run the query that you want to check in a test or a fixture."

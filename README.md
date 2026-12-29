@@ -127,6 +127,8 @@ Not mutated, by reason:
 | that it runs just as it runs the original | The changed query is equivalent: DuckDB has the same plan for both. It was not tried. | no |
 | not judged | It could not be tried in a way that says something. The report gives the reason. | no |
 
+The score covers only queries that your tests ran: SQL that no test runs is not in it.
+
 `totals.sql:3` is the file and line. A query that is not in a `.sql` file has only `line 3`,
 counted from the start of the query or its `CREATE VIEW`. The code in brackets is the name of the change.
 

@@ -13,6 +13,7 @@ import pytest
 
 from pytest_duckmut.judge import locked
 from pytest_duckmut.mutate import OFF_BY_DEFAULT
+from pytest_duckmut.record import IN_WRITE
 
 pytest_plugins = ["pytester"]
 
@@ -1369,7 +1370,7 @@ def test_what_prepares_data_in_a_fixture_is_never_changed(mutate, pytester):
     assert len(seen) > tried > 2
     assert set(seen) == {"6 6 3"}
     reasons = {n["reason"] for n in found.json["not_mutated"]}
-    assert reasons == {"not a SELECT", "built with relation methods"}
+    assert reasons == {IN_WRITE, "not a SELECT", "built with relation methods"}
 
 
 def test_rows_that_a_fixture_loads_again_are_changed(mutate):
@@ -2248,6 +2249,16 @@ NOTHING = {
     ),
     "no SELECT": (
         "def test_it(con): con.execute('DELETE FROM t')", [], "no test ran a SELECT that duckmut can"
+    ),
+    "only in statements that write": (
+        "def test_it(con): con.execute('CREATE TABLE n AS SELECT x FROM t WHERE x > 1')",
+        [],
+        "every SELECT that ran is in a statement that writes.*It can check the same SELECT in a view",
+    ),
+    "in a statement that writes, and nothing to change": (
+        "def test_it(con): con.execute('CREATE TABLE n AS SELECT x FROM t; SELECT x FROM n')",
+        [],
+        "have nothing that duckmut.*does not check a SELECT in a statement that writes",
     ),
     "a fixture, and nothing to change": (
         "def test_it(con): con.execute('SELECT x FROM t')",

@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator
@@ -605,9 +606,13 @@ def lines(con: duckdb.DuckDBPyConnection, sql: str, found: Iterable[Mutant]) -> 
 
 # --- filters ---------------------------------------------------------------------------
 
+# Where an expression stands in the text, which DuckDB only uses to point at an error. It is
+# always a key: JSON writes a quote inside a string as \", so no constant can look like this.
+POSITION = re.compile(r'"query_location(?:_length)?":\d+,')
+
 
 def optimised_plan(con: duckdb.DuckDBPyConnection, sql: str) -> str | None:
-    """The optimised plan, or None if the query does not bind.
+    """The optimised plan without positions in the text, or None if the query does not bind.
 
     Statistics propagation is off, because with it the plan depends on the rows
     in the tables: `c > 1` and `c >= 1` get one plan when every c is above 1,
@@ -624,7 +629,7 @@ def optimised_plan(con: duckdb.DuckDBPyConnection, sql: str) -> str | None:
         con.execute(f"SET disabled_optimizers = '{before}'")
     parsed = json.loads(plan)
     if not parsed["error"]:
-        return plan
+        return POSITION.sub("", plan)
     if parsed["error_type"] in ("binder", "catalog"):
         return None
     raise RuntimeError(f"no plan for this query: {parsed['error_message']}\n{sql}")
