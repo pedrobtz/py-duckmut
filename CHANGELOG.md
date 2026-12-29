@@ -18,6 +18,9 @@ The first release.
   DuckDB's query plan proves it, also for queries that read CSV or Parquet files.
 - `--duckmut-only` judges one view, query or change. `--duckmut-timeout` limits a query that a
   change makes slow. `--duckmut-fail-under` fails the run if the score is too low.
+- `--duckmut-accept` adds survivors that no test can notice to `duckmut-accepted.json`. Later runs
+  leave them out, and say which entries are out of date.
+- `--duckmut-since origin/main` judges only the queries and views that a pull request changed.
 - `--duckmut-json` writes the result to a file. `--duckmut-record` only counts the changes.
 - `pytest --duckmut -n 4` shares the work among processes, with pytest-xdist 3.2 or newer.
 - Needs DuckDB 2.0.1, Python 3.11 and pytest 8.0, or newer. Tested on Linux, macOS and

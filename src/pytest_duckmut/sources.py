@@ -37,10 +37,11 @@ class Written(NamedTuple):
 
 
 class Files:
-    """The .sql files under a directory."""
+    """The .sql files under a directory, or those with another suffix."""
 
-    def __init__(self, root: Path, skip: Collection[str]) -> None:
+    def __init__(self, root: Path, skip: Collection[str], suffix: str = ".sql") -> None:
         self.root, self.skip = root, skip  # patterns for directories, as pytest has them
+        self.suffix = suffix
 
     @cached_property
     def texts(self) -> dict[str, str]:
@@ -52,7 +53,9 @@ class Files:
                 if not any(fnmatch(name, pattern) for pattern in self.skip)
                 and not Path(folder, name, "pyvenv.cfg").exists()
             ]
-            for path in (Path(folder, name) for name in names if name.lower().endswith(".sql")):
+            for path in (
+                Path(folder, name) for name in names if name.lower().endswith(self.suffix)
+            ):
                 try:
                     found[path.relative_to(self.root).as_posix()] = path.read_text("utf-8")
                 except (OSError, UnicodeDecodeError):

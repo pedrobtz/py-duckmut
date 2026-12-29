@@ -6,7 +6,9 @@ from collections import Counter
 from collections.abc import Iterator
 from typing import Any
 
+from pytest_duckmut.accepted import FILE
 from pytest_duckmut.judge import (
+    ACCEPTED,
     EQUIVALENT,
     ERROR,
     INVALID,
@@ -16,6 +18,7 @@ from pytest_duckmut.judge import (
     SURVIVED,
     TIMEOUT,
     Judge,
+    Outcome,
 )
 from pytest_duckmut.record import OUTSIDE, Recorded
 
@@ -36,6 +39,7 @@ class Report:
             for recorded, names in judge.chosen
             for name in names
         ]
+        self.outcomes += [(r, n, Outcome(ACCEPTED, why)) for r, n, why in judge.choice.accepted]
         self.counts = Counter(outcome.verdict for *_, outcome in self.outcomes)
 
     @property
@@ -45,13 +49,29 @@ class Report:
         judged = noticed + self.counts[SURVIVED]
         return 100 * noticed / judged if judged else None
 
+    @property
+    def survived(self) -> list[tuple[Recorded, str]]:
+        return [(r, name) for r, name, outcome in self.outcomes if outcome.verdict == SURVIVED]
+
+    @property
+    def nothing_to_do(self) -> bool:
+        """Whether there is no score only because of what the user has set aside."""
+        choice, recorder = self.judge.choice, self.judge.recorder
+        none_changed = choice.since and (recorder.recorded or not choice.changed)
+        return bool(
+            self.score is None
+            and (choice.accepted or none_changed)
+            and not (choice.unmatched or recorder.lost or self.counts[NOT_JUDGED])
+        )
+
     def lines(self, verbose: bool) -> Iterator[str]:
         judge, counts = self.judge, self.counts
-        for text in judge.unmatched:
+        for text in judge.choice.unmatched:
             yield f"--duckmut-only: no view, change or query matches {text!r}. It takes the name"
             yield "of a view, the code of a change or a part of a query's text, but not the name of a file."
-        if not self.outcomes:
+        if not judge.chosen:
             yield from self.nothing()
+            yield from self.set_aside()
             yield from judge.recorder.reasons()
             return
         failed = judge.session.testsfailed
@@ -85,6 +105,7 @@ class Report:
             f"Dropped before the tests: {counts[INVALID]} that DuckDB refuses,"
             f" {counts[EQUIVALENT]} that it runs just as it runs the original"
         )
+        yield from self.set_aside()
         yield from self.not_judged()
         if judge.left_out:
             yield "Tests left out, whose verdict could not be used:"
@@ -94,14 +115,21 @@ class Report:
 
     def nothing(self) -> Iterator[str]:
         """Why there was no change to judge, and what to do."""
-        judge, recorder = self.judge, self.judge.recorder
+        judge, recorder, choice = self.judge, self.judge.recorder, self.judge.choice
         reasons = {reason for reason, _ in recorder.not_mutated}
-        if any(recorded.mutants for recorded in recorder.recorded.values()):
+        if choice.accepted:
+            yield f"Nothing was judged, because every change that could be is accepted in {FILE}."
+        elif choice.since and not choice.changed:
+            yield f"Nothing was judged, because git shows no change since {choice.since}."
+        elif choice.before:
+            yield "Nothing was judged, because no query or view that the tests read has changed since"
+            yield f"{choice.since}."
+        elif any(recorded.mutants for recorded in recorder.recorded.values()):
             yield "Nothing was changed, because --duckmut-only leaves nothing to change."
         elif recorder.lost:
             yield "Nothing was changed, because a worker died before it said what its tests ran."
             yield "Find out why it died, or run without -n."
-        elif not judge.any_ran:
+        elif not judge.passed:
             yield "Nothing was changed, because no test ran. Check which tests pytest was told to run."
         elif recorder.recorded:
             yield "Nothing was changed, because the queries in the tests have nothing that duckmut"
@@ -118,6 +146,27 @@ class Report:
         else:
             yield "Nothing was changed, because no test ran a SELECT that duckmut can change. The"
             yield "reasons are below. Run the query that you want to check in a test or a fixture."
+
+    def set_aside(self) -> Iterator[str]:
+        """What was not judged because the user said so."""
+        choice = self.judge.choice
+        if self.counts[ACCEPTED]:
+            yield f"Accepted in {FILE}, so not run and not in the score: {self.counts[ACCEPTED]}"
+        if choice.after:
+            yield (
+                f"Only what changed since {choice.since} was judged: {choice.after} of"
+                f" {choice.before} queries and views"
+            )
+            if choice.doubtful:
+                yield f"  {choice.doubtful} of these may be the same as before: duckmut does not know where their text is written"
+        if choice.out_of_date:
+            yield f"Out of date in {FILE}, because no change has this name any more:"
+            for entry in choice.out_of_date:
+                what = f"{entry.get('change', '')} in {entry.get('query', '')}"
+                yield f"  [{entry['name']}] {what}"
+            yield "  Their queries have changed or are gone. Delete these entries from the file."
+            if missed := sum(not passed for passed in self.judge.passed.values()):
+                yield f"  But {missed} tests were skipped or failed. Keep an entry that belongs to one of them."
 
     def survivors(self, recorded: Recorded, names: list[str], verbose: bool) -> Iterator[str]:
         yield f"{recorded.title}: {len(names)} survived"
@@ -176,4 +225,5 @@ class Report:
             "score": self.score,
             "counts": dict(self.counts),
             "left_out": self.judge.left_out,
+            "out_of_date": [entry["name"] for entry in self.judge.choice.out_of_date],
         }

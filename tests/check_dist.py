@@ -69,7 +69,7 @@ def check_readme(readme: str, folder: Path, environment: dict[str, str]) -> None
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             )  # fmt: skip
             assert done.returncode == 0, done.stdout
-        else:
+        elif language != "yaml":  # an example for a CI service
             assert language == "text" and command, f"what is this?\n{text}"
             shown, found = (without_times(t).splitlines() for t in (text, done.stdout))
             diff = "\n".join(difflib.unified_diff(shown, found, "README.md", "found", lineterm=""))

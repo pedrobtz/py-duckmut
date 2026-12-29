@@ -7,6 +7,7 @@ import json
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from functools import partial
+from glob import glob
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,9 +16,13 @@ from _pytest.compat import is_async_function
 from _pytest.unittest import TestCaseFunction
 
 if TYPE_CHECKING:
+    from pytest_duckmut.accepted import Accepted
+    from pytest_duckmut.choice import Choice
     from pytest_duckmut.fixtures import Setup
     from pytest_duckmut.judge import Judge
     from pytest_duckmut.record import Recorder
+    from pytest_duckmut.report import Report
+    from pytest_duckmut.since import Since
     from pytest_duckmut.workers import Controller
 
 
@@ -57,6 +62,19 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         " this text; can be given more than once",
     )
     group.addoption(
+        "--duckmut-since",
+        metavar="REF",
+        help="judge only the queries and views that changed since the last commit that HEAD shares"
+        " with REF, such as origin/main",
+    )
+    group.addoption(
+        "--duckmut-accept",
+        action="store_true",
+        default=None,
+        help="add the changes that survive to duckmut-accepted.json, so that later runs leave"
+        " them out",
+    )
+    group.addoption(
         "--duckmut-timeout",
         type=seconds,
         metavar="SECONDS",
@@ -84,7 +102,7 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
     if options.duckmut and options.duckmut_record:
         raise pytest.UsageError("--duckmut and --duckmut-record do not go together")
     if not options.duckmut:
-        for name in ("only", "timeout", "fail_under"):
+        for name in ("only", "since", "accept", "timeout", "fail_under"):
             if getattr(options, f"duckmut_{name}") not in (None, []):
                 raise pytest.UsageError(f"--duckmut-{name.replace('_', '-')} needs --duckmut")
     if not (options.duckmut or options.duckmut_record):
@@ -125,6 +143,10 @@ class Recording:
         self.passed: dict[str, bool] = {}
         self.controller: Controller | None = None  # with pytest-xdist, but not in a worker
         self.is_worker = False
+        self.accepted: Accepted | None = None
+        self.since: Since | None = None
+        self.partial = False  # whether some of the tests were not asked to run
+        self.added: int | None = None  # to the file of accepted changes
         self.failed: list[str] = []  # why the run fails although the tests pass
 
     @pytest.hookimpl(tryfirst=True)
@@ -133,6 +155,8 @@ class Recording:
         self.is_worker = hasattr(session.config, "workerinput")
         controls = session.config.pluginmanager.hasplugin("dsession")
         self.recorder.passing.workers = self.is_worker or controls
+        if session.config.option.duckmut:
+            self.prepare(session.config)
         if controls:
             from pytest_duckmut.workers import Controller
 
@@ -140,6 +164,7 @@ class Recording:
                 session,
                 self.recorder,
                 partial(self.list_mutants, session),
+                partial(self.choose, session.config),
                 partial(self.say, session),
                 session.config.option.duckmut_timeout or 10,
             )
@@ -152,6 +177,42 @@ class Recording:
     @pytest.hookimpl(tryfirst=True)
     def pytest_runtest_teardown(self) -> None:
         self.recorder.fixtures.end()
+
+    def prepare(self, config: pytest.Config) -> None:
+        """Raises a pytest.UsageError before the first test, if there is reason for one."""
+        option, root = config.option, config.rootpath
+        if option.duckmut_since is not None:
+            from pytest_duckmut.since import Origins, Since
+
+            self.recorder.origins = Origins()
+            config.pluginmanager.register(self.recorder.origins, "duckmut-origins")
+            if not self.is_worker:  # the controller decides
+                skip, out = config.getini("norecursedirs"), option.duckmut_json
+                self.since = Since(
+                    option.duckmut_since, root, skip, [out.absolute()] if out else []
+                )
+        if not self.is_worker:
+            from pytest_duckmut.accepted import Accepted
+
+            self.accepted = Accepted(root)
+
+    def choose(self, config: pytest.Config, partial: bool) -> Choice:
+        from pytest_duckmut.choice import choose
+
+        root = config.rootpath
+        tests = [each for path in config.getini("testpaths") for each in glob(str(root / path))]
+        given = [Path(config.invocation_params.dir, path).resolve() for path in config.args]
+        everything = all(
+            any(Path(each).resolve().is_relative_to(path) for path in given)
+            for each in tests or [root]
+        )
+        option = config.option
+        less = partial or config.getoption("lf", False) or option.ignore or option.ignore_glob
+        only = option.duckmut_only
+        return choose(self.recorder, only, self.since, self.accepted, everything and not less)
+
+    def pytest_deselected(self) -> None:
+        self.partial = True
 
     @pytest.hookimpl(wrapper=True, trylast=True)
     def pytest_runtest_call(self, item: pytest.Item) -> Generator[None, Any, Any]:
@@ -237,7 +298,8 @@ class Recording:
         from pytest_duckmut.judge import Judge
 
         limit = option.duckmut_timeout or 10
-        self.judge = Judge(session, self.recorder, self.passed, option.duckmut_only, limit)
+        choice = self.choose(session.config, self.partial or bool(broken))
+        self.judge = Judge(session, self.recorder, self.passed, choice, limit)
         self.say(session, self.judge.starts())
         for line in self.judge.run():
             self.say(session, line)
@@ -252,10 +314,11 @@ class Recording:
         stopped = bool(session.shouldstop or session.shouldfail)
         self.recorder.settle([])  # the controller puts them in order
         recording = Recording.of(self.recorder)
-        suite = Suite(recording, self.passed, session.testsfailed, broken, stopped)
+        some = self.partial or bool(broken)
+        suite = Suite(recording, self.passed, session.testsfailed, broken, stopped, some)
         worker.send("suite", suite)
         if option.duckmut and not option.collectonly:
-            worker.judge(self.recorder, option.duckmut_only, option.duckmut_timeout or 10)
+            worker.judge(self.recorder, option.duckmut_timeout or 10)
 
     def say(self, session: pytest.Session, line: str) -> None:
         reporter = session.config.pluginmanager.getplugin("terminalreporter")
@@ -290,12 +353,14 @@ class Recording:
             report = Report(self.judge)
             found = report.as_json()
             least = option.duckmut_fail_under
-            if least is not None and report.score is None:
+            if least is not None and report.score is None and not report.nothing_to_do:
                 self.failed.append(
                     f"no score for --duckmut-fail-under={least:g}: no change was judged"
                 )
-            elif least is not None and report.score < least:
+            elif least is not None and report.score is not None and report.score < least:
                 self.failed.append(f"the score is under --duckmut-fail-under={least:g}")
+            if option.duckmut_accept and session.exitstatus in (0, 1):
+                self.accept(report)
         if option.duckmut_json:
             text = json.dumps(found, indent=1, ensure_ascii=False)
             try:
@@ -304,6 +369,12 @@ class Recording:
                 self.failed.append(f"--duckmut-json could not be written: {error}")
         if self.failed and session.exitstatus == pytest.ExitCode.OK:
             session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+    def accept(self, report: Report) -> None:
+        try:
+            self.added = self.accepted.add(self.recorder, report.survived)
+        except (OSError, pytest.UsageError) as error:
+            self.failed.append(f"--duckmut-accept added nothing: {error}")
 
     def pytest_terminal_summary(self, terminalreporter: pytest.TerminalReporter) -> None:
         option = terminalreporter.config.option
@@ -319,5 +390,7 @@ class Recording:
             lines = Report(self.judge).lines(verbose=terminalreporter.verbosity > 0)
         for line in lines:
             terminalreporter.line(line)
+        if self.added is not None:
+            terminalreporter.line(self.accepted.says(self.added))
         for why in self.failed:
             terminalreporter.line(f"FAILED: {why}", red=True)

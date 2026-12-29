@@ -22,12 +22,16 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import pytest
 
+from pytest_duckmut.choice import Choice
 from pytest_duckmut.judge import NOT_JUDGED, Judge, Outcome, Part, Stopped
 from pytest_duckmut.record import Catalog, Recorded, Recorder, Seen
+
+if TYPE_CHECKING:
+    from pytest_duckmut.since import Origins
 
 INPUT = "duckmut"  # the key of what a worker gets, in xdist's `workerinput`
 GONE = b""  # what comes from a channel when its other end is gone
@@ -46,6 +50,7 @@ class Recording(NamedTuple):
     creating: dict[str, None]
     not_mutated: Counter[tuple[str, str]]
     catalogs: dict[str, Catalog]
+    origins: Origins | None
 
     @classmethod
     def of(cls, recorder: Recorder) -> Recording:
@@ -60,6 +65,7 @@ class Suite(NamedTuple):
     failed: int
     broken: int  # test files that could not be collected
     stopped: bool
+    partial: bool = False  # whether some of the tests were not asked to run
 
 
 class Listed(NamedTuple):
@@ -70,6 +76,7 @@ class Listed(NamedTuple):
     creating: dict[str, None]
     catalogs: dict[str, Catalog]
     passed: dict[str, bool]
+    choice: Choice
 
 
 def join(recorder: Recorder, recordings: Iterable[Recording]) -> None:
@@ -81,6 +88,8 @@ def join(recorder: Recorder, recordings: Iterable[Recording]) -> None:
         recorder.ran |= each.ran
         recorder.creating |= each.creating
         recorder.not_mutated.update(each.not_mutated)
+        if recorder.origins:
+            recorder.origins.add(each.origins)
 
 
 # --- in a worker ------------------------------------------------------------------------
@@ -109,7 +118,7 @@ class Worker:
         message = self.inbox.get()
         return None if self.stopped.is_set() else pickle.loads(message)
 
-    def judge(self, recorder: Recorder, only: list[str], limit: float) -> None:
+    def judge(self, recorder: Recorder, limit: float) -> None:
         """Do what the controller asks, until it closes the channel."""
         message = self.next()
         if message is None:
@@ -118,7 +127,7 @@ class Worker:
         for name in ("recorded", "ran", "creating", "catalogs"):
             setattr(recorder, name, getattr(listed, name))
         recorder.listing = True
-        judge = Judge(self.session, recorder, listed.passed, only, limit)
+        judge = Judge(self.session, recorder, listed.passed, listed.choice, limit)
         judge.stopped = self.stopped.is_set
         with judge.ready():
             try:
@@ -187,10 +196,12 @@ class Controller:
         session: pytest.Session,
         recorder: Recorder,
         finish: Callable[[], None],  # lists the mutants
+        choose: Callable[[bool], Choice],
         say: Callable[[str], None],
         limit: float,
     ) -> None:
         self.session, self.recorder, self.finish = session, recorder, finish
+        self.choice = choose
         self.say, self.limit = say, limit
         self.option = session.config.option
         self.xdist = session.config.pluginmanager.getplugin("dsession")
@@ -349,8 +360,9 @@ class Controller:
         self.finish()
 
     def choose(self) -> None:
-        only, recorder = self.option.duckmut_only, self.recorder
-        self.judge = Judge(self.session, recorder, self.passed, only, self.limit)
+        recorder, suites = self.recorder, [node.suite for node in self.nodes.values() if node.suite]
+        choice = self.choice(any(suite.partial for suite in suites))
+        self.judge = Judge(self.session, recorder, self.passed, choice, self.limit)
         self.say(self.judge.starts())
         self.entries = {i: Entry(0) for i in range(len(self.judge.chosen))}
         self.listed = pickle.dumps(
@@ -361,6 +373,7 @@ class Controller:
                     recorder.creating,
                     recorder.catalogs,
                     self.passed,
+                    choice,
                 ),
             )
         )

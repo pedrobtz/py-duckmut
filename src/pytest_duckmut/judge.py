@@ -22,6 +22,7 @@ from _pytest.runner import runtestprotocol
 from _pytest.unittest import TestCaseFunction
 
 from pytest_duckmut.change import Change, Check
+from pytest_duckmut.choice import Choice
 from pytest_duckmut.fixtures import Reader
 from pytest_duckmut.reads import Reads
 from pytest_duckmut.record import Recorded, Recorder
@@ -29,7 +30,7 @@ from pytest_duckmut.record import Recorded, Recorder
 # A mutant's verdict
 KILLED, ERROR, TIMEOUT, SURVIVED = "killed", "query error", "timeout", "survived"
 INVALID, EQUIVALENT = "invalid", "equivalent"
-NOT_JUDGED = "not judged"
+NOT_JUDGED, ACCEPTED = "not judged", "accepted"
 NOTICED = (KILLED, ERROR, TIMEOUT)
 PASSED = "passed"
 
@@ -86,20 +87,6 @@ def chain(error: BaseException | None) -> Iterator[BaseException]:
         error = error.__cause__ or (None if error.__suppress_context__ else error.__context__)
 
 
-def named(recorded: Recorded, text: str) -> list[str] | None:
-    """The mutants of the view, or the one mutant, of this name; None if it has neither."""
-    view = (recorded.view or "").lower()
-    if view and text in (view, view.partition(".")[2]):
-        return list(recorded.mutants)
-    return [text] if text in recorded.mutants else None
-
-
-def contains(recorded: Recorded, text: str) -> list[str] | None:
-    """The mutants of a query that has this text; None if it does not."""
-    has = not recorded.view and text in " ".join(recorded.sql.lower().split())
-    return list(recorded.mutants) if has else None
-
-
 class Judge:
     """Also the hooks that are only there while tests run again."""
 
@@ -108,7 +95,7 @@ class Judge:
         session: pytest.Session,
         recorder: Recorder,
         passed: dict[str, bool],
-        only: Collection[str],
+        choice: Choice,
         limit: float,
     ) -> None:
         self.session, self.recorder, self.limit = session, recorder, limit
@@ -119,10 +106,9 @@ class Judge:
         self.took: dict[str, float] = {}  # by each test, unchanged
         self.failures: list[BaseException | None] = []
         self.subtest_failed = self.skipped = False
-        self.unmatched: list[str] = []
-        self.any_ran = bool(passed)  # whether the suite has run a test
+        self.passed, self.choice = passed, choice
         self.folders = self.temporary()  # those of the suite's own run, which stay
-        self.chosen = self.choose(only)
+        self.chosen = choice.chosen
         # Tests that cannot be used for any query or view, and for one.
         self.left_out = {
             test: FAILS for r, _ in self.chosen for test in r.tests if not passed.get(test)
@@ -130,26 +116,12 @@ class Judge:
         self.unsure: dict[int, dict[str, str]] = {}
         self.stopped: Callable[[], bool] = lambda: False
 
-    def choose(self, only: Collection[str]) -> list[tuple[Recorded, list[str]]]:
-        """The queries and views to judge, each with the names of its mutants."""
-        entries = list(self.recorder.recorded.values())
-        chosen: dict[int, set[str]] = {i: set() for i in range(len(entries))}
-        for text in only:
-            for matches in (named, contains):
-                found = [matches(r, " ".join(text.lower().split())) for r in entries]
-                if any(names is not None for names in found):
-                    break
-            else:
-                self.unmatched.append(text)
-            for i, names in enumerate(found):
-                chosen[i].update(names or ())
-        both = [
-            (r, [m for m in r.mutants if not only or m in chosen[i]]) for i, r in enumerate(entries)
-        ]
-        return [(r, names) for r, names in both if names]
-
     def starts(self) -> str:
-        return f"duckmut: judging {sum(len(names) for _, names in self.chosen)} changes"
+        line = f"duckmut: judging {sum(len(names) for _, names in self.chosen)} changes"
+        choice = self.choice
+        if choice.since:
+            line += f" in {len(self.chosen)} of {choice.before} queries and views"
+        return line
 
     # --- the run ------------------------------------------------------------------------
 

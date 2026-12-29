@@ -2030,6 +2030,8 @@ def test_a_folder_is_refused_before_any_test_runs(pytester, workers):
         (["--duckmut", "--duckmut-record"], "do not go together"),
         (["--duckmut-only=v"], "--duckmut-only needs --duckmut"),
         (["--duckmut-record", "--duckmut-timeout=1"], "--duckmut-timeout needs --duckmut"),
+        (["--duckmut-since="], "--duckmut-since needs --duckmut"),
+        (["--duckmut-record", "--duckmut-accept"], "--duckmut-accept needs --duckmut"),
         (["--duckmut-fail-under=0"], "--duckmut-fail-under needs --duckmut"),
         (["--duckmut", "--duckmut-fail-under=101"], "invalid percentage value"),
         (["--duckmut", "--duckmut-timeout=0"], "invalid seconds value"),
