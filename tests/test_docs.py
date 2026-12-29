@@ -6,8 +6,8 @@ from pathlib import Path
 from pytest_duckmut.mutate import OFF_BY_DEFAULT, OPERATORS
 
 ROOT = Path(__file__).parents[1]
-CHANGES = (ROOT / "docs/changes.md").read_text("utf-8")
-REFERENCE = (ROOT / "docs/reference.md").read_text("utf-8")
+CHANGES = (ROOT / "docs/user_guide/changes.md").read_text("utf-8")
+REFERENCE = (ROOT / "docs/user_guide/reference.md").read_text("utf-8")
 
 
 def rows(text, heading):

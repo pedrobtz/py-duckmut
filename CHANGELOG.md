@@ -14,7 +14,7 @@ The first release.
   condition or a window's `PARTITION BY` key, an integer that is one more, another column of the
   same type, another text, and `DESC` for `ASC` in a window. Six more kinds are off, because they
   gave almost only noise: `--duckmut-with NAME` turns one on. See
-  [what is changed and what is not](https://github.com/pedrobtz/py-duckmut/blob/main/docs/changes.md).
+  [what is changed and what is not](https://pedrobtz.github.io/py-duckmut/user-guide/changes.html).
 - Changes that cannot matter are left out if the query, the constraints of its tables or
   DuckDB's query plan proves it, also for queries that read CSV or Parquet files. Where a part
   stands in the text of the query makes no difference to this.
