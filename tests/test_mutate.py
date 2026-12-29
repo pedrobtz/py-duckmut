@@ -35,7 +35,7 @@ class Found:
     def __init__(self, result, path):
         self.result = result
         self.json = json.loads(path.read_text("utf-8"))
-        self.left_out = {k.split("::", 1)[1]: v for k, v in self.json["left_out"].items()}
+        self.left_out = {k.split("::", 1)[1]: v for k, v in self.json.get("left_out", {}).items()}
 
     def entry(self, **what):
         ((key, value),) = what.items()
@@ -988,7 +988,9 @@ def test_one_view_over_two_temporary_files_is_one_view(mutate):
         def test_two(tmp_path):
             assert (2,) in reads(tmp_path)
     """)
-    assert len(found.entry(view="main.f")["tests"]) == 2
+    entry = found.entry(view="main.f")
+    assert len(entry["tests"]) == 2
+    assert {m["line"] for m in entry["mutants"]} == {1}
     assert_killed(found, view="main.f")
 
 

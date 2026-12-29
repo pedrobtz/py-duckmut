@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `--duckmut` and `--duckmut-record` work with `pytest-xdist`. The changes are shared among
+  the workers, with the same verdicts as without them. A worker that dies leaves the change
+  that it was trying as not judged.
+- A test that fails because another process has its DuckDB file open no longer counts as
+  having noticed a change.
+- A view over a file in pytest's temporary folder has its lines, also when several tests
+  create it.
+- The JSON has a new key, `lost`: the tests of a worker that died before it could say what
+  they read. It is empty without `pytest-xdist`.
 - `=` to `IS NOT DISTINCT FROM`, and `<>` to `IS DISTINCT FROM`, are no longer made unless
   asked for with `python -m pytest_duckmut.mutate --all`. No test of any project tried
   so far noticed one, and none of the 11 that were read pointed at a gap in the tests.

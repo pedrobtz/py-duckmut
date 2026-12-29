@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import json
 from collections.abc import Generator
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,6 +16,7 @@ from _pytest.unittest import TestCaseFunction
 if TYPE_CHECKING:
     from pytest_duckmut.judge import Judge
     from pytest_duckmut.record import Recorder
+    from pytest_duckmut.workers import Controller
 
 
 def percentage(text: str) -> float:
@@ -90,8 +92,6 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
     used = "--duckmut" if options.duckmut else "--duckmut-record"
     if out and not out.absolute().parent.is_dir():
         raise pytest.UsageError(f"--duckmut-json: no directory {out.absolute().parent}")
-    if getattr(options, "numprocesses", None):
-        raise pytest.UsageError(f"{used} does not work with pytest-xdist yet")
 
     import duckdb
 
@@ -100,6 +100,9 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
     from pytest_duckmut.record import Passing, Recorder
 
     def temporary() -> Path | None:
+        given = getattr(early_config, "workerinput", {}).get("duckmut")
+        if given:  # that of the controller, which has one of each worker
+            return given[1] and Path(given[1])
         factory = getattr(early_config, "_tmp_path_factory", None)
         return factory and factory._basetemp
 
@@ -116,6 +119,26 @@ class Recording:
         self.recorder = recorder
         self.judge: Judge | None = None
         self.passed: dict[str, bool] = {}
+        self.controller: Controller | None = None  # with pytest-xdist, but not in a worker
+        self.is_worker = False
+
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_sessionstart(self, session: pytest.Session) -> None:
+        """Before pytest-xdist starts its workers."""
+        self.is_worker = hasattr(session.config, "workerinput")
+        controls = session.config.pluginmanager.hasplugin("dsession")
+        self.recorder.passing.workers = self.is_worker or controls
+        if controls:
+            from pytest_duckmut.workers import Controller
+
+            self.controller = Controller(
+                session,
+                self.recorder,
+                partial(self.list_mutants, session),
+                partial(self.say, session),
+                session.config.option.duckmut_timeout or 10,
+            )
+            session.config.pluginmanager.register(self.controller, "duckmut-controller")
 
     @pytest.hookimpl(wrapper=True, trylast=True)
     def pytest_runtest_call(self, item: pytest.Item) -> Generator[None, Any, Any]:
@@ -152,8 +175,19 @@ class Recording:
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtestloop(self, session: pytest.Session) -> Generator[None, Any, Any]:
         """Judge the mutants once pytest has run every test, but not if it was stopped."""
+        if self.controller:
+            self.controller.start()
+            try:
+                return (yield)
+            finally:
+                self.controller.close()
+                self.judge = self.controller.judge
+        broken = session.testsfailed
         result = yield
         option = session.config.option
+        if self.is_worker:
+            self.work(session, broken)
+            return result
         self.list_mutants(session)
         if not option.duckmut or option.collectonly:
             return result
@@ -161,16 +195,29 @@ class Recording:
 
         limit = option.duckmut_timeout or 10
         self.judge = Judge(session, self.recorder, self.passed, option.duckmut_only, limit)
+        self.say(session, self.judge.starts())
+        for line in self.judge.run():
+            self.say(session, line)
+        return result
+
+    def work(self, session: pytest.Session, broken: int) -> None:
+        """In a worker of pytest-xdist: send what was recorded, then judge what it is told to."""
+        from pytest_duckmut.workers import Recording, Suite, Worker
+
+        option = session.config.option
+        worker = Worker(session)
+        stopped = bool(session.shouldstop or session.shouldfail)
+        recording = Recording.of(self.recorder)
+        suite = Suite(recording, self.passed, session.testsfailed, broken, stopped)
+        worker.send("suite", suite)
+        if option.duckmut and not option.collectonly:
+            worker.judge(self.recorder, option.duckmut_only, option.duckmut_timeout or 10)
+
+    def say(self, session: pytest.Session, line: str) -> None:
         reporter = session.config.pluginmanager.getplugin("terminalreporter")
         if reporter and reporter.verbosity >= 0:
-            total = sum(len(names) for _, names in self.judge.chosen)
             reporter.ensure_newline()
-            reporter.write_line(f"duckmut: judging {total} mutants")
-        for recorded, counts in self.judge.run():
-            if reporter and reporter.verbosity >= 0:
-                found = ", ".join(f"{n} {verdict}" for verdict, n in counts.items())
-                reporter.write_line(f"  {recorded.title}: {found}")
-        return result
+            reporter.write_line(line)
 
     def list_mutants(self, session: pytest.Session) -> None:
         if self.recorder.listing:
@@ -184,6 +231,8 @@ class Recording:
 
     @pytest.hookimpl(tryfirst=True)
     def pytest_sessionfinish(self, session: pytest.Session) -> None:
+        if self.is_worker:
+            return
         self.list_mutants(session)  # if pytest was stopped
         option = session.config.option
         found = self.recorder.as_json()

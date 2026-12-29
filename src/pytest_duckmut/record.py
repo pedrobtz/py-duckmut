@@ -90,6 +90,7 @@ class Passing:
 
     def __init__(self, folder: Callable[[], Path | None]) -> None:
         self.folder = folder  # pytest's own, or None as long as no test asked for one
+        self.workers = False  # whether each worker of pytest-xdist has its own in there
 
     @property
     def pattern(self) -> re.Pattern:
@@ -100,7 +101,8 @@ class Passing:
         either = "|".join(re.escape(p) for p in {str(folder), folder.as_posix()})
         # Next in the path comes the folder of one test, or a file with nothing before it.
         folder = r"[/\\]+[^/\\'\"]*(?=[/\\])|[/\\]+(?P<last>[^/\\'\"]*?)\d*(?=['\"]|$)"
-        return re.compile(rf"{relation}|(?:{either})(?:{folder})?")
+        worker = r"(?:[/\\]+popen-gw\d+)?" if self.workers else ""
+        return re.compile(rf"{relation}|(?:{either}){worker}(?:{folder})?")
 
     def without(self, text: str) -> str:
         """The text with a number for each of them, so that two in one query stay apart."""
@@ -306,6 +308,7 @@ class Recorder:
         self.normal: dict[str, str] = {}
         self.listed: dict[tuple[str, str], tuple[str, list[Mutant]]] = {}
         self.catalogs: dict[str, Catalog] = {}
+        self.lost: list[str] = []  # tests of a worker that died, so nobody knows what they read
         self.replaced: list[tuple[Any, str, Any, Any]] = []
         self.threads = Threads()
         self.connection = duckdb.connect()
@@ -563,6 +566,7 @@ class Recorder:
                 {"reason": reason, "sql": sql, "count": count}
                 for (reason, sql), count in self.not_mutated.items()
             ],
+            "lost": self.lost,
         }
 
     def summary(self) -> Iterator[str]:
@@ -578,6 +582,9 @@ class Recorder:
         yield from self.reasons()
 
     def reasons(self) -> Iterator[str]:
+        if self.lost:
+            yield f"A worker died, so what these {len(self.lost)} tests read is not known:"
+            yield from (f"  {test}" for test in self.lost)
         reasons: Counter[str] = Counter()
         for (reason, _), count in self.not_mutated.items():
             reasons[reason] += count
