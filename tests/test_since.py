@@ -3,12 +3,15 @@
 import os
 import shutil
 import subprocess
+import sys
 import threading
+from pathlib import Path
 from types import SimpleNamespace
 
 import duckdb
 import pytest
 
+from pytest_duckmut.opened import Opened
 from pytest_duckmut.since import Origins, Since
 from tests.test_mutate import CONFTEST, JUDGE, Found
 
@@ -252,31 +255,42 @@ BUILT = """
 from texts import built
 
 def test_built(con):
-    con.execute(built("x", "> 2"))
+    con.execute(built("x", "x > 2"))
 """
 
 
 def test_a_query_whose_text_is_nowhere_is_judged_in_doubt(project):
-    build = '\ndef built(a, b):\n    return f"SELECT {a} FROM t WHERE {a} {b}"\n'
+    build = '\ndef built(a, b):\n    return f"SELECT {a} FROM t WHERE {b} AND y > 1"\n'
     project.write("texts.py", FILES["texts.py"] + build)
     project.write("tests/test_built.py", BUILT)
     project.commit()
     project.passed = 6
-    query = "SELECT x FROM t WHERE x > 2"
+    query = "SELECT x FROM t WHERE x > 2 AND y > 1"
     assert project.judged() == set()
     project.touch("README.md")
     assert project.judged() == set()
     project.write("texts.py", FILES["texts.py"] + "\n" + build)
     assert project.judged() == {TEXT, query}
-    project.touch("other.py")
-    found = project.run()
+    assert "may be the same as before" not in project.run().text  # its f-string is there
+    project.write("texts.py", FILES["texts.py"] + build)
+    project.touch("runner.py")
+    assert project.judged() == {DEEP}
+    project.write("tests/test_built.py", BUILT.replace('"x > 2"', '"x > " + str(2)'))
+    project.commit()
+    git(project.folder, "tag", "built")
+    project.touch("runner.py")  # `x > 2` can be from any file that ran
+    found = project.run(ref="built")
+    assert judged(found) == {DEEP, query}
     assert "1 of these may be the same as before" in found.text
+    git(project.folder, "checkout", ".")
+    project.touch("other.py")  # but this one did not
+    assert project.judged(ref="built") == set()
 
 
-@pytest.mark.parametrize("which", ["thread", "view", "ignored"])
+@pytest.mark.parametrize("which", ["thread", "view", "ignored", "code"])
 def test_what_is_not_known_is_judged_in_doubt(project, which):
     """No code of the project in the stack, nothing that created the view, a file that git
-    ignores."""
+    ignores, code that git ignores."""
     query = "SELECT 7 FROM t"
     code = f'con.execute("{query}")'
     if which == "thread":
@@ -286,6 +300,10 @@ def test_what_is_not_known_is_judged_in_doubt(project, which):
     elif which == "view":
         code = 'con.sql("SELECT 7 FROM t").create_view("made"); con.execute("FROM made")'
         query = "main.made"
+    elif which == "code":
+        project.write("made.py", FILES["runner.py"])
+        project.write(".gitignore", FILES[".gitignore"] + "made.py\n")
+        code = f'__import__("made").run(con, "{query}")'
     else:
         project.write("made/q.sql", query)
         project.write(".gitignore", FILES[".gitignore"] + "made\n")
@@ -296,6 +314,8 @@ def test_what_is_not_known_is_judged_in_doubt(project, which):
     project.passed = 6
     assert query not in project.judged()
     project.touch("other.py")
+    assert query not in project.judged()
+    project.touch("runner.py")
     assert query in project.judged()
 
 
@@ -381,10 +401,198 @@ def test_an_installed_copy_of_the_project_is_in_doubt(project, monkeypatch):
     found = project.run(ref="installed")
     assert judged(found) == {APP} and "may be the same" not in found.text
     git(project.folder, "checkout", ".")
-    project.touch("other.py")  # it can be another version that is installed
+    project.touch("runner.py")  # it can be another version that is installed
     found = project.run(ref="installed")
-    assert judged(found) == {APP}
+    assert judged(found) == {APP, DEEP}
     assert "1 of these may be the same as before: duckmut does not know where" in found.text
+
+
+@pytest.mark.parametrize("name", ["data.py", "marks.py"])
+def test_a_fixture_behind_a_decorator_has_two_files(project, name):
+    project.write("marks.py", MARKS)
+    more = FILES["data.py"].replace("def more", "@twice\ndef more")
+    project.write(
+        "data.py", more.replace("import pytest", "import pytest\nfrom marks import twice")
+    )
+    project.commit()
+    assert project.judged() == set()
+    project.touch(name)
+    assert project.judged() == {DEEP}
+
+
+# --- if the text is in no file ----------------------------------------------------------
+
+MARKS = """
+import functools
+
+def twice(function):
+    @functools.wraps(function)
+    def run(**given):
+        return function(**given)
+    return run
+"""
+UNKNOWN = "SELECT 7 FROM t"
+MADE = """
+import json
+from pathlib import Path
+
+def test_made(con):
+    {}
+    con.execute(" ".join(["SELECT", "7", "FROM", "t"]))
+"""
+
+
+@pytest.mark.parametrize(
+    ("code", "name", "matters"),
+    [
+        ("", "notes.txt", False),
+        ("", "data/new.csv", False),
+        ("", "lone.py", False),  # code that did not run
+        ("", "docs/notes.md", False),
+        ("", "more.toml", True),  # settings, which other programs read
+        ("", "requirements-dev.txt", True),
+        ("", "runner.py", True),
+        ("json.loads(Path('data/q.json').read_text())", "data/q.json", True),
+        ("open(b'data/q.json').close()", "data/q.json", True),
+        ("open('docs/notes.md').close()", "docs/notes.md", True),
+        ("sorted(Path('data').iterdir())", "data/new.csv", True),
+        ("sorted(Path('data').iterdir())", "docs/new.csv", False),
+        ("Path('data/new.csv').exists()", "data/new.csv", True),
+        ("__import__('subprocess').run(['git', '--version'])", "notes.txt", True),
+    ],
+)
+def test_which_files_matter_if_the_text_is_in_no_file(project, code, name, matters):
+    project.write("tests/test_made.py", MADE.format(code))
+    for file in ("data/q.json", "docs/notes.md"):
+        project.write(file, "{}")
+    project.commit()
+    project.passed = 6
+    assert UNKNOWN not in project.judged()
+    if name.endswith(".json"):
+        project.write(name, "[]")
+    else:
+        project.touch(name)
+    found = project.run("--duckmut-fail-under=100")
+    assert (UNKNOWN in judged(found)) == matters
+    if not matters:
+        assert judged(found) == set() and found.result.ret == 0
+
+
+def test_a_deleted_file_may_have_mattered(project):
+    project.write("tests/test_made.py", MADE.format(""))
+    project.write("notes.txt", "")
+    project.commit()
+    git(project.folder, "tag", "before")
+    git(project.folder, "rm", "notes.txt")
+    project.passed = 6
+    assert project.judged(ref="before") == {UNKNOWN}
+
+
+def test_what_workers_opened_counts(project):
+    project.write("tests/test_made.py", MADE.format("open('data/q.json').close()"))
+    project.write("data/q.json", "{}")
+    project.commit()
+    project.passed = 6
+    project.touch("notes.txt")
+    assert project.judged("-n2") == set()
+    project.touch("data/q.json")
+    assert project.judged("-n2") == {UNKNOWN}
+
+
+BIG = 'import con_sql\n\ndef test_big(con):\n    con.execute(con_sql.big("t"))\n'
+SQL = """
+from rules import WHERE, LIMIT
+
+def big(table):
+    return f"SELECT x AS big FROM {table} WHERE {WHERE} ORDER BY y{LIMIT}"
+"""
+
+
+@pytest.mark.parametrize(
+    ("rules", "touched", "doubt"),
+    [
+        ('WHERE, LIMIT = "x > 1", " LIMIT 2"', "runner.py", False),
+        ('WHERE, LIMIT = "x > 1", " LIMIT 2"', "rules.py", None),
+        ('WHERE, LIMIT = "x > 1", " LIMIT 2"', "con_sql.py", None),
+        ('WHERE, LIMIT = "x > " + str(1), " LIMIT 2"', "runner.py", True),
+        ('WHERE, LIMIT = "x > 1", ""', "runner.py", True),  # what decided that?
+        ('WHERE, LIMIT = "x > 1", " LIMIT 2"\nopen("q.json").close()', "q.json", True),
+    ],
+)
+def test_an_f_string_whose_parts_are_in_files(project, rules, touched, doubt):
+    project.write("rules.py", rules + "\n")
+    project.write("con_sql.py", SQL)
+    project.write("tests/test_big.py", BIG)
+    project.write("q.json", '"x > 1"')
+    project.commit()
+    project.passed = 6
+    assert project.judged() == set()
+    project.write(touched, (project.folder / touched).read_text() + "\n")
+    found = project.run()
+    assert any(name.startswith("SELECT x AS big") for name in judged(found)) == (doubt is not False)
+    assert ("may be the same as before" in found.text) == bool(doubt)
+
+
+def test_an_f_string_if_a_file_was_deleted_that_may_have_had_a_part(project):
+    project.write("rules.py", 'WHERE, LIMIT = "x > 1", " LIMIT 2"')
+    project.write("con_sql.py", SQL)
+    project.write("tests/test_big.py", BIG)
+    project.write("old_rules.py", "")
+    project.commit()
+    git(project.folder, "tag", "before")
+    git(project.folder, "rm", "old_rules.py")
+    project.passed = 6
+    (name,) = project.judged(ref="before")
+    assert name.startswith("SELECT x AS big")
+
+
+def test_a_view_put_together_from_a_file(project):
+    project.write("sql/view.sql", "-- As it is\nSELECT y FROM t\nWHERE x < 3\n")
+    helper = FILES["helper.py"].replace("open_text(", '"CREATE VIEW z AS " + open_text(', 1)
+    project.write("helper.py", helper)
+    project.commit()
+    project.touch("notes.txt")
+    project.touch("runner.py")
+    assert project.judged() == {DEEP}
+    project.touch("sql/view.sql")
+    found = project.run()
+    entry = found.entry(view=VIEW)
+    assert judged(found) == {DEEP, VIEW} and "may be the same" not in found.text
+    assert entry["file"] == "sql/view.sql"
+    assert {m["change"]: m["line"] for m in entry["mutants"]}["< -> <="] == 3
+
+
+def test_what_is_opened_is_noted(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "a.txt").touch()
+    opened = Opened()
+    open("before.txt", "w").close()
+    opened.start()
+    number = os.open("a.txt", os.O_RDONLY)
+    os.close(number)
+    with pytest.raises(FileNotFoundError):
+        os.open("gone.txt", os.O_RDONLY)
+    os.listdir()
+    assert not opened.unclear
+    subprocess.run([sys.executable, "-c", ""], check=True)
+    assert opened.unclear
+    opened.stop()
+    open("after.txt", "w").close()
+    here = Path.cwd()
+    assert {str(here / "a.txt"), str(here / "gone.txt"), str(here)} <= opened.paths
+    assert not {str(here / "before.txt"), str(here / "after.txt")} & opened.paths
+    assert __file__ in opened.before
+
+
+def test_a_module_that_was_there_before_puts_all_in_doubt(tmp_path):
+    git(tmp_path, "init")
+    git(tmp_path, "commit", "--allow-empty", "-m", "x")
+    for name in ("plugin.py", "notes.txt"):
+        (tmp_path / name).touch()
+    since, opened = Since("HEAD", tmp_path, [], []), Opened()
+    assert since.used(opened, "") == []
+    opened.before = {str(tmp_path / "plugin.py")}
+    assert since.used(opened, "") == ["notes.txt", "plugin.py"]
 
 
 @pytest.mark.parametrize("name", ["tests/test_app.py", "tests/deep/check_more.py"])

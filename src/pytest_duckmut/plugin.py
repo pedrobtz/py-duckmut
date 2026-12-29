@@ -154,6 +154,12 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
     from pytest_duckmut.writers import Writers
 
     recorder.writers = Writers(recorder.test_files)
+    if options.duckmut_since is not None:
+        from pytest_duckmut.since import Origins
+
+        recorder.origins = Origins()
+        recorder.origins.opened.start()
+        early_config.add_cleanup(recorder.origins.opened.stop)
     early_config.add_cleanup(recorder.stop)
     recorder.start()
     early_config.pluginmanager.register(Recording(recorder), "duckmut-recording")
@@ -207,9 +213,8 @@ class Recording:
         """Raises a pytest.UsageError before the first test, if there is reason for one."""
         option, root = config.option, config.rootpath
         if option.duckmut_since is not None:
-            from pytest_duckmut.since import Origins, Since
+            from pytest_duckmut.since import Since
 
-            self.recorder.origins = Origins()
             config.pluginmanager.register(self.recorder.origins, "duckmut-origins")
             if not self.is_worker:  # the controller decides
                 skip, out = config.getini("norecursedirs"), option.duckmut_json
@@ -351,6 +356,8 @@ class Recording:
         option = session.config.option
         worker = Worker(session)
         stopped = bool(session.shouldstop or session.shouldfail)
+        if self.recorder.origins:
+            self.recorder.origins.opened.stop()
         self.recorder.settle([])  # the controller puts them in order
         recording = Recording.of(self.recorder)
         some = self.partial or bool(broken)
@@ -368,6 +375,8 @@ class Recording:
     def list_mutants(self, session: pytest.Session) -> None:
         if self.recorder.listing:
             return
+        if self.recorder.origins:
+            self.recorder.origins.opened.stop()  # from here on it is duckmut that reads files
         from pytest_duckmut.sources import Files, locate
         from pytest_duckmut.texts import find_those_of_tests
 

@@ -192,6 +192,8 @@ def test_an_entry_whose_query_changed_is_out_of_date(suite, pytester, workers):
         (["-k", "weak", "-n2"], 1, False),
         (["--deselect", "test_it.py::test_query"], 1, False),
         (["--ignore", "other"], 2, False),
+        (["--ignore-glob", "other*"], 2, False),
+        (["--lf"], 2, False),
         (["--duckmut-only", "main.v"], 2, False),
     ],
 )
@@ -200,6 +202,46 @@ def test_out_of_date_only_if_the_run_can_know(suite, options, passed, says):
     found = suite(*options, passed=passed)
     assert found.json["out_of_date"] == ["gone"] * says
     assert ("Out of date in" in found.text) is says
+
+
+def broken_file(pytester):
+    pytester.makepyfile(test_broken="import nothing_like_it")
+    return ["--continue-on-collection-errors"], {"passed": 2, "errors": 1}
+
+
+def dead_worker(pytester):
+    pytester.makepyfile(test_z="import os\n\ndef test_z():\n    os._exit(1)")
+    return ["-n1"], {"passed": 2, "failed": 1}
+
+
+@pytest.mark.parametrize("workers", [(), ("-n2",)])
+@pytest.mark.parametrize("what", [broken_file, dead_worker])
+def test_out_of_date_is_not_known_if_not_all_ran(suite, pytester, what, workers):
+    suite.file.write_text('{"accepted": [{"name": "gone"}]}')
+    options, outcomes = what(pytester)
+    out = pytester.path / "out.json"
+    result = pytester.runpytest_subprocess(*JUDGE, "--duckmut-json", str(out), *options, *workers)
+    result.assert_outcomes(**outcomes)
+    assert "Out of date in" not in result.stdout.str()
+    assert Found(result, out).json["out_of_date"] == []
+
+
+def test_an_interrupted_run_accepts_nothing(suite, pytester):
+    """The changes that it judged survive, but the tests that come later may notice them."""
+    test = """
+import pytest
+
+def test_weak(con):
+    assert (3,) in con.execute("SELECT x FROM v").fetchall()
+
+def test_stops(con):
+    if con.execute("SELECT y FROM t WHERE x >= 3").fetchall() != [(30,)]:
+        pytest.exit("enough")
+"""
+    pytester.makepyfile(test_it=test)
+    found = suite("--duckmut-accept")
+    assert found.result.ret == pytest.ExitCode.INTERRUPTED
+    assert found.json["counts"]["survived"] and not suite.file.exists()
 
 
 def test_a_kind_that_is_off_is_not_out_of_date(suite):
@@ -369,14 +411,15 @@ def test_a_text_that_cannot_be_written_leaves_the_file_as_it_was(tmp_path):
     assert file.read_bytes() == before and [*tmp_path.iterdir()] == [file]
 
 
-def test_a_disk_that_is_full_leaves_the_file_as_it_was(tmp_path, monkeypatch):
+@pytest.mark.parametrize("step", ["fsync", "replace"])
+def test_a_disk_that_is_full_leaves_the_file_as_it_was(tmp_path, monkeypatch, step):
     file = tmp_path / "duckmut-accepted.json"
     file.write_text(OLD, "utf-8")
 
-    def full(number):
+    def full(*given):
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr("os.fsync", full)
+    monkeypatch.setattr(f"os.{step}", full)
     with pytest.raises(OSError, match="No space"):
         write(file, b"new")
     assert file.read_text("utf-8") == OLD and [*tmp_path.iterdir()] == [file]

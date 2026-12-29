@@ -2,8 +2,8 @@
 
 Git says which files changed. A query belongs to its .sql file, to the files of the tests
 that read it and of their fixtures, and to the files whose code ran it, which are noted
-from Python's call stack. If it is not known where its text was written, any change may
-have changed it, so then it is judged.
+from Python's call stack. If it is not known where its text was written, a change of any file
+that the run used may have changed it, so then it is judged.
 """
 
 from __future__ import annotations
@@ -21,16 +21,28 @@ from pathlib import Path
 import pytest
 
 from pytest_duckmut.accepted import FILE as ACCEPTED
+from pytest_duckmut.opened import Opened
 from pytest_duckmut.record import CREATES_VIEW, Recorded, Recorder, split_name
 from pytest_duckmut.sources import VIEW_NAME, Files
-from pytest_duckmut.texts import one_name, one_space, pieces
+from pytest_duckmut.texts import (
+    Pattern,
+    is_value,
+    one_name,
+    one_space,
+    patterns,
+    pieces,
+)
 
 OPTION = "--duckmut-since"
 SHALLOW = (
     "This clone has only a part of the history. Get all of it first: with `git fetch --unshallow`,"
     " or in GitHub Actions with `fetch-depth: 0` for actions/checkout"
 )
-PROSE = (".md", ".rst", ".pyc")  # what no query is made from
+PROSE = (".md", ".rst", ".pyc")  # what no query is made from, unless the run opened it
+SETTINGS = (  # what other programs read before or during the run, and databases
+    "*.toml", "*.ini", "*.cfg", "*.lock", ".env*", "*requirements*", "*constraints*", "*.db",
+    "environment*.y*ml", "*.duckdb", "*.sqlite*",
+)  # fmt: skip
 
 
 class Origins:
@@ -39,6 +51,7 @@ class Origins:
     def __init__(self) -> None:
         self.stacks: dict[str, set[frozenset[str]]] = {}  # by the text of a query
         self.tests: dict[str, set[str]] = {}
+        self.opened = Opened()
 
     def note(self, texts: Iterable[str]) -> None:
         """Called by what a wrapper asks, so the code that called DuckDB is three frames up."""
@@ -67,6 +80,7 @@ class Origins:
         for text, stacks in other.stacks.items():
             self.stacks.setdefault(text, set()).update(stacks)
         self.tests |= other.tests
+        self.opened.add(other.opened)
 
 
 def git(folder: Path | str, *arguments: str) -> tuple[int, str]:
@@ -80,6 +94,15 @@ def git(folder: Path | str, *arguments: str) -> tuple[int, str]:
         raise pytest.UsageError(f"{OPTION} needs git, which could not be run: {error}") from None
     out = (done.stderr if done.returncode else done.stdout).decode("utf-8", "surrogateescape")
     return done.returncode, out.strip().partition("\n")[0] if done.returncode else out
+
+
+def source_of(path: str) -> str:
+    """The Python file of a compiled one, which pytest and Python name after it."""
+    folder, name = os.path.split(path)
+    above, last = os.path.split(folder)
+    if last != "__pycache__":
+        return path
+    return os.path.join(above, name.partition(".")[0] + ".py")
 
 
 class Since:
@@ -101,6 +124,7 @@ class Since:
         self.top = f"{self.real(self.folder)}/"
         base = self.base()
         diff = ("-c", "diff.relative=false", "diff", "--name-only", "--no-renames", "-z")
+        self.spelled: dict[str, str] = {}  # as git has them, by the name that is used here
         new = self.ask("ls-files", "--others", "--exclude-standard", "-z")
         self.known = self.ask("ls-files", "-z") | new  # to git: what it ignores can change unseen
         # A virtual environment can be in the project. Or the project is in /usr, the prefix.
@@ -112,9 +136,6 @@ class Since:
         self.changed = (self.ask(*diff, base, "--") | new) - ours
         gone = self.ask(*diff[:-2], "--find-renames", "--diff-filter=D", "-z", base, "--")
         self.lost_tests = any(self.is_test(name, test_files) for name in gone)
-        self.any_source = any(
-            not name.endswith(PROSE) and "/__pycache__/" not in f"/{name}" for name in self.changed
-        )
 
     def base(self) -> str:
         shallow = git(self.root, "rev-parse", "--is-shallow-repository")[1].strip() == "true"
@@ -137,7 +158,9 @@ class Since:
         failed, out = git(self.folder, *arguments)
         if failed:
             raise pytest.UsageError(f"{OPTION}: {out}")
-        return {one_name(name).rstrip("/") for name in out.split("\0") if name}
+        found = {one_name(name).rstrip("/"): name for name in out.split("\0") if name}
+        self.spelled |= found
+        return {*found}
 
     def real(self, path: str | Path) -> str:
         return one_name(os.path.realpath(self.root / path))
@@ -192,15 +215,25 @@ class Since:
         if not self.changed:
             return {}
         self.written: dict[str, set[str]] = {}  # the files that have a text
+        self.patterns: list[tuple[str, Pattern]] = []  # and those that have one with gaps
+        self.parsed: set[str] = set()  # of all these files
+        sources = []
         for suffix in (".py", ".sql"):
             for name, text in Files(self.root, self.skip, suffix).texts.items():
                 name = self.within(self.root / name)
                 if name in self.known:
+                    sources.append(one_name(text))
                     try:
                         for piece in pieces(name, text):
                             self.written.setdefault(piece, set()).add(name)
+                        self.patterns += [(name, each) for each in patterns(name, text)]
+                        self.parsed.add(name)
                     except (SyntaxError, ValueError, RecursionError):
                         continue
+        opened = recorder.origins.opened
+        opened.unclear = opened.unclear or bool(recorder.lost)  # a worker died, and told nothing
+        used = self.used(opened, "\n".join(sources))
+        self.used_texts = [*map(self.text_of, used)]
         views: dict[str, list[str]] = {}  # the texts that create one, by its name
         for text in recorder.creating:
             for create in CREATES_VIEW.finditer(text):
@@ -210,8 +243,70 @@ class Since:
         for entry in entries:
             files, sure = self.files(recorder.origins, entry, views)
             changed = any(map(self.did_change, files))
-            if changed or (self.any_source and not sure):
+            if changed or (used and not sure):
                 found[id(entry)] = not changed
+        return found
+
+    def used(self, opened: Opened, sources: str) -> list[str]:
+        """The changed files that can have a part in a query of which the text is in no file."""
+        if any(self.within(path) in self.known for path in opened.before):
+            opened.unclear = True  # a plugin of the project, which may have read files before
+        paths = {self.real(path) for path in map(source_of, opened.paths)}
+        for path in opened.paths:
+            paths |= {f"{self.top}{name}" for name in self.copied(path)}
+        return [
+            name for name in sorted(self.changed) if self.can_matter(name, paths, opened, sources)
+        ]
+
+    def can_matter(self, name: str, paths: set[str], opened: Opened, sources: str) -> bool:
+        if f"{self.top}{name}" in paths:
+            return True
+        if name.endswith(PROSE) or "/__pycache__/" in f"/{name}":
+            return False
+        file = self.folder / self.spelled[name]
+        base = name.rpartition("/")[2]
+        return (
+            opened.unclear
+            or any(fnmatch(base, pattern) for pattern in SETTINGS)
+            or not file.is_file()  # it was deleted, or is a folder with a repository of its own
+            or self.real(file.parent) in paths  # its name can matter
+            or base in sources  # as for what DuckDB reads, or `Path("strict").exists()`
+        )
+
+    def text_of(self, name: str) -> str | None:
+        """What a changed file has that is not in `written`; None if that is not known."""
+        if name in self.parsed:
+            return ""
+        try:
+            return one_space((self.folder / self.spelled[name]).read_text("utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def made_in(self, text: str, stacks: list[Iterable[str]]) -> set[str]:
+        """The files with the f-string that made this text and with what is in its gaps.
+
+        Empty if it is not known for sure. A number or name in a gap can come from anywhere, so
+        it must be a whole text in one of the files, and in no other file that changed.
+        """
+        found = set()
+        for name, pattern in self.patterns:
+            if pattern.longest not in f" {text} " or (gaps := pattern.gaps(text)) is None:
+                continue
+            if pattern.telling < 2 and not all(name in self.files_of(s)[0] for s in stacks):
+                continue  # it can be the text of another one
+            values = {gap for gap in gaps if gap}
+            if {*gaps} - values:
+                return set()  # what decided that it is empty is not known
+            for gap in {*values}:
+                if gap not in self.written and is_value(gap):
+                    values = values - {gap} | {
+                        one_space(each.strip(" ()'")) for each in gap.split(",")
+                    }
+            if not all(value in self.written for value in values):
+                return set()
+            if any(other is None or any(v in other for v in values) for other in self.used_texts):
+                return set()
+            found |= {name}.union(*(self.written[value] for value in values))
         return found
 
     def files(
@@ -224,8 +319,9 @@ class Since:
         if entry.view:
             texts = views.get(entry.view.partition(".")[2].lower(), [])
             sure = bool(texts)
+        ran_in = [stack for text in texts for stack in origins.stacks.get(text, [()])]
         for text in texts:
-            places = self.written.get(one_space(text), set())
+            places = self.written.get(one_space(text)) or self.made_in(one_space(text), ran_in)
             found |= places
             sure = sure and bool(
                 places or (file in self.known and (entry.view or text == entry.sql))

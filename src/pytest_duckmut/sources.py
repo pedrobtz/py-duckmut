@@ -21,7 +21,15 @@ from typing import NamedTuple
 import duckdb
 
 from pytest_duckmut.mutate import lines
-from pytest_duckmut.record import CREATES_VIEW, NAME, STARTS, Recorded, Recorder, split_name
+from pytest_duckmut.record import (
+    COMMENT,
+    CREATES_VIEW,
+    NAME,
+    STARTS,
+    Recorded,
+    Recorder,
+    split_name,
+)
 from pytest_duckmut.tree import parse, walk
 
 VIEW_NAME = re.compile(
@@ -134,14 +142,27 @@ def locate_view(
     if len(same) != 1:
         return
     ((statement, create, select),) = same
-    place = files.find(statement)
-    leading = statement[: len(statement) - len(statement.lstrip())].count("\n")
+    place, start = files.find(statement), 0
+    if not place:  # it can be `"CREATE VIEW v AS " + Path("v.sql").read_text()`
+        start = after_as(statement, create, select)
+        place = files.find(statement[start:])
+    text = statement[start:]
+    leading = text[: len(text) - len(text.lstrip())].count("\n")
     if place:
-        entry.file, before = place[0], place[1] - leading + statement[:select].count("\n")
+        entry.file, before = place[0], place[1] - leading + statement[start:select].count("\n")
     else:
         before = statement[create:select].count("\n")
     at = lines(recorder.own, statement[select:], [*entry.mutants.values()])
     entry.lines |= {name: before + line for name, line in at.items()}
+
+
+def after_as(statement: str, create: int, select: int) -> int:
+    """Where the text after the AS of a CREATE VIEW starts, with the comments before its SELECT."""
+    for found in re.finditer(r"\bas\b", statement[create:select], re.I):
+        start = create + found.end()
+        if not COMMENT.sub(lambda m: m[1] or "", statement[start:select]).strip():
+            return start
+    return select
 
 
 def meaning(recorder: Recorder, sql: str) -> str:

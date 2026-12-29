@@ -137,7 +137,8 @@ with `--duckmut` or `--duckmut-record`.
   its place only when it is complete. A name is not enough for a match: two views can have one text.
 - `since.py`: what git says changed, and the files that a query belongs to. `Origins` notes the call
   stack of each query, only with `--duckmut-since`. If it is not known where a text comes
-  from, the query is judged.
+  from, the query is judged if a changed file can have had a part in it.
+- `opened.py`: which files Python opened during the tests, to know that. In doubt it says so.
 - `report.py`: the text and the JSON.
 - A mutant survives only if each test that read it passed, and is known to have read
   the change. In any doubt it is "not judged", with the reason.

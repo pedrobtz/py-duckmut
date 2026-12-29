@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from pytest_duckmut.accepted import FILE as ACCEPTED
 from pytest_duckmut.workers import Controller, Suite
 from tests.test_mutate import CONFTEST, JUDGE, OF_V, Found
 
@@ -455,6 +456,29 @@ def test_nothing_survives_if_a_worker_dies_in_the_suites_own_run(mutate):
     assert verdicts <= {"killed", "not judged"}
     assert LOST in {m.get("reason") for e in found.json["recorded"] for m in e["mutants"]}
     assert "what these" in found.text
+
+
+def test_a_dead_worker_is_no_reason_to_have_no_score(mutate, pytester):
+    """Else all that is judged is accepted, and `--duckmut-fail-under` is content."""
+    test = """
+        import os
+
+        def test_weak(con):
+            assert (3,) in con.execute("SELECT x FROM v").fetchall()
+
+        def test_strong(con):
+            {}
+    """
+    mutate(test.format("pass"), "--duckmut-accept")
+    names = [e["name"] for e in json.loads((pytester.path / ACCEPTED).read_bytes())["accepted"]]
+    options = [f"--duckmut-only={name}" for name in names]
+    no_score = "no score for --duckmut-fail-under=50"
+    assert (
+        no_score not in mutate(test.format("pass"), "-n1", "--duckmut-fail-under=50", *options).text
+    )
+    dies = test.format("os._exit(1)")
+    found = mutate(dies, "-n1", "--duckmut-fail-under=50", *options, passed=1, failed=1)
+    assert found.json["lost"] and no_score in found.text
 
 
 def test_nothing_is_changed_if_the_only_worker_dies(mutate):

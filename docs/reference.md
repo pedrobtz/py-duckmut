@@ -116,6 +116,13 @@ This adds it to `duckmut-accepted.json` in pytest's
 [root directory](https://docs.pytest.org/en/stable/reference/customize.html), if it survives in that run. Without
 `--duckmut-only` it adds all survivors of the run.
 
+In the run that accepts them, these changes still count as survivors. So with `--duckmut-fail-under`
+that run can fail, and the next one passes.
+
+The root directory is the folder of the ini file that pytest finds, such as `pytest.ini`. Without one it
+depends on the paths that you give and the folder you are in, so pytest run from a subfolder may not find
+`duckmut-accepted.json`. Pytest prints it as `rootdir`. To fix it, add an ini file or use `--rootdir`.
+
 ```json
 {
   "accepted": [
@@ -155,9 +162,25 @@ git does not ignore count too. A query or view is judged if one of these files c
 - a Python file of the repository whose code ran it or created the view: all that were on the
   call stack at that moment.
 
-duckmut may not know where the text of a query was written, such as when Python code puts it together.
-Then it is judged if any file changed, except `.md` and `.rst` files. The report says how many
-these are. Two more cases are in doubt:
+duckmut also finds a query that an f-string, a `+`, `.format()` or `%` makes, if all that fills its gaps is
+written as a text of its own in your `.py` and `.sql` files, such as `WHERE = "amount > 5"`. A view made with
+`"CREATE VIEW v AS " + Path("v.sql").read_text()` belongs to `v.sql`.
+
+For other queries, duckmut does not know where the text comes from. Such a query is judged if one of these
+files changed, and the report says how many these are:
+
+- a file that Python opened during the tests, also to import it, or a file in a folder that your code listed;
+- a file whose name is in one of your `.py` or `.sql` files;
+- a deleted file, unless it is `.md` or `.rst`;
+- a file with settings, requirements or a database, such as `pyproject.toml`, `uv.lock` or `my.duckdb`;
+- any file except `.md` and `.rst`, if your code started another program, a worker died, or pytest loaded a
+  plugin of your project before duckmut started. Then duckmut cannot know what was read.
+
+So a new `notes.txt` that nothing reads makes no query count as changed. One case is missed: a program
+part that is not Python, such as DuckDB's own `read_text()`, reads a file by a name that no `.py` or
+`.sql` file has in full, and a query is made from what is in it.
+
+Two more cases are in doubt:
 
 - The tests run an installed copy of your project. It can be another version than the files that git
   shows.

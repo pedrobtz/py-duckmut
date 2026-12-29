@@ -129,6 +129,19 @@ def pieces(name: str, text: str) -> Iterator[str]:
             yield from (one_space(piece) for (piece,) in statements(parts))
 
 
+def patterns(name: str, text: str) -> Iterator[Pattern]:
+    """Each query with gaps in a file: an f-string, a sum, or a text for `.format()` or `%`."""
+    texts = (
+        (parts for _, parts in python_texts(parsed(text))) if name.endswith(".py") else [(text,)]
+    )
+    for whole in texts:
+        for parts in statements(whole):
+            if len(parts) == 1 and parts[0] is not None:
+                parts = tuple(with_gaps(parts[0]))
+            if None in parts and (pattern := Pattern(parts)).is_query:
+                yield pattern
+
+
 # --- a text with gaps -------------------------------------------------------------------
 
 

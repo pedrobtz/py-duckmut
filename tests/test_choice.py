@@ -350,6 +350,8 @@ JUDGED = {
     "a name that a function sets": f'SQL = "{Q}"\ndef set():\n    global SQL\n    SQL = app.build()\ndef test():\n    run(SQL)\nset()\ntest()',
     "an argument that is replaced": f'def rows(sql):\n    sql = app.build()\n    run(sql)\nrows("{Q}")',
     "all arguments at once": f'{HELPER}rows(*(1, "{Q}"))',
+    "all arguments at once, and one more": f'def rows(con, sql, wanted):\n    run(sql)\nrows(*(1, app.build()), "{Q}")',
+    "a generator that another call runs": f'def rows(con, sql):\n    yield run(sql)\ngot = rows(1, app.build())\nnext(got, "{Q}")',
     "both": f'run("{Q}")\n{BUILDS}',
 }
 
@@ -367,8 +369,9 @@ def test_what_is_not_known_to_be_of_the_tests_is_judged(written, test):
 
 def test_code_of_the_project_that_runs_a_text_of_the_tests(written, tmp_path):
     """Then it is not known whose the query is."""
-    db = {}
-    exec(compile("def ran(run, sql):\n    return run(sql)", str(tmp_path / "db.py"), "exec"), db)
+    db, code = {}, "def ran(run, sql):\n    return run(sql)"
+    (tmp_path / "db.py").write_text(code)
+    exec(compile(code, str(tmp_path / "db.py"), "exec"), db)
     App.ran = staticmethod(db["ran"])
     try:
         assert not written(f'app.ran(run, "{Q}")')
@@ -465,7 +468,7 @@ def test_the_gaps_of_a_pattern(parts, text, gaps):
         ("", True), ("a, b", True), ("'a' , 'it''s where'", True), ("(1, 2)", True), ("*", True),
         ("-1.5", True), ('main."a b".c', True), ("NULL, true", True), ("('a', 1), ('b', 2)", True),
         ("price - discount", False), ("a-1", False), ("2026-01-02", False), ("a / b", False),
-        ("count(x)", False), ("a > 1", False), (">=", False), ("a where b", False), ("a DESC", False),
+        ("count(x)", False), ("a > 1", False), (">=", False), ("a where b", False), ("DESC", False), ("a DESC", False),
         ("x + 1", False), ("(select a)", False), ("a::INT", False), ("days[1]", False), ("a b", False),
     ],
 )  # fmt: skip
