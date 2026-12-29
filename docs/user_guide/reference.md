@@ -45,7 +45,9 @@ A change survives only if every test that read the query passed, and duckmut is 
 them read the changed one. If not, the change is "not judged". The most common reasons:
 
 - **It did not run the query again.** The text of the query differs from run to run, or the result
-  is kept between tests.
+  is kept between tests. This counts for each place: if a fixture runs the query again and the body
+  of the test uses a kept result, the test is no proof. Nor is it if one place runs the query less
+  often than in your suite, with nothing changed. Such a test can still notice a change.
 - **It may also read the view in a way that duckmut cannot change**, such as through a macro,
   in a `PIVOT` without an `IN` list, or in the text given to a relation's `filter()`.
 - **It skips or fails as expected because of the change**, with `pytest.skip()`, `pytest.xfail()` or the

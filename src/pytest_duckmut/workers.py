@@ -28,7 +28,7 @@ import pytest
 
 from pytest_duckmut.choice import Choice
 from pytest_duckmut.judge import NOT_JUDGED, Judge, Outcome, Part, Stopped
-from pytest_duckmut.record import Catalog, Recorded, Recorder, Seen
+from pytest_duckmut.record import Catalog, Recorded, Recorder, Runs, Seen
 
 if TYPE_CHECKING:
     from pytest_duckmut.since import Origins
@@ -45,7 +45,7 @@ LAST = 2  # seconds for a worker to send what it recorded, if xdist stops the ru
 class Recording(NamedTuple):
     """What one process recorded."""
 
-    seen: dict[Seen, None]
+    seen: dict[Seen, Runs]
     ran: dict[tuple[str, str], str]
     creating: dict[str, None]
     not_mutated: Counter[tuple[str, str]]
@@ -84,8 +84,9 @@ def join(recorder: Recorder, recordings: Iterable[Recording]) -> None:
     """Add what the workers recorded."""
     for each in recordings:
         same = {id(c): recorder.catalogs.setdefault(key, c) for key, c in each.catalogs.items()}
-        for one in each.seen:
-            recorder.seen[replace(one, catalog=one.catalog and same[id(one.catalog)])] = None
+        for one, runs in each.seen.items():
+            one = replace(one, catalog=one.catalog and same[id(one.catalog)])
+            recorder.seen[one] = recorder.seen.get(one, Counter()) | runs
         recorder.ran |= each.ran
         recorder.creating |= each.creating
         recorder.test_files |= each.test_files
