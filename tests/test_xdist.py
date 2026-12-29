@@ -183,8 +183,8 @@ def twice(con):
 def kept_too():
     return twice(duckdb.connect())
 
-def test_kept_beside_another(con):
-    assert twice(con)
+def test_kept_beside_another():
+    assert twice(duckdb.connect())
     assert kept_too() == [(0,), (1,)]
 """
 
