@@ -52,10 +52,12 @@ class Recording(NamedTuple):
     catalogs: dict[str, Catalog]
     origins: Origins | None
     test_files: set[str]
+    made_of: dict[str, set[str] | None]  # as Writers has it
 
     @classmethod
     def of(cls, recorder: Recorder) -> Recording:
-        return cls(*(getattr(recorder, name) for name in cls._fields))
+        fields = [getattr(recorder, name) for name in cls._fields[:-1]]
+        return cls(*fields, recorder.writers.made_of)
 
 
 class Suite(NamedTuple):
@@ -90,6 +92,7 @@ def join(recorder: Recorder, recordings: Iterable[Recording]) -> None:
         recorder.ran |= each.ran
         recorder.creating |= each.creating
         recorder.test_files |= each.test_files
+        recorder.writers.add(each.made_of)
         recorder.not_mutated.update(each.not_mutated)
         if recorder.origins:
             recorder.origins.add(each.origins)

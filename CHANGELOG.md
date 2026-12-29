@@ -26,8 +26,13 @@ The first release.
   counted, so that the score is about the SQL of your project. `--duckmut-test-queries` judges
   them too.
 - `--duckmut-accept` adds survivors that no test can notice to `duckmut-accepted.json`. Later runs
-  leave them out, and say which entries are out of date.
-- `--duckmut-since origin/main` judges only the queries and views that a pull request changed.
+  leave them out, and say which entries are out of date. An entry is for one view, also if another
+  has the same text.
+- `--duckmut-since origin/main` judges only the queries and views that a pull request changed,
+  and those that may have, such as all of them if a test file was deleted. A changed file that
+  the tests did not use puts no query in doubt.
+- A view that is made with `"CREATE VIEW v AS " + Path("v.sql").read_text()` has the file and line of
+  `v.sql` in the report.
 - `--duckmut-json` writes the result to a file. `--duckmut-record` only counts the changes.
 - `pytest --duckmut -n 4` shares the work among processes, with pytest-xdist 3.2 or newer.
 - Needs DuckDB 2.0.1, Python 3.11 and pytest 8.0, or newer. Tested on Linux, macOS and

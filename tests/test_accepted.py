@@ -2,9 +2,12 @@
 
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 
+from pytest_duckmut.accepted import Accepted, write
+from pytest_duckmut.record import Recorded
 from tests.test_mutate import CONFTEST, JUDGE, Found
 
 pytest_plugins = ["pytester"]
@@ -51,7 +54,7 @@ def test_a_second_run_shows_only_what_is_new(suite, workers, pytester):
     entries = suite.read()
     assert {e["change"] for e in entries if e["query"] == "view main.v"} == SURVIVE
     assert [e["change"] for e in entries if e["query"] == QUERY] == [">= -> ="]
-    assert set(entries[0]) == {"name", "operator", "change", "query", "reason"}
+    assert set(entries[0]) == {"name", "operator", "change", "view", "query", "reason"}
 
     second = suite(*workers)
     assert second.json["counts"] == {"accepted": 4, "killed": 4}
@@ -103,7 +106,7 @@ def test_what_is_not_judged_is_not_accepted(suite, pytester):
     assert not suite.file.exists()
 
 
-def test_a_change_of_two_views_with_the_same_text_is_added_once(suite, pytester):
+def test_a_change_of_two_views_with_the_same_text_is_added_for_each(suite, pytester):
     pytester.makepyfile(
         test_it="""
         def test_it(con):
@@ -112,8 +115,8 @@ def test_a_change_of_two_views_with_the_same_text_is_added_once(suite, pytester)
         """
     )
     suite("--duckmut-accept", passed=1)
-    names = [entry["name"] for entry in suite.read()]
-    assert len(names) == len({*names}) == 4
+    entries = [(entry["name"], entry["view"]) for entry in suite.read()]
+    assert len(entries) == len({*entries}) == 8 and len({name for name, _ in entries}) == 4
     assert suite(passed=1).json["counts"] == {"accepted": 8}
 
 
@@ -189,6 +192,8 @@ def test_an_entry_whose_query_changed_is_out_of_date(suite, pytester, workers):
         (["-k", "weak", "-n2"], 1, False),
         (["--deselect", "test_it.py::test_query"], 1, False),
         (["--ignore", "other"], 2, False),
+        (["--ignore-glob", "other*"], 2, False),
+        (["--lf"], 2, False),
         (["--duckmut-only", "main.v"], 2, False),
     ],
 )
@@ -197,6 +202,46 @@ def test_out_of_date_only_if_the_run_can_know(suite, options, passed, says):
     found = suite(*options, passed=passed)
     assert found.json["out_of_date"] == ["gone"] * says
     assert ("Out of date in" in found.text) is says
+
+
+def broken_file(pytester):
+    pytester.makepyfile(test_broken="import nothing_like_it")
+    return ["--continue-on-collection-errors"], {"passed": 2, "errors": 1}
+
+
+def dead_worker(pytester):
+    pytester.makepyfile(test_z="import os\n\ndef test_z():\n    os._exit(1)")
+    return ["-n1"], {"passed": 2, "failed": 1}
+
+
+@pytest.mark.parametrize("workers", [(), ("-n2",)])
+@pytest.mark.parametrize("what", [broken_file, dead_worker])
+def test_out_of_date_is_not_known_if_not_all_ran(suite, pytester, what, workers):
+    suite.file.write_text('{"accepted": [{"name": "gone"}]}')
+    options, outcomes = what(pytester)
+    out = pytester.path / "out.json"
+    result = pytester.runpytest_subprocess(*JUDGE, "--duckmut-json", str(out), *options, *workers)
+    result.assert_outcomes(**outcomes)
+    assert "Out of date in" not in result.stdout.str()
+    assert Found(result, out).json["out_of_date"] == []
+
+
+def test_an_interrupted_run_accepts_nothing(suite, pytester):
+    """The changes that it judged survive, but the tests that come later may notice them."""
+    test = """
+import pytest
+
+def test_weak(con):
+    assert (3,) in con.execute("SELECT x FROM v").fetchall()
+
+def test_stops(con):
+    if con.execute("SELECT y FROM t WHERE x >= 3").fetchall() != [(30,)]:
+        pytest.exit("enough")
+"""
+    pytester.makepyfile(test_it=test)
+    found = suite("--duckmut-accept")
+    assert found.result.ret == pytest.ExitCode.INTERRUPTED
+    assert found.json["counts"]["survived"] and not suite.file.exists()
 
 
 def test_a_kind_that_is_off_is_not_out_of_date(suite):
@@ -284,3 +329,125 @@ def test_a_file_that_cannot_be_written(suite):
     found = suite("--duckmut-accept")
     assert found.result.ret == 1
     assert "FAILED: --duckmut-accept added nothing: " in found.text
+
+
+# --- the same change in two views -------------------------------------------------------
+
+TWINS = CONFTEST.replace(
+    "    return con\n",
+    '    con.execute("CREATE VIEW twin AS SELECT x FROM t WHERE x > 1")\n    return con\n',
+)
+BOTH = """
+def test_v(con):
+    assert (3,) in con.execute("SELECT x FROM v").fetchall()
+
+def test_twin(con):
+    assert (3,) in con.execute("SELECT x FROM twin").fetchall()
+
+def test_text(con):
+    assert con.execute("SELECT x FROM t WHERE x > 1").fetchall()
+"""
+
+
+@pytest.fixture
+def twins(suite, pytester):
+    pytester.makeconftest(TWINS)
+    pytester.makepyfile(test_it=BOTH)
+    return suite
+
+
+def test_a_change_is_accepted_in_one_view_only(twins):
+    first = twins("--duckmut-only=v", "--duckmut-accept", passed=3)
+    names = {name(first, change, view="main.v") for change in SURVIVE}
+    assert names == {name(first, change, view="main.twin") for change in SURVIVE}
+    assert {entry["view"] for entry in twins.read()} == {"main.v"}
+    second = twins(passed=3)
+    assert set(second.verdicts(view="main.v").values()) == {"accepted", "killed"}
+    for other in ({"view": "main.twin"}, {"sql": "SELECT x FROM t WHERE x > 1"}):
+        assert "accepted" not in second.verdicts(**other).values()
+        assert "survived" in second.verdicts(**other).values()
+    assert second.json["out_of_date"] == []
+    twins("--duckmut-accept", passed=3)
+    assert {entry["view"] for entry in twins.read()} == {"main.v", "main.twin", None}
+    assert set(twins(passed=3).json["counts"]) == {"accepted", "killed"}
+    twins("--duckmut-accept", passed=3)
+    pairs = [(entry["name"], entry["view"]) for entry in twins.read()]
+    assert len(pairs) == len(set(pairs))
+
+
+def test_an_entry_of_a_view_that_is_gone_is_out_of_date(twins):
+    first = twins(passed=3)
+    one = name(first, "> -> >=", view="main.v")
+    twins.file.write_text(json.dumps({"accepted": [{"name": one, "view": "main.gone"}]}), "utf-8")
+    found = twins(passed=3)
+    assert "accepted" not in found.json["counts"] and found.json["out_of_date"] == [one]
+
+
+def test_an_entry_without_a_view_is_for_all(twins):
+    first = twins(passed=3)
+    one = name(first, "> -> >=", view="main.v")
+    twins.file.write_text(json.dumps({"accepted": [{"name": one, "reason": "old"}]}), "utf-8")
+    found = twins("--duckmut-accept", passed=3)
+    assert found.json["counts"]["accepted"] == 3 and found.json["out_of_date"] == []
+    assert [entry for entry in twins.read() if entry["name"] == one] == [
+        {"name": one, "reason": "old"}
+    ]
+
+
+# --- the file is never lost -------------------------------------------------------------
+
+OLD = '{"accepted": [{"name": "old", "reason": "a long story"}]}'
+
+
+def test_a_text_that_cannot_be_written_leaves_the_file_as_it_was(tmp_path):
+    file = tmp_path / "duckmut-accepted.json"
+    file.write_text(OLD.replace("story", "st\\ud800ry"), "utf-8")  # valid JSON, but no valid text
+    before = file.read_bytes()
+    mutant = SimpleNamespace(operator="comparison", change="> -> >=")
+    recorded = Recorded("main.v", "SELECT 1", "SELECT 1", mutants={"new": mutant})
+    recorder = SimpleNamespace(passing=SimpleNamespace(without=str))
+    with pytest.raises(pytest.UsageError, match="cannot have this text"):
+        Accepted(tmp_path).add(recorder, [(recorded, "new")])
+    assert file.read_bytes() == before and [*tmp_path.iterdir()] == [file]
+
+
+@pytest.mark.parametrize("step", ["fsync", "replace"])
+def test_a_disk_that_is_full_leaves_the_file_as_it_was(tmp_path, monkeypatch, step):
+    file = tmp_path / "duckmut-accepted.json"
+    file.write_text(OLD, "utf-8")
+
+    def full(*given):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(f"os.{step}", full)
+    with pytest.raises(OSError, match="No space"):
+        write(file, b"new")
+    assert file.read_text("utf-8") == OLD and [*tmp_path.iterdir()] == [file]
+
+
+def test_what_cannot_be_added_fails_the_run_and_says_so(suite):
+    suite.file.write_text(OLD.replace("story", "st\\ud800ry"), "utf-8")
+    before = suite.file.read_bytes()
+    found = suite("--duckmut-accept")
+    assert found.result.ret == pytest.ExitCode.TESTS_FAILED
+    assert "FAILED: --duckmut-accept added nothing: " in found.text
+    assert "Traceback" not in found.result.stdout.str()
+    assert suite.file.read_bytes() == before
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has other permissions, and links need a right")
+def test_permissions_and_a_link_stay(tmp_path):
+    (tmp_path / "shared").mkdir()
+    target, link = tmp_path / "shared/file.json", tmp_path / "link.json"
+    target.write_text(OLD, "utf-8")
+    target.chmod(0o640)
+    link.symlink_to(target)
+    write(link, b"new")
+    assert link.is_symlink() and target.read_bytes() == b"new"
+    assert target.stat().st_mode & 0o777 == 0o640
+    assert [*target.parent.iterdir()] == [target]
+    target.chmod(0o440)
+    if not os.access(target, os.W_OK):  # as root it is
+        with pytest.raises(PermissionError):
+            write(link, b"newer")
+        assert target.read_bytes() == b"new"

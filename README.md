@@ -181,6 +181,10 @@ jobs:
       - run: pytest --duckmut --duckmut-since "origin/$GITHUB_BASE_REF" --duckmut-fail-under 80
 ```
 
+A query that your code puts together from pieces may have its text in no file. If duckmut cannot tell
+where the pieces come from, it judges the query when any file that the tests use changed, or a file with
+settings or requirements.
+
 ## Good to know
 
 - Your tests run many times, so a slow suite takes long. Start with one test file, or with one view

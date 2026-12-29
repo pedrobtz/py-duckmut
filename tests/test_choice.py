@@ -2,12 +2,15 @@
 
 import json
 import re
+import sys
 import time
+import unittest
 from types import SimpleNamespace
 
 import pytest
 
 from pytest_duckmut.texts import Pattern, find_those_of_tests, is_value, one_space
+from pytest_duckmut.writers import Writers
 from tests.test_mutate import JUDGE, OF_V, Found
 
 pytest_plugins = ["pytester"]
@@ -22,13 +25,14 @@ HELPED = "SELECT y FROM t WHERE x < 2"
 IN_CONFTEST = "SELECT y FROM t WHERE x = 3"
 FIXTURE = "SELECT y, x FROM t WHERE y = 10"
 CONFTEST_FIXTURE = "SELECT y, x FROM t WHERE y >= 30"
-OF_TESTS = {LITERAL, F_STRING, HELPED, IN_CONFTEST, FIXTURE, CONFTEST_FIXTURE}
+OF_TESTS = {LITERAL, F_STRING, HELPED, FIXTURE, CONFTEST_FIXTURE}
 IN_APP = "SELECT x FROM t WHERE x > 2"
 IN_FILE = "SELECT y FROM t WHERE y > 20"
 BUILT = "SELECT x FROM t WHERE x <= 1"
 APP_FIXTURE = "SELECT x FROM t WHERE x BETWEEN 2 AND 3"
 FILE_FIXTURE = "SELECT y FROM t WHERE x IN (1, 2)"
-OF_PROJECT = {IN_APP, IN_FILE, BUILT, APP_FIXTURE, FILE_FIXTURE}
+# The text that a fixture gives to a test is not followed, so in doubt it is judged.
+OF_PROJECT = {IN_APP, IN_FILE, BUILT, APP_FIXTURE, FILE_FIXTURE, IN_CONFTEST}
 
 FILES = {
     "conftest.py": f"""
@@ -166,7 +170,7 @@ def test_queries_written_in_tests_are_left_out_and_counted(suite, workers):
     assert judged(found) == OF_PROJECT | {"main.v"}
     marked = {statement(e["sql"]) for e in found.json["recorded"] if e["in_tests"]}
     assert marked == OF_TESTS
-    line = "Queries left out because they are written in the tests: 6 (--duckmut-test-queries"
+    line = "Queries left out because they are written in the tests: 5 (--duckmut-test-queries"
     assert found.text.count(line) == 1
 
     everything = suite(BOTH, "--duckmut-test-queries", *workers)
@@ -179,10 +183,14 @@ def test_queries_written_in_tests_are_left_out_and_counted(suite, workers):
 
 @WORKERS
 def test_a_suite_with_nothing_else_says_why_nothing_was_judged(suite, workers):
-    checks = {"test_checks.py": CHECKS.replace(LITERAL, "SELECT 2 FROM t WHERE x = 2")}
+    checks = {
+        "test_checks.py": CHECKS.replace(LITERAL, "SELECT 2 FROM t WHERE x = 2").replace(
+            "rows(con, last)", "[(30,)]"
+        )
+    }
     found = suite(checks, "--duckmut-fail-under=0", *workers)
     assert "Nothing was judged, because each query that duckmut can change here is" in found.text
-    assert "Queries left out because they are written in the tests: 6 (--duckm" in found.text
+    assert "Queries left out because they are written in the tests: 5 (--duckm" in found.text
     assert "--duckmut-only" not in found.text and "Score" not in found.text
     assert found.result.ret == pytest.ExitCode.TESTS_FAILED
     assert "FAILED: no score for --duckmut-fail-under=0: no change was judged" in found.text
@@ -213,7 +221,7 @@ def test_recording_says_which_are_left_out(suite):
     found = suite(BOTH, judge=("--duckmut-record",))
     marked = {statement(e["sql"]) for e in found.json["recorded"] if e["in_tests"]}
     assert marked == OF_TESTS
-    assert "--duckmut leaves out 6 of these queries, because" in found.result.stdout.str()
+    assert "--duckmut leaves out 5 of these queries, because" in found.result.stdout.str()
 
 
 @WORKERS
@@ -241,9 +249,22 @@ def test_a_doctest_does_not_make_a_file_of_the_project_a_test_file(suite):
 Q = "SELECT n FROM mart WHERE day = '2026-01-02' ORDER BY n"
 
 
+class App:
+    """The project, which makes the query from pieces."""
+
+    WHERE = "day = '2026-01-02'"
+
+    def build(self):
+        return " ".join(["SELECT n FROM mart", f"WHERE {self.WHERE}", "ORDER BY n"])
+
+
+class Rows(list):
+    fetchall = list.copy
+
+
 @pytest.fixture
 def written(tmp_path):
-    """Whether a query is left out, with this test file and these other files."""
+    """Whether a query is left out that this test file runs, with these other files."""
 
     def find(test, others=(), text=Q):
         source = test if isinstance(test, bytes) else test.encode()
@@ -251,9 +272,21 @@ def written(tmp_path):
             path = tmp_path / name
             path.parent.mkdir(exist_ok=True, parents=True)
             path.write_bytes(content if isinstance(content, bytes) else content.encode())
-        entry = SimpleNamespace(view=None, file=None, mutants=[1], texts=[text], in_tests=False)
-        files = {str(tmp_path / "test_it.py")}
-        recorder = SimpleNamespace(recorded={1: entry}, test_files=files)
+        file, ran = str(tmp_path / "test_it.py"), []
+        writers = Writers({file})
+
+        def run(sql):
+            ran.append(sql)
+            texts = [each for each in sql.split(";") if one_space(each) == text]
+            writers.note(sql, "run", texts, sys._getframe(1))
+            return Rows([1])
+
+        known = {"DAY": "2026-01-02", "D": "2026-01-02", "c": "n", "none": "", "app": App()}
+        exec(compile(source, file, "exec"), {"run": run, "unittest": unittest, **known})
+        texts = [each for sql in ran for each in sql.split(";") if one_space(each) == text]
+        assert texts  # or this tests nothing
+        entry = SimpleNamespace(view=None, file=None, mutants=[1], texts=texts, in_tests=False)
+        recorder = SimpleNamespace(recorded={1: entry}, test_files={file}, writers=writers)
         find_those_of_tests(recorder, tmp_path)
         return entry.in_tests
 
@@ -261,36 +294,65 @@ def written(tmp_path):
 
 
 LITERAL_Q = f'run("{Q}")'
+HELPER = "def rows(con, sql):\n    return run(sql)\n"
 LEFT_OUT = {
     "a literal": LITERAL_Q,
     "another layout": 'run("""\n  SELECT n\n  FROM mart\n  WHERE day = \'2026-01-02\' ORDER BY n;\n""")',
     "in two parts": 'run("SELECT n FROM mart "\n"WHERE day = \'2026-01-02\' ORDER BY n")',
+    "with + of texts": 'run("SELECT n FROM mart " + "WHERE day = \'2026-01-02\' ORDER BY n")',
     "one of several statements": f'run("CREATE TABLE a (b INT); {Q}; SELECT 1")',
     "an f-string": "run(f\"SELECT n FROM mart WHERE day = '{DAY}' ORDER BY n\")",
     "a gap for a name": "run(f\"SELECT {c} FROM mart WHERE day = '2026-01-02' ORDER BY {c}\")",
-    "an empty gap": f'run(f"SELECT {{d}} {Q[7:]} {{limit}}")',
+    "an empty gap": f'run(f"SELECT {{none}} {Q[7:]} {{none}}")',
     "a condition of the test": "W = \"day = '2026-01-02'\"\nrun(f'SELECT n FROM mart WHERE {W} ORDER BY n')",
     "an f-string in an f-string": "W = f\"day = '{D}'\"\nrun(f'SELECT n FROM mart WHERE {W} ORDER BY n')",
     "in latin-1": f'# -*- coding: latin-1 -*-\n# caf\xe9\nrun("{Q}")'.encode("latin-1"),
     "the result has a name": f'rows = run("{Q}").fetchall()\nassert rows == [1]',
     "the result is compared": f'assert run("{Q}") == [1]',
+    "a name": f'def test():\n    sql = "{Q}"\n    run(sql)\ntest()',
+    "a name of the file": f'SQL = "{Q}"\ndef test():\n    run(SQL)\ntest()',
+    "one of two": f'def test(a):\n    sql = "{Q}" if a else "SELECT 1"\n    run(sql)\ntest(1)',
+    "each of a list": f'for sql in ["SELECT 1", "{Q}"]:\n    run(sql)',
+    "in a comprehension": f'def test():\n    return [run(q) for q in ("{Q}",)]\ntest()',
+    "through a helper": f'{HELPER}rows(1, "{Q}")',
+    "through a helper, by name": f'{HELPER}rows(sql="{Q}", con=1)',
+    "through a helper that loops": f'def rows(sql):\n    return [run(sql) for _ in range(2)]\nrows("{Q}")',
+    "through two helpers": f'{HELPER}def one(sql):\n    return rows(1, sql)[0]\none("{Q}")',
+    "through a method": f'class T:\n    def rows(self, sql): return run(sql)\n    def test(self): self.rows("{Q}")\nT().test()',
+    "a helper's f-string": "def rows(what):\n    run(f\"SELECT {what} FROM mart WHERE day = '2026-01-02' ORDER BY n\")\nrows('n')",
+    "with dedent": f'from textwrap import dedent\nrun(dedent("""\n    {Q}\n""").strip())',
+    "parametrize": f'import pytest\n@pytest.mark.parametrize("a, sql", [(1, "SELECT 1"), pytest.param(2, "{Q}")])\n'
+    f'def test(a, sql):\n    run(sql)\ntest(2, "".join("{Q}"))',
 }
+BUILDS = "run(app.build())"
 JUDGED = {
-    "unknown": "run(app.QUERY)",
-    "a part of it": f'run("{Q[:-11]}" + order)',
+    "unknown": BUILDS,
+    "a part of it": f'order = "ORDER BY n"\nrun("{Q[:-10]}" + order)',
     "with +": 'run("SELECT n FROM mart WHERE day = \'" + DAY + "\' ORDER BY n")',
     "with %": "run(\"SELECT n FROM mart WHERE day = '%s' ORDER BY n\" % DAY)",
     "with format": "run(\"SELECT n FROM mart WHERE day = '{}' ORDER BY n\".format(DAY))",
-    "with join": 'run(" ".join(["SELECT n FROM mart", WHERE, "ORDER BY n"]))',
-    "only a gap": 'run(f"{sql}")',
-    "only SELECT": 'run(f"select {x}")\nrun(f"SELECT {x}")',
-    "only SQL words": 'run(f"SELECT {x} FROM {y} WHERE {z} ORDER BY {x}")',
-    "one word of its own": 'run(f"SELECT {x} FROM mart {rest}")',
-    "a condition of unknown origin": 'run(f"SELECT n FROM mart WHERE {app.where()} ORDER BY n")',
-    "what the project should build": f'assert app.build() == "{Q}"',
-    "the same with a name": f'wanted = "{Q}"\nassert app.build() == wanted',
-    "a list of such": f'assert app.all() == ["{Q}"]',
-    "a comment": f"# {Q}",
+    "with join": 'run(" ".join(["SELECT n FROM mart WHERE", app.WHERE, "ORDER BY n"]))',
+    "only a gap": 'run(f"{app.build()}")',
+    "only SELECT": "x = app.build()[7:]\nrun(f'SELECT {x}')",
+    "a condition of the project": 'run(f"SELECT n FROM mart WHERE {app.WHERE} ORDER BY n")',
+    "what the project should build": f'assert app.build() == "{Q}"\n{BUILDS}',
+    "the same with a name": f'wanted = "{Q}"\nassert app.build() == wanted\n{BUILDS}',
+    "assertEqual": f'unittest.TestCase().assertEqual(app.build(), "{Q}")\n{BUILDS}',
+    "assertEqual, then run": f'sql = app.build()\nunittest.TestCase().assertEqual(sql, "{Q}")\nrun(sql)',
+    "a mock": f'from unittest.mock import Mock\nm = Mock()\nm(app.build())\nm.assert_called_once_with("{Q}")\n{BUILDS}',
+    "parametrize": f'import pytest\n@pytest.mark.parametrize("wanted", ["{Q}"])\ndef test(wanted):\n'
+    f'    sql = app.build()\n    assert sql == wanted\n    run(sql)\ntest("{Q}")',
+    "parametrize with the project's": f'import pytest\n@pytest.mark.parametrize("sql", ["{Q}", app.build()])\n'
+    "def test(sql):\n    run(sql)\ntest(app.build())",
+    "a helper that compares": f'def check(sql, wanted):\n    assert sql == wanted\n    run(sql)\ncheck(app.build(), "{Q}")',
+    "on one line": f'assert run(app.build()) == run("{Q}")\n{BUILDS}',
+    "a name with two values": f'sql = "{Q}"\nassert app.build() == sql\nsql = app.build()\nrun(sql)',
+    "a name that a function sets": f'SQL = "{Q}"\ndef set():\n    global SQL\n    SQL = app.build()\ndef test():\n    run(SQL)\nset()\ntest()',
+    "an argument that is replaced": f'def rows(sql):\n    sql = app.build()\n    run(sql)\nrows("{Q}")',
+    "all arguments at once": f'{HELPER}rows(*(1, "{Q}"))',
+    "all arguments at once, and one more": f'def rows(con, sql, wanted):\n    run(sql)\nrows(*(1, app.build()), "{Q}")',
+    "a generator that another call runs": f'def rows(con, sql):\n    yield run(sql)\ngot = rows(1, app.build())\nnext(got, "{Q}")',
+    "both": f'run("{Q}")\n{BUILDS}',
 }
 
 
@@ -305,12 +367,16 @@ def test_what_is_not_known_to_be_of_the_tests_is_judged(written, test):
     assert not written(test)
 
 
-def test_an_f_string_with_little_text_of_its_own_is_no_proof(written):
-    """Also if each gap has a plain value: a query of the project fits it as well."""
-    query = "SELECT DISTINCT day FROM mart"
-    assert not written('run(f"SELECT DISTINCT {column} FROM {view}")', text=query)
-    assert not written('run(f"SELECT DISTINCT {column} FROM mart")', text=query)
-    assert written('run(f"SELECT DISTINCT day FROM mart{rest}")', text=query)
+def test_code_of_the_project_that_runs_a_text_of_the_tests(written, tmp_path):
+    """Then it is not known whose the query is."""
+    db, code = {}, "def ran(run, sql):\n    return run(sql)"
+    (tmp_path / "db.py").write_text(code)
+    exec(compile(code, str(tmp_path / "db.py"), "exec"), db)
+    App.ran = staticmethod(db["ran"])
+    try:
+        assert not written(f'app.ran(run, "{Q}")')
+    finally:
+        del App.ran
 
 
 OTHERS = {
@@ -360,17 +426,23 @@ def test_a_condition_that_the_project_has_too_is_judged(written):
     test = LEFT_OUT["a condition of the test"]
     assert written(test, {"app.py": "W = 'day'"})
     assert not written(test, {"app.py": "W = \"day = '2026-01-02'\""})
-    query = "SELECT count(*) AS n, min(day) AS d FROM (SELECT day FROM mart WHERE day > 1)"
-    test = 'run(f"SELECT count(*) AS n, min(day) AS d FROM ({app.QUERY})")'
-    assert not written(test, text=query)
 
 
 def test_all_texts_of_a_query_must_be_of_the_tests(tmp_path):
-    (tmp_path / "test_it.py").write_text(LITERAL_Q, encoding="utf-8")
+    writers = Writers(set())
+    writers.made_of = {Q: {Q}, Q.lower(): None}
     entry = SimpleNamespace(view=None, file=None, mutants=[1], texts=[Q, Q.lower()], in_tests=False)
-    files = {str(tmp_path / "test_it.py")}
-    find_those_of_tests(SimpleNamespace(recorded={1: entry}, test_files=files), tmp_path)
+    recorder = SimpleNamespace(recorded={1: entry}, test_files=set(), writers=writers)
+    find_those_of_tests(recorder, tmp_path)
     assert not entry.in_tests
+
+
+def test_what_workers_saw_is_joined():
+    writers = Writers(set())
+    writers.add({"a": {"a"}, "b": {"b"}})
+    writers.add({"a": {"a", "gap"}, "b": None})
+    writers.add({"b": {"b"}})
+    assert writers.made_of == {"a": {"a", "gap"}, "b": None}
 
 
 @pytest.mark.parametrize(
@@ -393,9 +465,11 @@ def test_the_gaps_of_a_pattern(parts, text, gaps):
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("", True), ("a, b", True), ("'a' , 'it''s where'", True), ("(1, 2)", True), (">=", True),
-        ("C:\\tmp\\a b.csv", True), ("2026-01-02", True), ("count(x)", False), ("a > 1", False),
-        ("a where b", False), ("x + 1", False), ("(select a)", False),
+        ("", True), ("a, b", True), ("'a' , 'it''s where'", True), ("(1, 2)", True), ("*", True),
+        ("-1.5", True), ('main."a b".c', True), ("NULL, true", True), ("('a', 1), ('b', 2)", True),
+        ("price - discount", False), ("a-1", False), ("2026-01-02", False), ("a / b", False),
+        ("count(x)", False), ("a > 1", False), (">=", False), ("a where b", False), ("DESC", False), ("a DESC", False),
+        ("x + 1", False), ("(select a)", False), ("a::INT", False), ("days[1]", False), ("a b", False),
     ],
 )  # fmt: skip
 def test_what_is_a_plain_value(text, expected):
@@ -405,16 +479,20 @@ def test_what_is_a_plain_value(text, expected):
 def test_it_takes_no_long_time(written):
     """Texts that make a regular expression with a gap for each `.*` try for ever."""
     many = "a " * 3000
-    test = "\n".join(f'run(f"SELECT {{x{i}}} {"{x} a " * 40} b{i} c")' for i in range(200))
+    hard = f'run(f"SELECT {{x}} {"{x} a " * 40} b {{x}} c")'
     others = {
         "hard.sql": f"SELECT {'/* ' * 50_000} {'{' * 50_000} {'$a' * 50_000}",
         "quotes.sql": f"{'-- it is' * 50_000}\n{chr(39) * 99_999}",
         "deep.py": "x = 'select'" + " + 'a'" * 900,
         "large.sql": "INSERT INTO t VALUES (1, 'select');\n" * 100_000,
+        "many.py": "\n".join(hard.replace("SELECT", f"SELECT {i}") for i in range(200)),
     }
     start = time.monotonic()
-    assert not written(test, others, text=f"SELECT {many} c")
-    assert written(f'run("SELECT {many} c")', others, text=f"SELECT {many} c")
+    assert written(f'run("SELECT {many}c")', others, text=f"SELECT {many}c")
+    assert (
+        Pattern(("SELECT ", *([None, " a "] * 40), "b ", None, " c")).gaps(f"SELECT {many}c")
+        is None
+    )
     assert time.monotonic() - start < 20  # it takes about one
 
 

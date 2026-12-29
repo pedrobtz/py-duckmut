@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import re
+import sys
 import threading
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator
@@ -32,6 +33,7 @@ from pytest_duckmut.tree import ROOT, get, means_cte, parse, tables, unparse, wa
 if TYPE_CHECKING:
     from pytest_duckmut.change import Change
     from pytest_duckmut.since import Origins
+    from pytest_duckmut.writers import Writers
 
 RUNS_NOW = ("execute", "executemany")
 QUERIES = (*RUNS_NOW, "sql", "query", "from_query")
@@ -410,6 +412,7 @@ class Recorder:
         self.change: Change | None = None
         self.origins: Origins | None = None  # with --duckmut-since
         self.test_files: set[str] = set()  # those that pytest collected
+        self.writers: Writers | None = None  # of the queries, where the tests are recorded
         self.listing = False  # or done with it, so that nothing more is recorded
         self.creating: dict[str, None] = {}  # each text that creates a view or macro
         self.seen: dict[Seen, Runs] = {}
@@ -500,6 +503,9 @@ class Recorder:
             return run, done
         if self.replaced:
             seen = self.note(call)
+            queries = [each.text for each in seen if each.test is not None and not each.reason]
+            if self.writers and queries:
+                self.writers.note(call.text, name, queries, sys._getframe(2))
             if self.origins:
                 whole = [call.text] if isinstance(call.text, str) else []
                 self.origins.note([*whole, *(each.text for each in seen)])
