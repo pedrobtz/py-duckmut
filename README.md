@@ -143,8 +143,9 @@ Then ask: for which rows would the two queries give different results?
 1. **You find such rows.** Add them to a test, as above.
 2. **The test data has them already.** Then the test does not check enough of the result, for
    example only the number of rows. Check more of it.
-3. **There are none, or they cannot occur in your data.** Leave it. No good test can notice
-   this change.
+3. **There are none, or they cannot occur in your data.** No good test can notice this change.
+   Run the command again with `--duckmut-accept`. That adds the change to `duckmut-accepted.json`,
+   where you can write the reason. Commit the file: later runs leave the change out.
 
 The third kind is noise, and you will see some. In a sample of 44 survivors from one public
 project, 8 were of this kind. A rule added after that removes 2 of the 8, which leaves 6 of
@@ -154,6 +155,24 @@ A high score does not prove that a query is right, either. We took ten real mist
 public projects had fixed in their DuckDB queries. For four, duckmut makes exactly that change.
 For two, it makes one that is only partly the same, which a test can notice without seeing the
 mistake. Four it misses.
+
+## Check a pull request
+
+`--duckmut-since REF` judges only the queries and views that changed since a commit, in their
+`.sql` file, in the tests that read them or in the code that runs them. In GitHub Actions:
+
+```yaml
+on: pull_request
+jobs:
+  duckmut:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # duckmut needs the history
+      - run: pip install pytest-duckmut -r requirements.txt
+      - run: pytest --duckmut --duckmut-since "origin/$GITHUB_BASE_REF" --duckmut-fail-under 80
+```
 
 ## Good to know
 
