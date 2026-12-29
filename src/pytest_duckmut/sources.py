@@ -13,6 +13,7 @@ import re
 from collections.abc import Collection
 from fnmatch import fnmatch
 from functools import cached_property
+from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 
@@ -82,9 +83,13 @@ def locate(recorder: Recorder, files: Files) -> None:
             locate_view(recorder, files, entry, written)
 
 
-def views_written(recorder: Recorder) -> dict[str, dict[Written, None]]:
-    """Every CREATE VIEW that ran, by the view's name without its schema."""
-    found: dict[str, dict[Written, None]] = {}
+def views_written(recorder: Recorder) -> dict[str, dict[tuple[str, ...], Written]]:
+    """Every CREATE VIEW that ran, by the view's name without its schema.
+
+    Those that differ only in a temporary folder count as one, by their text without it.
+    """
+    without = recorder.passing.without
+    found: dict[str, dict[tuple[str, ...], Written]] = {}
     for text in recorder.creating:
         try:
             statements = [s.query for s in recorder.connection.extract_statements(text)]
@@ -102,17 +107,22 @@ def views_written(recorder: Recorder) -> dict[str, dict[Written, None]]:
                         continue
                     last = split_name(name[1])[-1].lower()
                     one = Written(statement, create.start(), start.start())
-                    found.setdefault(last, {})[one] = None
+                    cuts = (0, one.create, one.select, None)
+                    parts = (statement[a:b] for a, b in pairwise(cuts))
+                    found.setdefault(last, {}).setdefault(tuple(map(without, parts)), one)
                     break
     return found
 
 
 def locate_view(
-    recorder: Recorder, files: Files, entry: Recorded, written: dict[str, dict[Written, None]]
+    recorder: Recorder,
+    files: Files,
+    entry: Recorded,
+    written: dict[str, dict[tuple[str, ...], Written]],
 ) -> None:
     same = [
         one
-        for one in written.get(entry.view.partition(".")[2].lower(), ())
+        for one in written.get(entry.view.partition(".")[2].lower(), {}).values()
         if meaning(recorder, one.statement[one.select :]) == meaning(recorder, entry.normal)
     ]
     if len(same) != 1:

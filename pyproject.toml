@@ -39,7 +39,10 @@ build-backend = "hatchling.build"
 exclude = [".agents", ".github", "CLAUDE.md", "layer_a", "tests", "uv.lock", ".python-version"]
 
 [dependency-groups]
-dev = ["ruff>=0.6"]
+dev = [
+    "pytest-xdist>=3.9.0",
+    "ruff>=0.6",
+]
 
 [tool.ruff]
 line-length = 100

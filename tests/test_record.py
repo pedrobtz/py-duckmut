@@ -143,13 +143,10 @@ def test_the_originals_are_back_after_a_broken_conftest(pytester):
     [
         (["--duckmut-json", "x.json"], "--duckmut-json needs --duckmut or --duckmut-record"),
         (["--duckmut-record", "--duckmut-json", "no/x.json"], "no directory"),
-        (["--duckmut-record", "--numprocesses", "2"], "pytest-xdist"),
     ],
 )
 def test_a_wrong_use_of_the_options_is_explained(pytester, options, message):
-    pytester.makepyfile(xdist="def pytest_addoption(parser): parser.addoption('--numprocesses')")
-    pytester.syspathinsert()
-    result = pytester.runpytest_inprocess("-p", "xdist", *options)
+    result = pytester.runpytest_inprocess(*options)
     assert result.ret == pytest.ExitCode.USAGE_ERROR
     assert message in result.stderr.str()
 

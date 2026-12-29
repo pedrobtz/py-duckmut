@@ -7,8 +7,9 @@ import shutil
 import sys
 import time
 from collections import Counter
-from collections.abc import Collection, Generator, Iterator
+from collections.abc import Callable, Collection, Generator, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from functools import partial
 from itertools import zip_longest
 from pathlib import Path
@@ -38,6 +39,12 @@ NOT_AGAIN = "it did not run the query again, such as when a result is kept betwe
 FIXTURE = "a fixture, setUp or tearDown failed"
 LEFT_BEHIND = "its tests no longer pass with nothing changed, so a change left something behind"
 NO_TESTS = "none of its tests can be used"
+LOCKED = "another process had its database file open"
+LOST = "a worker died before duckmut knew what its tests read, and they might have noticed"
+STOPPED = "the run was stopped"
+
+# What DuckDB says of a database file that another process has open, by system.
+LOCKS = ("Could not set lock on file", "being used by another process")
 
 # What a rerun must not reach: other plugins' reports, the warnings summary, the debugger.
 SILENCED = ("pytest_runtest_logreport", "pytest_warning_recorded", "pytest_exception_interact")
@@ -48,6 +55,19 @@ class Outcome(NamedTuple):
 
     verdict: str
     reason: str = ""  # of NOT_JUDGED, or why a test that passed may have read the original
+
+
+@dataclass
+class Part:
+    """What was found for some of the mutants of one query or view."""
+
+    found: dict[str, Outcome]  # by mutant
+    unsure: dict[str, str] = field(default_factory=dict)  # why, by test that is no proof
+    left_behind: bool = False  # whether the tests no longer pass with the original
+
+
+class Stopped(Exception):
+    """There is no need to go on."""
 
 
 def chain(error: BaseException | None) -> Iterator[BaseException]:
@@ -99,6 +119,7 @@ class Judge:
             test: FAILS for r, _ in self.chosen for test in r.tests if not passed.get(test)
         }
         self.unsure: dict[int, dict[str, str]] = {}
+        self.stopped: Callable[[], bool] = lambda: False
 
     def choose(self, only: Collection[str]) -> list[tuple[Recorded, list[str]]]:
         """The queries and views to judge, each with the names of its mutants."""
@@ -118,29 +139,75 @@ class Judge:
         ]
         return [(r, names) for r, names in both if names]
 
+    def starts(self) -> str:
+        return f"duckmut: judging {sum(len(names) for _, names in self.chosen)} mutants"
+
     # --- the run ------------------------------------------------------------------------
 
-    def run(self) -> Iterator[tuple[Recorded, Counter[str]]]:
-        """Judge everything, and give each query and view with its verdicts when it is done."""
-        with self.quietly(), self.recorder.threads.only_one():
-            tests = {test for r, _ in self.chosen for test in r.tests} - set(self.left_out)
-            for test, outcome in self.rerun(tests, None).items():
-                if outcome.verdict != PASSED:
-                    self.left_out[test] = FAILS_AGAIN
+    def run(self) -> Iterator[str]:
+        """Judge everything, and give a line on each query and view when it is done."""
+        with self.ready():
+            self.leave_out(self.baseline())
             for recorded, names in self.chosen:
-                self.judge(recorded, names)
-                yield recorded, Counter(self.verdict(recorded, name).verdict for name in names)
+                yield self.join(recorded, [self.judge(recorded, names)])
+
+    @contextmanager
+    def ready(self) -> Iterator[None]:
+        with self.quietly(), self.recorder.threads.only_one():
+            yield
+
+    def baseline(self) -> dict[str, str]:
+        """Run the tests with nothing changed: those that fail now, and why they are no use."""
+        tests = {test for r, _ in self.chosen for test in r.tests} - set(self.left_out)
+        return {
+            test: LOCKED if outcome.reason == LOCKED else FAILS_AGAIN
+            for test, outcome in self.rerun(tests, None).items()
+            if outcome.verdict != PASSED
+        }
+
+    def leave_out(self, tests: dict[str, str]) -> None:
+        self.left_out = {**tests, **self.left_out}
 
     def verdict(self, recorded: Recorded, name: str) -> Outcome:
-        return self.verdicts.get((id(recorded), name), Outcome(NOT_JUDGED, "the run was stopped"))
+        return self.verdicts.get((id(recorded), name), Outcome(NOT_JUDGED, STOPPED))
 
-    def judge(self, recorded: Recorded, names: list[str]) -> None:
+    def join(self, recorded: Recorded, parts: list[Part]) -> str:
+        """Give each mutant of a query or view its verdict, from all that was found for it.
+
+        What one part says of the tests holds for every part.
+        """
+        unsure = {test: why for part in parts for test, why in part.unsure.items()}
+        unsure = {test: unsure[test] for test in recorded.tests if test in unsure} | unsure
+        self.unsure[id(recorded)] = unsure
+        counts: Counter[str] = Counter()
+        for name, outcome in ((n, o) for part in parts for n, o in part.found.items()):
+            if outcome.verdict not in (INVALID, EQUIVALENT):
+                if any(part.left_behind for part in parts):
+                    outcome = Outcome(NOT_JUDGED, LEFT_BEHIND)
+                elif outcome.verdict == SURVIVED and unsure:
+                    outcome = Outcome(NOT_JUDGED, next(iter(unsure.values())))
+            if self.recorder.lost and outcome.verdict not in (*NOTICED, NOT_JUDGED):
+                outcome = Outcome(NOT_JUDGED, LOST)
+            self.verdicts[id(recorded), name] = outcome
+            counts[outcome.verdict] += 1
+        found = ", ".join(f"{n} {verdict}" for verdict, n in counts.items())
+        return f"  {recorded.title}: {found}"
+
+    def judge(
+        self,
+        recorded: Recorded,
+        names: list[str],
+        trying: Callable[[str | None], None] = lambda name: None,
+    ) -> Part:
+        """Try these mutants, and say before each which it is, or None after the last."""
         tests = [test for test in recorded.tests if test not in self.left_out]
         mutants = [recorded.mutants[name] for name in names]
         self.recorder.catalogs = dict(self.catalogs)
         reads = Reads(self.recorder, recorded.view) if recorded.view else None
         put = partial(Change, self.recorder, recorded, reads.readers if reads else set())
-        check = Check(mutants)
+        # All of its mutants, since one that cannot be checked decides for the others too.
+        everything = next(all_ for r, all_ in self.chosen if r is recorded)
+        check = Check([recorded.mutants[name] for name in everything])
         odd = self.control(tests, put(recorded.normal, check))
         if odd:  # perhaps the check, on the test's connection, is to blame
             odd = self.control(tests, put(recorded.normal))
@@ -148,9 +215,10 @@ class Judge:
         tests = [test for test in tests if test not in odd or odd[test].verdict == PASSED]
         if reads:
             unsure |= {t: why for t, why in reads.unread.items() if t not in self.left_out}
-        self.unsure[id(recorded)] = unsure
         found: dict[str, Outcome] = {}
         for mutant in mutants:
+            if self.stopped():
+                raise Stopped
             dropped = check.dropped(mutant.name)
             if dropped:
                 found[mutant.name] = Outcome(dropped)
@@ -158,17 +226,12 @@ class Judge:
                 reasons = list(unsure.values()) or [NO_TESTS]
                 found[mutant.name] = Outcome(NOT_JUDGED, reasons[0])
             else:
-                outcome = self.try_(tests, put(mutant.sql), check.may_not_bind)
-                if outcome.verdict == SURVIVED and unsure:
-                    outcome = Outcome(NOT_JUDGED, next(iter(unsure.values())))
-                found[mutant.name] = outcome
+                trying(mutant.name)
+                found[mutant.name] = self.try_(tests, put(mutant.sql), check.may_not_bind)
+        trying(None)
         tried = any(outcome.verdict not in (INVALID, EQUIVALENT) for outcome in found.values())
         after = self.control(tests, put(recorded.normal)) if tests and tried else {}
-        if any(outcome.verdict != PASSED for outcome in after.values()):
-            for name, outcome in found.items():
-                if outcome.verdict not in (INVALID, EQUIVALENT):
-                    found[name] = Outcome(NOT_JUDGED, LEFT_BEHIND)
-        self.verdicts |= {(id(recorded), name): outcome for name, outcome in found.items()}
+        return Part(found, unsure, any(o.verdict != PASSED for o in after.values()))
 
     def control(self, tests: list[str], original: Change) -> dict[str, Outcome]:
         """The tests that cannot judge this query or view, or that only can by failing.
@@ -275,6 +338,8 @@ class Judge:
     def outcome(self, change: Change | None) -> Outcome:
         if change and change.timed_out:
             return Outcome(TIMEOUT)
+        if any(locked(error) for error in self.failures):
+            return Outcome(NOT_JUDGED, LOCKED)
         verdicts = [self.blame(error) for error in self.failures]
         for verdict in (KILLED, TIMEOUT, ERROR, NOT_JUDGED):
             if verdict in verdicts:
@@ -348,6 +413,17 @@ class Judge:
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         """Only a subtest's report gets here."""
         self.subtest_failed = self.subtest_failed or report.failed
+
+
+def locked(error: BaseException | None) -> bool:
+    """Whether a test failed only because another process has its database file open.
+
+    With pytest-xdist that can be another worker, which runs the same test.
+    """
+    return any(
+        isinstance(cause, duckdb.IOException) and any(text in str(cause) for text in LOCKS)
+        for cause in chain(error)
+    )
 
 
 def as_new(item: pytest.Item) -> None:
