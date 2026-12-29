@@ -144,6 +144,41 @@ def means_cte(tree: dict, path: Path_, name: str) -> bool:
 # --- where a node sits -----------------------------------------------------------------
 
 
+def is_value(tree: dict, path: Path_) -> bool:
+    """Whether a constant is part of what the query computes or compares."""
+    # The type DECIMAL(10, 2), and VALUES: a table written out, not logic.
+    if "type_expr" in path or "values" in path:
+        return False
+    # ORDER BY 1, GROUP BY 1, DISTINCT ON (1): a position, or nothing at all in a window.
+    if path[-3:-2] == ("orders",) or path[-2] in (
+        "group_expressions",
+        "distinct_on_targets",
+        "partitions",
+    ):
+        return False
+    if path[-3:-1] == ("arguments", 0) and get(tree, path[:-3]).get("function_name") == "count":
+        return False  # count(1) counts every row, as count(2) does
+    for end in range(1, len(path)):
+        node = get(tree, path[:end])
+        if isinstance(node, dict) and names_argument(tree, path[:end], node):
+            return False
+    # EXISTS (SELECT 1 ... LIMIT 1) asks for a row, not for what is in it.
+    ends = {"select_list": 2, "limit": 3}
+    for key, length in ends.items():
+        if key in path[-2:] and path[-length - 2 : -length] == ("subquery", "node"):
+            kind = get(tree, path[: -length - 2]).get("subquery_type")
+            return kind not in ("EXISTS", "NOT_EXISTS")
+    return True
+
+
+def names_argument(tree: dict, path: Path_, node: dict) -> bool:
+    """Whether this is `header = true` in read_csv('a.csv', header = true), not a comparison."""
+    if path[-4:-2] != ("function", "arguments") or node.get("type") != "COMPARE_EQUAL":
+        return False
+    in_table = get(tree, path[:-4]).get("type") == "TABLE_FUNCTION"
+    return in_table and node["left"]["type"] == "COLUMN_REF"
+
+
 def is_conjunct(tree: dict, path: Path_) -> bool:
     """Whether the node is a whole filter, or one AND-ed part of one."""
     if path[-1] in ("where_clause", "having", "filter"):

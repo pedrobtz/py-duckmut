@@ -12,6 +12,7 @@ import duckdb
 import pytest
 
 from pytest_duckmut.judge import locked
+from pytest_duckmut.mutate import OFF_BY_DEFAULT
 
 pytest_plugins = ["pytester"]
 
@@ -1649,6 +1650,12 @@ def test_a_folder_is_refused_before_any_test_runs(pytester, workers):
         (["--duckmut-since="], "--duckmut-since needs --duckmut"),
         (["--duckmut-record", "--duckmut-accept"], "--duckmut-accept needs --duckmut"),
         (["--duckmut-fail-under=0"], "--duckmut-fail-under needs --duckmut"),
+        (["--duckmut-with=text"], "--duckmut-with needs --duckmut or --duckmut-record"),
+        (
+            ["--duckmut", "--duckmut-with=ranking", "--duckmut-with=rank"],
+            "no 'rank'; off by default are distinct_add, group_drop, ranking, frame_mode,"
+            " null_as_value, column_swap, text",
+        ),
         (["--duckmut", "--duckmut-fail-under=101"], "invalid percentage value"),
         (["--duckmut", "--duckmut-timeout=0"], "invalid seconds value"),
     ],
@@ -1657,6 +1664,48 @@ def test_a_wrong_use_of_the_options_is_explained(pytester, options, message):
     result = pytester.runpytest_inprocess(*options)
     assert result.ret == pytest.ExitCode.USAGE_ERROR
     assert message in result.stderr.str()
+
+
+OFF_CONFTEST = CONFTEST.replace(
+    "    return con",
+    """    con.execute("CREATE TABLE s (k INTEGER, n INTEGER, name VARCHAR)")
+    con.execute("INSERT INTO s VALUES (1, 5, 'a'), (1, 5, 'b'), (2, 6, 'a')")
+    con.execute(\'\'\'
+        CREATE VIEW o AS SELECT k, rank() OVER (ORDER BY k) AS r,
+            sum(n) OVER (ORDER BY k ROWS UNBOUNDED PRECEDING) AS total
+        FROM s
+        WHERE k = n - 4
+          AND name = 'a'
+    \'\'\')
+    con.execute("CREATE VIEW g AS SELECT count(*) AS c FROM s GROUP BY k, n")
+    return con""",
+)
+OFF_TEST = """
+def test_o(con):
+    assert con.execute("SELECT count(*) FROM o").fetchall() == [(2,)]
+    assert len(con.execute("SELECT c FROM g").fetchall()) == 2
+"""
+
+
+def operators(found):
+    return {m["operator"] for e in found.json["recorded"] for m in e["mutants"]}
+
+
+@pytest.mark.parametrize("name", OFF_BY_DEFAULT)
+def test_an_operator_that_is_off_can_be_turned_on(mutate, name):
+    without = operators(mutate(OFF_TEST, conftest=OFF_CONFTEST))
+    assert not without & {*OFF_BY_DEFAULT}
+    found = mutate(OFF_TEST, f"--duckmut-with={name}", conftest=OFF_CONFTEST)
+    assert operators(found) == without | {name}
+
+
+def test_several_operators_can_be_turned_on(mutate):
+    options = ["--duckmut-with=column_swap", "--duckmut-with=text", "--duckmut-with=comparison"]
+    found = mutate(OFF_TEST, *options, conftest=OFF_CONFTEST)
+    assert operators(found) & {*OFF_BY_DEFAULT} == {"column_swap", "text"}
+    lines = {m["change"]: m["line"] for m in found.entry(view="main.o")["mutants"]}
+    assert (lines["n -> k"], lines["'a' -> 'a_duckmut'"]) == (4, 5)  # of the CREATE VIEW
+    assert found.verdicts(view="main.o")["'a' -> 'a_duckmut'"] == "killed"
 
 
 # --- the suite's own results ------------------------------------------------------------

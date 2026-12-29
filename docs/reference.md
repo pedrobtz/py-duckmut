@@ -20,6 +20,7 @@ Without `--duckmut` or `--duckmut-record` the plugin does nothing and leaves Duc
 | `--duckmut-only NAME` | Judge only the view of this name, or the one change of this name (the code in brackets). If there is neither, judge the queries that contain this text. It does not take the name of a file. Can be given more than once. |
 | `--duckmut-since REF` | Judge only the queries and views that [changed](#only-what-changed) since the last commit that `HEAD` shares with `REF`, such as `origin/main`. |
 | `--duckmut-accept` | Add the changes that survive to `duckmut-accepted.json`, so that [later runs leave them out](#accepted-changes). |
+| `--duckmut-with NAME` | Also make the changes of this kind, which is [off by default](changes.md#off-by-default), such as `column_swap`. Can be given more than once. |
 | `--duckmut-timeout SECONDS` | Stop DuckDB if a test takes this much longer with a change than without. The default is 10. It cannot stop Python code: if a change makes a loop in your test or program endless, the run hangs. |
 | `--duckmut-fail-under PERCENT` | Fail if the score is lower, or if nothing could be judged. It does not fail if there was nothing to judge because of `--duckmut-since` or because all is accepted. |
 | `--duckmut-json FILE` | Also write the result to a file. |

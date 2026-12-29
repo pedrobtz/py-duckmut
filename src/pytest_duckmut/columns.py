@@ -44,16 +44,18 @@ class Schema:
         self.foreign_keys: dict[Table, list[ForeignKey]] = {}
         self.keys: dict[Table, list[frozenset[str]]] = {}  # columns with no value twice
         self.kinds: dict[Table, dict[str, str]] = {}  # each column's type
+        self.spelled: dict[Table, dict[str, str]] = {}  # and its name as declared
         # `=` can give NULL for a value of these types that is not NULL itself, such as
         # the JSON 'null' or a UNION that holds a NULL.
         unsure = set()
         plain = set()  # the columns of a type in KEY_TYPES
-        for *table, column, kind in ask(
+        for *table, column, kind, name in ask(
             "SELECT lower(database_name), lower(schema_name), lower(table_name),"
-            " lower(column_name), data_type FROM duckdb_columns() WHERE NOT internal"
+            " lower(column_name), data_type, column_name FROM duckdb_columns() WHERE NOT internal"
         ):
             self.tables.setdefault(tuple(table), {})[column] = False
             self.kinds.setdefault(tuple(table), {})[column] = kind
+            self.spelled.setdefault(tuple(table), {})[column] = name
             if kind.startswith(("JSON", "VARIANT", "UNION")):
                 unsure.add((*table, column))
             if kind.startswith(KEY_TYPES) and "[" not in kind:
@@ -86,6 +88,7 @@ class Schema:
         new.foreign_keys = {t: keys for t, keys in self.foreign_keys.items() if t[2] in names}
         new.keys = {t: keys for t, keys in self.keys.items() if t[2] in names}
         new.kinds = {t: kinds for t, kinds in self.kinds.items() if t[2] in names}
+        new.spelled = {t: found for t, found in self.spelled.items() if t[2] in names}
         new.searched = (home or self.searched[0], self.searched[1])
         return new
 
@@ -142,9 +145,9 @@ class Resolver:
             return None
         return next((i for i in query["select_list"] if i["alias"].lower() == found.column), None)
 
-    def resolve(self, path: Path_) -> Found:
-        """What the column reference at `path` means."""
-        names = [n.lower() for n in get(self.tree, path)["column_names"]]
+    def resolve(self, path: Path_, names: list[str] | None = None) -> Found:
+        """What the column reference at `path` means, or would mean with other `names`."""
+        names = [n.lower() for n in names or get(self.tree, path)["column_names"]]
         for end in range(len(path) - 1, 0, -1):
             node, step = get(self.tree, path[:end]), path[end]
             if not isinstance(node, dict):

@@ -182,8 +182,8 @@ jobs:
 - Survivors do not fail the run, unless you ask for it with `--duckmut-fail-under`.
 - Only what runs in the body of a test is changed, not what runs in a fixture. A
   view that a test reads is changed wherever it was created.
-- Only a `SELECT` is changed, and not everything in it. For example, no column is replaced
-  by another.
+- Only a `SELECT` is changed, and not everything in it. For example, a column is replaced
+  by another only with `--duckmut-with column_swap`.
 
 More:
 

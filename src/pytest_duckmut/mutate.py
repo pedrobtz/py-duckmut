@@ -3,7 +3,7 @@
 DuckDB turns the query into a JSON tree, an operator replaces one node of the
 tree, and DuckDB turns the tree back into SQL. The operators are those of the
 design (§4). By default the mutants that rules.py knows to be equivalent are left
-out, and so are five noisy operators.
+out, and so are those in OFF_BY_DEFAULT.
 
     uv run python -m pytest_duckmut.mutate query.sql --schema schema.sql
 """
@@ -15,7 +15,7 @@ import hashlib
 import json
 import sys
 from collections import Counter
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -25,6 +25,7 @@ import duckdb
 from pytest_duckmut.columns import Schema
 from pytest_duckmut.names import uses_session
 from pytest_duckmut.rules import Rules
+from pytest_duckmut.swaps import Kinds, column_swap, text
 from pytest_duckmut.tree import (
     ROOT,
     Path_,
@@ -34,7 +35,9 @@ from pytest_duckmut.tree import (
     ignores_frame,
     integer,
     is_conjunct,
+    is_value,
     location,
+    names_argument,
     order_is_visible,
     parse,
     replaced,
@@ -412,38 +415,11 @@ def constant(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
     yield with_number(node, new), f"{old} -> {new}"
 
 
-def is_value(tree: dict, path: Path_) -> bool:
-    """Whether a number is part of what the query computes or compares."""
-    # The type DECIMAL(10, 2), and VALUES: a table written out, not logic.
-    if "type_expr" in path or "values" in path:
-        return False
-    # ORDER BY 1, GROUP BY 1, DISTINCT ON (1): a position, or nothing at all in a window.
-    if path[-3:-2] == ("orders",) or path[-2] in (
-        "group_expressions",
-        "distinct_on_targets",
-        "partitions",
-    ):
-        return False
-    if path[-3:-1] == ("arguments", 0) and get(tree, path[:-3]).get("function_name") == "count":
-        return False  # count(1) counts every row, as count(2) does
-    for end in range(1, len(path)):
-        node = get(tree, path[:end])
-        if isinstance(node, dict) and names_argument(tree, path[:end], node):
-            return False
-    # EXISTS (SELECT 1 ... LIMIT 1) asks for a row, not for what is in it.
-    ends = {"select_list": 2, "limit": 3}
-    for key, length in ends.items():
-        if key in path[-2:] and path[-length - 2 : -length] == ("subquery", "node"):
-            kind = get(tree, path[: -length - 2]).get("subquery_type")
-            return kind not in ("EXISTS", "NOT_EXISTS")
-    return True
-
-
 def with_number(node: dict, number: int) -> dict:
     return {**node, "literal": {**node["literal"], "text": str(number)}}
 
 
-Operator = Callable[[dict, Path_, dict], Iterator[Edit]]
+Operator = Callable[..., Iterator[Edit]]  # of the tree, a node's path and the node
 OPERATORS: dict[str, tuple[Operator, ...]] = {
     "clause": (
         join_type,
@@ -466,12 +442,23 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
         qualify_drop,
         asof_reverse,
     ),
-    "identifier": (constant,),
+    "identifier": (constant, column_swap, text),
 }
+NEED_KINDS = (column_swap, text)  # these also ask for the type of a column
 # Stage 0: a DISTINCT rarely changes anything, and a dropped key is still selected.
 # Stage 4: two matter only where rows tie, and no test noticed one (0 of 11). `=` that also
 # matches NULL with NULL was never noticed either, and of 11 labelled none was a hole.
-OFF_BY_DEFAULT = ("distinct_add", "group_drop", "ranking", "frame_mode", "null_as_value")
+# Stage 11: the last two wait for the labels of a sample.
+OFF_BY_DEFAULT = (
+    "distinct_add",
+    "group_drop",
+    "ranking",
+    "frame_mode",
+    "null_as_value",
+    "column_swap",
+    "text",
+)
+NAMES = tuple(o.__name__ for operators in OPERATORS.values() for o in operators)
 
 
 # --- mutants ---------------------------------------------------------------------------
@@ -508,24 +495,25 @@ def expands(node: Any) -> bool:
     return any(expands(child) for key, child in node.items() if key != "subquery")
 
 
-def names_argument(tree: dict, path: Path_, node: dict) -> bool:
-    """Whether this is `header = true` in read_csv('a.csv', header = true), not a comparison."""
-    if path[-4:-2] != ("function", "arguments") or node.get("type") != "COMPARE_EQUAL":
-        return False
-    in_table = get(tree, path[:-4]).get("type") == "TABLE_FUNCTION"
-    return in_table and node["left"]["type"] == "COLUMN_REF"
-
-
 def changed_trees(
-    con: duckdb.DuckDBPyConnection, tree: dict
+    con: duckdb.DuckDBPyConnection,
+    tree: dict,
+    kinds: Kinds | None = None,
+    off: Collection[str] = (),
 ) -> Iterator[tuple[Path_, str, str, str, dict]]:
-    """Every (path, family, operator, change, new tree), in a fixed order."""
+    """Every (path, family, operator, change, new tree), in a fixed order.
+
+    Without `kinds`, those that need them are left out.
+    """
     for path, node in walk(tree):
         if names_argument(tree, path, node):
             continue
         for family, operators in OPERATORS.items():
             for operator in operators:
-                for value, change in operator(tree, path, node):
+                more = (kinds,) if operator in NEED_KINDS else ()
+                if operator.__name__ in off or None in more:
+                    continue
+                for value, change in operator(tree, path, node, *more):
                     new = with_names_kept(con, tree, replaced(tree, path, value), path)
                     yield path, family, operator.__name__, change, new
 
@@ -546,14 +534,16 @@ def mutants(
     `lasting` takes out of a text what differs between runs, before it counts for a name.
     """
     tree = parse(con, sql)
-    if rules and schema is None:
+    typed = any(operator.__name__ not in off for operator in NEED_KINDS)
+    if (rules or typed) and schema is None:
         schema = Schema(lambda query: con.execute(query).fetchall())
     known = Rules(tree, schema) if rules else None
+    kinds = Kinds(tree, schema) if typed else None
     original = unparse(con, tree)
-    text = sql.encode()
+    data = sql.encode()
     found: dict[str, Mutant] = {}
-    for path, family, operator, change, new in changed_trees(con, tree):
-        if operator in off or (known and known.refuse(path, operator, get(new, path))):
+    for path, family, operator, change, new in changed_trees(con, tree, kinds, off):
+        if known and known.refuse(path, operator, get(new, path)):
             continue
         mutated = unparse(con, new)
         if mutated == original or mutated in found:
@@ -564,20 +554,25 @@ def mutants(
             family=family,
             operator=operator,
             change=change,
-            line=text[: location(tree, new, path)].count(b"\n") + 1,
+            line=data[: location(tree, new, path)].count(b"\n") + 1,
             path=path,
             sql=mutated,
         )
     return list(found.values())
 
 
-def lines(con: duckdb.DuckDBPyConnection, sql: str) -> dict[tuple[Path_, str, str], int]:
-    """The line in `sql` of each change, by the mutant's path, operator and change."""
-    tree, text = parse(con, sql), sql.encode()
-    return {
-        (path, operator, change): text[: location(tree, new, path)].count(b"\n") + 1
+def lines(con: duckdb.DuckDBPyConnection, sql: str, found: Iterable[Mutant]) -> dict[str, int]:
+    """The line in `sql` of each mutant of the same query in another layout, by its name."""
+    tree, data = parse(con, sql), sql.encode()
+    at = {
+        (path, operator, change): location(tree, new, path)
         for path, _, operator, change, new in changed_trees(con, tree)
     }
+    alone = {operator.__name__ for operator in NEED_KINDS}  # they change nothing but one leaf
+    at |= {(m.path, m.operator, m.change): location(tree, tree, m.path)
+           for m in found if m.operator in alone}  # fmt: skip
+    keys = {m.name: (m.path, m.operator, m.change) for m in found}
+    return {n: data[: at[key]].count(b"\n") + 1 for n, key in keys.items() if key in at}
 
 
 # --- filters ---------------------------------------------------------------------------

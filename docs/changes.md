@@ -32,8 +32,14 @@ notice a dropped condition notice that too, so only the drop is tried.
 
 ## Off by default
 
-These gave almost only noise in the projects on which duckmut was tried. A test run never
-makes them; there is no option for it. `python -m pytest_duckmut.mutate query.sql --all` lists them.
+A test run makes these only if you ask for them, each by its name:
+
+```sh
+pytest --duckmut --duckmut-with column_swap --duckmut-with text
+```
+
+The first five gave almost only noise in the projects on which duckmut was tried. The last two are
+new, and nobody has measured yet how much of what they find is noise.
 
 | Name | Change | Why it is off |
 | --- | --- | --- |
@@ -41,7 +47,36 @@ makes them; there is no option for it. `python -m pytest_duckmut.mutate query.sq
 | `group_drop` | drop a key of a `GROUP BY` | The key is usually also selected, and then DuckDB refuses the query. All 39 were invalid. |
 | `null_as_value` | `=` to `IS NOT DISTINCT FROM`, `<>` to `IS DISTINCT FROM` | No test noticed one, and none of the 11 that were read showed a gap. |
 | `ranking` | `rank`, `dense_rank` or `row_number` to each of the others | It matters only where rows tie. |
-| `frame_mode` | `ROWS` to `RANGE` in a window's frame, and back | It matters only where rows tie. No test noticed any of the 11 of these last two kinds. |
+| `frame_mode` | `ROWS` to `RANGE` in a window's frame, and back | It matters only where rows tie. No test noticed any of the 11 of `ranking` and `frame_mode`. |
+| `column_swap` | a column to another of the same type in the same table | Not measured yet. It adds many changes: from about a third to three quarters more in two projects. |
+| `text` | a text to the same text with `_duckmut` at its end | Not measured yet. |
+
+### Another column
+
+`o.customer_id` becomes the other column of `o` that is easiest to mistake for it: of those with the
+same type, the one that shares the most words with its name, and then the one that is spelled most like it. So
+there is one change for each place that names a column. Only for `=` between two tables in the `ON`
+of a join are there two, because a join on the wrong column is a common mistake.
+
+- The type must be known: from the table or view, or from a CTE or subquery where the query makes it
+  plain, such as `count(*)`, a cast or a column passed on. Otherwise there is no change.
+- The column of the result keeps its name, so a test has to look at the values.
+- It is not a column that the same comparison or function has already. Nobody writes `x = x`.
+- A key of a `GROUP BY` that is also selected becomes only another key, or DuckDB would refuse the query.
+- A join on two wrong columns, one on each side, is not imitated: a change is in one place.
+- Columns in an `ORDER BY` at the end of a query are left alone, and so are columns that `USING` joins.
+
+### Another text
+
+`status = 'paid'` becomes `status = 'paid_duckmut'`, and a label `'late'` becomes `'late_duckmut'`: a text that
+your data does not have, and that you recognise in the message of a failed test. The empty string would
+say less, because data often has it.
+
+- Only where a text is a value: compared, in an `IN`, a result of `CASE` or `coalesce`, selected, or
+  in a function such as `||`, `concat`, `replace` or `starts_with`.
+- Not a format, a part of a date, a regular expression, a pattern of `LIKE`, a JSON path, a file name,
+  or a text that is cast or compared to another type. There it would only be an error.
+- Not in `x <> 'a'` or `x NOT IN ('a')` as a filter. That would keep every row, as `filter_drop` does.
 
 ## What is left out as pointless
 
@@ -60,8 +95,8 @@ What it cannot prove stays in the list of survivors, so some of those are equiva
 
 ## What is not changed in a SELECT
 
-- Columns and tables: none is replaced by another. So a join on the wrong column is not imitated.
-- Constants that are not integers: decimals, dates and text, apart from the `%` in a `LIKE`.
+- Tables: none is replaced by another. A column and a text only with `--duckmut-with`, as above.
+- Constants that are not integers or text: decimals and dates.
 - `*` and `/`, `CASE` branches, `NOT`, casts, and functions that are not in the table above.
 - `CROSS JOIN` and tables with a comma between them, `UNION BY NAME`, and `ASOF JOIN ... USING`.
 - Nothing is added, such as a condition that is missing.

@@ -73,6 +73,14 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         " them out",
     )
     group.addoption(
+        "--duckmut-with",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="also make the changes of this kind, which is off by default, such as ranking;"
+        " can be given more than once",
+    )
+    group.addoption(
         "--duckmut-timeout",
         type=seconds,
         metavar="SECONDS",
@@ -104,8 +112,9 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
             if getattr(options, f"duckmut_{name}") not in (None, []):
                 raise pytest.UsageError(f"--duckmut-{name.replace('_', '-')} needs --duckmut")
     if not (options.duckmut or options.duckmut_record):
-        if out:
-            raise pytest.UsageError("--duckmut-json needs --duckmut or --duckmut-record")
+        for name, given in (("json", out), ("with", options.duckmut_with)):
+            if given:
+                raise pytest.UsageError(f"--duckmut-{name} needs --duckmut or --duckmut-record")
         return
     used = "--duckmut" if options.duckmut else "--duckmut-record"
     if out and not out.absolute().parent.is_dir():
@@ -117,7 +126,13 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
 
     if old := too_old():
         raise pytest.UsageError(f"{used} {old}")
+    from pytest_duckmut.mutate import NAMES, OFF_BY_DEFAULT
     from pytest_duckmut.record import Passing, Recorder
+
+    for name in options.duckmut_with:
+        if name not in NAMES:
+            known = ", ".join(OFF_BY_DEFAULT)
+            raise pytest.UsageError(f"--duckmut-with: no {name!r}; off by default are {known}")
 
     def temporary() -> Path | None:
         given = getattr(early_config, "workerinput", {}).get("duckmut")
@@ -126,7 +141,7 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
         factory = getattr(early_config, "_tmp_path_factory", None)
         return factory and factory._basetemp
 
-    recorder = Recorder(Passing(temporary))
+    recorder = Recorder(Passing(temporary), {*OFF_BY_DEFAULT} - {*options.duckmut_with})
     early_config.add_cleanup(recorder.stop)
     recorder.start()
     early_config.pluginmanager.register(Recording(recorder), "duckmut-recording")

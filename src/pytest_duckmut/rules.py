@@ -57,6 +57,10 @@ class Rules:
             return self.ties_cannot_show(path, old, new)
         if operator == "constant":
             return self.never_used(path)
+        if operator == "text":
+            return self.is_spare(path) or self.only_null_shows(path)
+        if operator == "column_swap":
+            return self.other_column_cannot_show(path, new)
         return False
 
     def nulls_cannot_show(self, path: Path_, old: dict) -> bool:
@@ -318,6 +322,77 @@ class Rules:
             for n in range(2, max(number, 2) + 2)
         }
         return len(answers) == 1
+
+    # --- another column or text ---------------------------------------------------------
+
+    def other_column_cannot_show(self, path: Path_, new: dict) -> bool:
+        """A column against another of the same type and the same table."""
+        if self.is_spare(path) or self.is_only_counted(path) or self.follows(path):
+            return True
+        # A join that pads a row makes both NULL.
+        found = self.resolver.resolve(path)
+        columns = self.resolver.columns(found.source)
+        other = new["column_names"][-1].lower()
+        return columns[found.column] and columns[other] and self.only_null_shows(path)
+
+    def is_spare(self, path: Path_) -> bool:
+        """Whether this is an argument of a COALESCE after one that is never NULL."""
+        if path[-2] != "children" or get(self.tree, path[:-2]).get("type") != "OPERATOR_COALESCE":
+            return False
+        return any(self.resolver.never_null((*path[:-1], i)) for i in range(path[-1]))
+
+    def only_null_shows(self, path: Path_) -> bool:
+        """Whether all that is asked of a value is if it is NULL: `count(x)`, `x IS NULL`.
+
+        Also through a COALESCE or the result of a CASE.
+        """
+        while True:
+            if path[-3:-2] == ("arguments",) and path[-1] == "expression":
+                call = get(self.tree, path[:-3])
+                return call["function_name"] == "count" and not call["distinct"]
+            if path[-1] == "then_expr":
+                path = path[:-3]
+            elif path[-1] == "else_expr":
+                path = path[:-1]
+            elif path[-2] == "children":
+                path = path[:-2]
+                kind = get(self.tree, path).get("type")
+                if kind != "OPERATOR_COALESCE":
+                    return kind in ("OPERATOR_IS_NULL", "OPERATOR_IS_NOT_NULL")
+            else:
+                return False
+
+    def is_only_counted(self, path: Path_) -> bool:
+        """Whether this is `x` in EXISTS (SELECT x FROM ...), which asks only for a row."""
+        if path[-2] != "select_list" or path[-4:-2] != ("subquery", "node"):
+            return False
+        select = get(self.tree, path[:-2])
+        clauses = ("group_expressions", "having", "qualify", "modifiers")
+        plain = select["aggregate_handling"] == "STANDARD_HANDLING"
+        kind = get(self.tree, path[:-4]).get("subquery_type")
+        return kind in ("EXISTS", "NOT_EXISTS") and plain and not any(select[c] for c in clauses)
+
+    def follows(self, path: Path_) -> bool:
+        """Whether a key's value follows from the keys beside it, as from an id.
+
+        Then another column of the same table makes the same groups, and leaves the same rows
+        in the same order.
+        """
+        if path[-2] in ("group_expressions", "partitions"):
+            count = len(get(self.tree, path[:-1]))
+            others = [(*path[:-1], i) for i in range(count) if i != path[-1]]
+        elif path[-3:-2] == ("orders",) and "partitions" in get(self.tree, path[:-3]):
+            window = get(self.tree, path[:-3])
+            if window["start_expr"] or window["end_expr"]:
+                return False
+            others = [(*path[:-3], "partitions", i) for i in range(len(window["partitions"]))]
+            others += [(*path[:-2], i, "expression") for i in range(path[-2])]
+        else:
+            return False
+        source = self.resolver.resolve(path).source
+        columns = [at for at in others if get(self.tree, at)["class"] == "COLUMN_REF"]
+        found = [self.resolver.resolve(at) for at in columns]
+        return self.has_key(source, {f.column for f in found if f.source == source})
 
     # --- constants ----------------------------------------------------------------------
 

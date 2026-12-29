@@ -12,7 +12,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from pytest_duckmut.mutate import mutants
+from pytest_duckmut.mutate import NAMES, OFF_BY_DEFAULT, mutants
 
 FAULTS = Path(__file__).parent / "faults"
 SAMPLES = 60
@@ -34,6 +34,17 @@ CAUGHT = {
 # These mutants give other rows where the faulty query is right: with a project to filter by,
 # and for a day without rows. So a test that does not see the fault can still kill them.
 ONLY_WHERE_WRONG = {"candela", "koality"}
+# What another column or another text brings back; both are off by default. Neither fault is
+# new: `status != 'cancelled'` is always true for a tenant, and in the few rows of `claude-sql`
+# no sentiment repeats. They catch none of the four that are missed. In `savage-labs` both
+# columns of the join are wrong, and a mutant changes one.
+SWAPS = {
+    "agentflow": [("column_swap", "status -> tenant_id")],
+    "claude-sql": [
+        ("column_swap", "prev_uuid -> curr_sentiment"),
+        ("column_swap", "curr_uuid -> curr_sentiment"),
+    ],
+}
 
 
 def rows(con, sql, parameters):
@@ -45,7 +56,7 @@ def rows(con, sql, parameters):
         return None
 
 
-def reproducing(tables, fixed, faulty):
+def reproducing(tables, fixed, faulty, off=OFF_BY_DEFAULT):
     """The mutants of `fixed` that are `faulty` where the two differ, and those that always are.
 
     One set of rows could agree by chance, so samples of the rows are tried too.
@@ -66,7 +77,7 @@ def reproducing(tables, fixed, faulty):
                 assert right is not None and wrong is not None
                 if always is None:
                     assert right != wrong
-                    where_wrong = always = mutants(con, fixed)
+                    where_wrong = always = mutants(con, fixed, off=off)
                 same = [m for m in where_wrong if rows(con, m.sql, parameters) == wrong]
                 always = [m for m in always if m in same]
                 if right != wrong:
@@ -88,10 +99,28 @@ def test_what_is_under_the_apache_licence_says_that_it_was_changed():
     assert "Version 2.0, January 2004" in licence and "END OF TERMS AND CONDITIONS" in licence
 
 
+def parts_of(name):
+    text = (FAULTS / f"{name}.sql").read_text(encoding="utf-8")
+    return re.split(r"^-- (?:tables|fixed|faulty)\n", text, flags=re.MULTILINE)[1:]
+
+
 @pytest.mark.parametrize("name", CAUGHT)
 def test_a_default_mutant_is_the_fault_or_it_is_a_known_miss(name):
-    text = (FAULTS / f"{name}.sql").read_text(encoding="utf-8")
-    _, *parts = re.split(r"^-- (?:tables|fixed|faulty)\n", text, flags=re.MULTILINE)
-    where_wrong, always = reproducing(*parts)
+    where_wrong, always = reproducing(*parts_of(name))
     assert where_wrong == CAUGHT[name]
     assert always == ([] if name in ONLY_WHERE_WRONG else CAUGHT[name])
+
+
+@pytest.mark.parametrize("name", CAUGHT)
+def test_what_another_column_or_text_does_for_the_fault(name):
+    off = {*NAMES} - {"column_swap", "text"}
+    where_wrong, always = reproducing(*parts_of(name), off=off)
+    assert where_wrong == always == SWAPS.get(name, [])
+
+
+def test_the_join_on_the_wrong_columns_is_only_half_imitated():
+    tables, fixed, _ = parts_of("savage-labs")
+    with duckdb.connect() as con:
+        con.execute(tables)
+        found = mutants(con, fixed, off={*NAMES} - {"column_swap"})
+    assert [m.change for m in found] == ["r.sleep_id -> r.id"]

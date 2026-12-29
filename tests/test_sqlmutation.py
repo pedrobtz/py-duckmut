@@ -24,9 +24,10 @@ ADOPTED = [
     (SELECTION, "SELECT * FROM t WHERE a >= 'x'"),
     (SELECTION, "SELECT * FROM t WHERE (1=1)"),
     (STAFF, "SELECT DISTINCT empname FROM staff WHERE empnum = 'E1'"),
+    (STAFF, "SELECT staff.empnum FROM staff WHERE empnum = 'E1'"),
 ]
 # Not in design §4, or not built yet: other comparisons for `>` than `>=` and `=`, a
-# condition that is never true, `IS NULL` put beside a column, one column for another.
+# condition that is never true, `IS NULL` put beside a column.
 LEFT_OUT = [
     (SELECTION, "SELECT * FROM t WHERE a <> 'x'"),
     (SELECTION, "SELECT * FROM t WHERE a < 'x'"),
@@ -36,7 +37,6 @@ LEFT_OUT = [
     (SELECTION, "SELECT * FROM t WHERE (t.a IS NULL OR NOT a > 'x')"),
     (SELECTION, "SELECT * FROM t WHERE (t.a IS NULL)"),
     (SELECTION, "SELECT * FROM t WHERE (t.a IS NOT NULL)"),
-    (STAFF, "SELECT staff.empnum FROM staff WHERE empnum = 'E1'"),
 ]
 
 

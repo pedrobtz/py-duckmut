@@ -9,8 +9,9 @@ The first release.
   with its line and the tests that read it, and gives a score. Your tests and SQL files stay as
   they are.
 - 19 kinds of change, such as another kind of join, `>` to `>=`, `sum` to `avg`, a dropped
-  condition or a window's `PARTITION BY` key, and an integer that is one more. Five kinds that
-  gave almost only noise are off. See
+  condition or a window's `PARTITION BY` key, and an integer that is one more. Seven more kinds are
+  off, because they gave almost only noise or are not measured yet: `--duckmut-with NAME` turns one
+  on. Two of them put another column or another text in place of the right one. See
   [what is changed and what is not](https://github.com/pedrobtz/py-duckmut/blob/main/docs/changes.md).
 - Changes that cannot matter are left out if the query, the constraints of its tables or
   DuckDB's query plan proves it, also for queries that read CSV or Parquet files.
