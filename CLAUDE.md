@@ -69,6 +69,9 @@ request with the label `full-ci`. macOS and Windows get one job each, for all Py
 - Don't add a mutant that an old operator makes in another form: `constant` gives one
   neighbour of a bound because `comparison` gives the other. If two make the same SQL,
   the first names it, so new operators go last in `OPERATORS`.
+- `tests/faults/` has ten faults that real projects fixed, and `tests/test_faults.py` which
+  mutant brings each back. A miss stays a miss until an operator catches it: don't exchange
+  a fault, or fit an operator to one.
 
 - `with_names_kept`: a changed column keeps its original name, or a test that
   looks up `sum(x)` by name would kill `avg(x)` without checking a value.

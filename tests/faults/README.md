@@ -38,6 +38,31 @@ These were rejected although they fix wrong rows:
 Whoever chose them knew the operators, so the choice was not blind. The rules above, and
 taking the first that meets them, are there to keep that from mattering.
 
+## What was found
+
+A fault counts as caught if a default mutant of the fixed query gives the faulty query's rows
+wherever the two queries differ, on the tables and on samples of their rows. Six are caught
+and four are missed. None was exchanged after that was known.
+
+| Fault | Mutant |
+| --- | --- |
+| agentflow: a condition is missing | `filter_drop`: drop condition 1 of 2 |
+| candela: "or no project is given" is missing | `logic`: `OR -> AND`, only where wrong |
+| claude-sql: not only the last of each group | `comparison`: `= -> >=` in `row_number() = 1` |
+| koality: rows with a value are counted, not all rows | `comparison`: `> -> =`, only where wrong |
+| linkml-map-rs: a lookup is not made unique | `comparison`: `= -> >=` in `row_number() = 1` |
+| nba-monte-carlo: a rank too many | `constant`: `7 -> 6` |
+| agentsview: a condition too many | missed |
+| birdcurve-dashboard: the last day ends at its midnight | missed |
+| msgvault: a join repeats rows | missed |
+| savage-labs: a join on another column | missed |
+
+"Only where wrong" is a weak catch. There the mutant gives other rows than the faulty query
+where that one is right: with a project to filter by, and for a day without rows. A test of
+just those cases kills the mutant and does not see the fault. The other four mutants are the
+fault itself, on every sample. The second value of the parameter in `candela.sql` was added
+after the mutants were made, to show this.
+
 ## Changes to the queries
 
 The queries are cut down to the part with the fault. Columns that do not matter are gone,

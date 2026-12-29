@@ -1,0 +1,88 @@
+"""Ten faults that real projects fixed: does a default mutant bring each one back?
+
+`faults/README.md` says how they were chosen, before any of their mutants was made.
+"""
+
+import json
+import random
+import re
+from collections import Counter
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from pytest_duckmut.mutate import mutants
+
+FAULTS = Path(__file__).parent / "faults"
+SAMPLES = 60
+
+# The mutants that give the faulty query's rows wherever it differs from the fixed one. An
+# empty list is a miss, and stays here as one.
+CAUGHT = {
+    "agentflow": [("filter_drop", "drop condition 1 of 2")],
+    "agentsview": [],
+    "birdcurve-dashboard": [],
+    "candela": [("logic", "OR -> AND")],
+    "claude-sql": [("comparison", "= -> >=")],
+    "koality": [("comparison", "> -> =")],
+    "linkml-map-rs": [("comparison", "= -> >=")],
+    "msgvault": [],
+    "nba-monte-carlo": [("constant", "7 -> 6")],
+    "savage-labs": [],
+}
+# These mutants give other rows where the faulty query is right: with a project to filter by,
+# and for a day without rows. So a test that does not see the fault can still kill them.
+ONLY_WHERE_WRONG = {"candela", "koality"}
+
+
+def rows(con, sql, parameters):
+    """The rows in no order, or None if there is an error."""
+    used = {name: value for name, value in parameters.items() if f"${name}" in sql}
+    try:
+        return Counter(map(repr, con.execute(sql, used).fetchall()))
+    except duckdb.Error:
+        return None
+
+
+def reproducing(tables, fixed, faulty):
+    """The mutants of `fixed` that are `faulty` where the two differ, and those that always are.
+
+    One set of rows could agree by chance, so samples of the rows are tried too.
+    """
+    given = re.match(r"-- parameters: (.*)", tables)
+    chance = random.Random(0)
+    where_wrong = always = None
+    for sample in range(SAMPLES):
+        with duckdb.connect(config={"threads": 1}) as con:
+            con.execute(tables)
+            names = con.execute("SELECT table_name FROM duckdb_tables()").fetchall()
+            for (table,) in names if sample else ():  # the first sample has all rows
+                for (row,) in con.execute(f"SELECT rowid FROM {table}").fetchall():
+                    if chance.random() < 0.3:
+                        con.execute(f"DELETE FROM {table} WHERE rowid = {row}")
+            for parameters in json.loads(given[1]) if given else [{}]:
+                right, wrong = rows(con, fixed, parameters), rows(con, faulty, parameters)
+                assert right is not None and wrong is not None
+                if always is None:
+                    assert right != wrong
+                    where_wrong = always = mutants(con, fixed)
+                same = [m for m in where_wrong if rows(con, m.sql, parameters) == wrong]
+                always = [m for m in always if m in same]
+                if right != wrong:
+                    where_wrong = same
+    return [[(m.operator, m.change) for m in found] for found in (where_wrong, always)]
+
+
+def test_every_fault_has_an_expected_result():
+    assert {path.stem for path in FAULTS.glob("*.sql")} == set(CAUGHT)
+    assert len(CAUGHT) == 10
+
+
+@pytest.mark.parametrize("name", CAUGHT)
+def test_a_default_mutant_is_the_fault_or_it_is_a_known_miss(name):
+    text = (FAULTS / f"{name}.sql").read_text(encoding="utf-8")
+    _, *parts = re.split(r"^-- (?:tables|fixed|faulty)\n", text, flags=re.MULTILINE)
+    where_wrong, always = reproducing(*parts)
+    assert where_wrong == CAUGHT[name]
+    assert always == ([] if name in ONLY_WHERE_WRONG else CAUGHT[name])

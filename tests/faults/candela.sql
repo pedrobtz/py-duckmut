@@ -4,7 +4,7 @@
 -- Without a project to filter by, the list had no traces, not those of every project.
 
 -- tables
--- parameters: {"project": ""}
+-- parameters: [{"project": ""}, {"project": "api"}]
 CREATE TABLE spans (
     span_id VARCHAR NOT NULL, trace_id VARCHAR NOT NULL, start_time TIMESTAMP NOT NULL,
     project_id VARCHAR DEFAULT ''
