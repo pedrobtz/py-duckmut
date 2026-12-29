@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import sys
 import sysconfig
+from functools import cache
 from importlib.util import find_spec
 from pathlib import Path
 from types import FrameType
@@ -19,10 +20,17 @@ STARTS = {  # another program, which can read what it wants
     "os.forkpty", "os.startfile", "pty.spawn", "_winapi.CreateProcess",
 }  # fmt: skip
 PROCESSES = ("popen_spawn_posix", "popen_forkserver")  # of multiprocessing, which tells of none
-STDLIB = tuple({sysconfig.get_path(name) + os.sep for name in ("stdlib", "platstdlib")})
+
+
+def folder(path: str) -> str:
+    """Homebrew's Python has links to its library, so its files have two names."""
+    return os.path.realpath(path) + os.sep
+
+
+STDLIB = tuple({folder(sysconfig.get_path(name)) for name in ("stdlib", "platstdlib")})
 INSTALLED = tuple(f"{os.sep}{name}{os.sep}" for name in ("site-packages", "dist-packages"))
 TOOLS = tuple(
-    str(Path(spec.origin).parent) + os.sep
+    folder(str(Path(spec.origin).parent))
     for spec in map(find_spec, ("_pytest", "pluggy", "pytest_duckmut", "xdist", "execnet"))
     if spec and spec.origin
 )
@@ -89,13 +97,22 @@ def vars_file(module: object) -> str | None:
     return file if isinstance(file, str) else None
 
 
+@cache
+def whose(file: str) -> str:
+    """Of the file of some code: whether a tool, a library or the project has it."""
+    if file.startswith("<frozen importlib._bootstrap"):
+        return "tool"  # an import
+    if file.startswith("<frozen"):
+        return "library"
+    real = os.path.realpath(file)
+    if real.startswith(TOOLS):
+        return "tool"
+    library = real.startswith(STDLIB) or any(name in f"{file}\n{real}" for name in INSTALLED)
+    return "library" if library else "project"
+
+
 def by_the_project(frame: FrameType | None) -> bool:
     """Whether the project's code does this, and not pytest or an import."""
-    while frame:
-        file = frame.f_code.co_filename
-        if file.startswith(("<frozen importlib._bootstrap", *TOOLS)):
-            return False
-        if not (file.startswith(("<frozen", *STDLIB)) or any(name in file for name in INSTALLED)):
-            return True
+    while frame and (found := whose(frame.f_code.co_filename)) == "library":
         frame = frame.f_back
-    return False
+    return bool(frame) and found == "project"

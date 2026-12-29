@@ -11,8 +11,8 @@ from types import SimpleNamespace
 import duckdb
 import pytest
 
-from pytest_duckmut.opened import Opened
-from pytest_duckmut.since import Origins, Since
+from pytest_duckmut.opened import Opened, whose
+from pytest_duckmut.since import Origins, Since, source_of
 from tests.test_mutate import CONFTEST, JUDGE, Found
 
 pytest_plugins = ["pytester"]
@@ -452,8 +452,8 @@ def test_made(con):
         ("", "more.toml", True),  # settings, which other programs read
         ("", "requirements-dev.txt", True),
         ("", "runner.py", True),
-        ("json.loads(Path('data/q.json').read_text())", "data/q.json", True),
-        ("open(b'data/q.json').close()", "data/q.json", True),
+        ("json.loads(Path('data', 'q' + '.json').read_text())", "data/q.json", True),
+        ("open(b'data/q' + b'.json').close()", "data/q.json", True),
         ("open('docs/notes.md').close()", "docs/notes.md", True),
         ("sorted(Path('data').iterdir())", "data/new.csv", True),
         ("sorted(Path('data').iterdir())", "docs/new.csv", False),
@@ -489,7 +489,7 @@ def test_a_deleted_file_may_have_mattered(project):
 
 
 def test_what_workers_opened_counts(project):
-    project.write("tests/test_made.py", MADE.format("open('data/q.json').close()"))
+    project.write("tests/test_made.py", MADE.format("open('data/q' + '.json').close()"))
     project.write("data/q.json", "{}")
     project.commit()
     project.passed = 6
@@ -582,6 +582,58 @@ def test_what_is_opened_is_noted(tmp_path, monkeypatch):
     assert {str(here / "a.txt"), str(here / "gone.txt"), str(here)} <= opened.paths
     assert not {str(here / "before.txt"), str(here / "after.txt")} & opened.paths
     assert __file__ in opened.before
+
+
+def test_processes_of_multiprocessing_are_not_seen(monkeypatch):
+    opened = Opened()
+    opened.start()
+    monkeypatch.setitem(sys.modules, "multiprocessing.popen_forkserver", SimpleNamespace())
+    opened.stop()
+    assert opened.unclear
+
+
+def test_whose_code_it_is(tmp_path):
+    """Homebrew's Python has links to its library: the CI for macOS tests that."""
+    assert whose(threading.__file__) == whose("<frozen os>") == "library"
+    assert whose(duckdb.__file__) == "library"
+    assert whose(pytest.File.__init__.__code__.co_filename) == "tool"
+    assert whose("<frozen importlib._bootstrap_external>") == "tool"
+    assert whose(__file__) == whose(str(tmp_path / "a.py")) == "project"
+
+
+def test_the_source_of_a_compiled_file():
+    folder = os.path.join("a", "b")
+    for name in ("c.cpython-314.pyc", "c.cpython-311-pytest-8.0.pyc"):
+        path = os.path.join(folder, "__pycache__", name)
+        assert source_of(path) == os.path.join(folder, "c.py")
+    assert source_of(os.path.join(folder, "c.txt")) == os.path.join(folder, "c.txt")
+
+
+def test_what_may_have_been_used(tmp_path):
+    """A file next to an installed copy, a file that only a worker which died can have used, and
+    the text of an f-string with no words of its own."""
+    git(tmp_path, "init")
+    git(tmp_path, "commit", "--allow-empty", "-m", "x")
+    (tmp_path / "src/pkg").mkdir(parents=True)
+    (tmp_path / "src/pkg/q.yml").touch()
+    (tmp_path / "f.py").write_text(
+        'def f(t):\n    return f"SELECT count(*) FROM {t}"\n\nT = "sales"\n'
+    )
+    since, origins = Since("HEAD", tmp_path, [], []), Origins()
+    assert since.used(origins.opened, "") == []
+    installed = os.path.join(os.sep, "env", "site-packages", "pkg", "q.yml")
+    origins.opened.paths = {installed}
+    assert since.used(origins.opened, "") == ["src/pkg/q.yml"]
+    recorder = SimpleNamespace(origins=origins, creating={}, lost=[])
+    since.judge_these(recorder, [])
+    assert not origins.opened.unclear
+    text = "SELECT count(*) FROM sales"
+    since.used_texts = []
+    assert since.made_in(text, [["f.py"]]) == {"f.py"}
+    assert since.made_in(text, [["f.py"], ["other.py"]]) == set()
+    recorder.lost = ["test_it"]
+    since.judge_these(recorder, [])
+    assert origins.opened.unclear
 
 
 def test_a_module_that_was_there_before_puts_all_in_doubt(tmp_path):
