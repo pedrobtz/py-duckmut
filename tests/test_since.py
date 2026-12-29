@@ -10,7 +10,7 @@ import duckdb
 import pytest
 
 from pytest_duckmut.since import Origins, Since
-from tests.test_mutate import CONFTEST, Found
+from tests.test_mutate import CONFTEST, JUDGE, Found
 
 pytest_plugins = ["pytester"]
 
@@ -99,13 +99,13 @@ class Project:
         git(self.folder, "add", ".")
         git(self.folder, "commit", "-m", "x")
 
-    def run(self, *options, ref="main"):
+    def run(self, *options, ref="main", judge=JUDGE):
         out = self.folder / "out.json"
         workers = any(option.startswith("-n") for option in options)
         run = self.pytester.runpytest_subprocess if workers else self.pytester.runpytest_inprocess
         given = [f"--duckmut-since={ref}", "-ppytester", *options]
         os.chdir(self.folder)
-        result = run("--duckmut", "--duckmut-json", str(out), f"--rootdir={self.folder}", *given)
+        result = run(*judge, "--duckmut-json", str(out), f"--rootdir={self.folder}", *given)
         result.assert_outcomes(passed=self.passed)
         return Found(result, out)
 
@@ -331,6 +331,28 @@ def test_a_moved_file_and_one_in_another_case(project):
     assert project.judged(ref="moved") == {ONE}
 
 
+@pytest.mark.parametrize("workers", [(), ("-n2",)])
+def test_queries_written_in_tests_are_left_out_first(project, workers):
+    project.touch("tests/deep/test_deep.py")
+    options = ("--duckmut-fail-under=80", *workers)
+    found = project.run(*options, judge=["--duckmut"])
+    assert judged(found) == set() and found.result.ret == 0
+    assert "no query or view that the tests read has changed since\nmain." in found.text
+    assert "Queries left out because they are written in the tests: 1 (" in found.text
+    project.touch("app.py")
+    found = project.run(*options, judge=["--duckmut"])
+    assert judged(found) == {APP}
+    assert "Only what changed since main was judged: 1 of 4 queries and views" in found.text
+
+
+def test_a_change_of_queries_in_tests_alone_is_no_pass(project):
+    for name in ("test_sql.py", "test_app.py", "test_texts.py", "test_view.py"):
+        project.write(f"tests/{name}", "def test_nothing(): pass\n")
+    found = project.run("--duckmut-fail-under=80", judge=["--duckmut"])
+    assert "each query that duckmut can change here is written in the\ntests." in found.text
+    assert found.result.ret == pytest.ExitCode.TESTS_FAILED
+
+
 # --- errors -----------------------------------------------------------------------------
 
 
@@ -404,7 +426,7 @@ def test_the_stack_is_only_noted_when_asked_for(pytester, monkeypatch):
     noted = []
     monkeypatch.setattr(Origins, "note", lambda self, texts: noted.append(texts))
     pytester.makepyfile('import duckdb\n\ndef test_it():\n    duckdb.sql("SELECT 1")')
-    pytester.runpytest_inprocess("--duckmut").assert_outcomes(passed=1)
+    pytester.runpytest_inprocess(*JUDGE).assert_outcomes(passed=1)
     assert not noted
 
 
@@ -448,6 +470,6 @@ def test_results_are_the_same_with_the_stack_noted(pytester):
     pytester.makepyfile(test)
     git(pytester.path, "init")
     git(pytester.path, "commit", "--allow-empty", "-m", "x")
-    result = pytester.runpytest_inprocess("--duckmut", "--duckmut-since=HEAD")
+    result = pytester.runpytest_inprocess(*JUDGE, "--duckmut-since=HEAD")
     result.assert_outcomes(passed=1)
     assert duckdb.sql("SELECT 1").fetchall() == [(1,)]

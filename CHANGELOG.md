@@ -19,6 +19,9 @@ The first release.
   DuckDB's query plan proves it, also for queries that read CSV or Parquet files.
 - `--duckmut-only` judges one view, query or change. `--duckmut-timeout` limits a query that a
   change makes slow. `--duckmut-fail-under` fails the run if the score is too low.
+- Queries that are written only in the tests, such as one that checks a view, are left out and
+  counted, so that the score is about the SQL of your project. `--duckmut-test-queries` judges
+  them too.
 - `--duckmut-accept` adds survivors that no test can notice to `duckmut-accepted.json`. Later runs
   leave them out, and say which entries are out of date.
 - `--duckmut-since origin/main` judges only the queries and views that a pull request changed.

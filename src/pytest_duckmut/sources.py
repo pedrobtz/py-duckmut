@@ -10,7 +10,8 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
+from contextlib import suppress
 from fnmatch import fnmatch
 from functools import cached_property
 from itertools import pairwise
@@ -37,15 +38,15 @@ class Written(NamedTuple):
 
 
 class Files:
-    """The .sql files under a directory, or those with another suffix."""
+    """The .sql files under a directory, or those with other suffixes."""
 
-    def __init__(self, root: Path, skip: Collection[str], suffix: str = ".sql") -> None:
+    def __init__(
+        self, root: Path, skip: Collection[str], suffix: str | tuple[str, ...] = ".sql"
+    ) -> None:
         self.root, self.skip = root, skip  # patterns for directories, as pytest has them
         self.suffix = suffix
 
-    @cached_property
-    def texts(self) -> dict[str, str]:
-        found = {}
+    def paths(self) -> Iterator[Path]:
         for folder, inside, names in os.walk(self.root):
             inside[:] = [
                 name
@@ -53,13 +54,14 @@ class Files:
                 if not any(fnmatch(name, pattern) for pattern in self.skip)
                 and not Path(folder, name, "pyvenv.cfg").exists()
             ]
-            for path in (
-                Path(folder, name) for name in names if name.lower().endswith(self.suffix)
-            ):
-                try:
-                    found[path.relative_to(self.root).as_posix()] = path.read_text("utf-8")
-                except (OSError, UnicodeDecodeError):
-                    continue
+            yield from (Path(folder, name) for name in names if name.lower().endswith(self.suffix))
+
+    @cached_property
+    def texts(self) -> dict[str, str]:
+        found = {}
+        for path in self.paths():
+            with suppress(OSError, UnicodeDecodeError):
+                found[path.relative_to(self.root).as_posix()] = path.read_text("utf-8")
         return found
 
     def find(self, statement: str) -> tuple[str, int] | None:

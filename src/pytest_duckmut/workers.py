@@ -51,6 +51,7 @@ class Recording(NamedTuple):
     not_mutated: Counter[tuple[str, str]]
     catalogs: dict[str, Catalog]
     origins: Origins | None
+    test_files: set[str]
 
     @classmethod
     def of(cls, recorder: Recorder) -> Recording:
@@ -87,6 +88,7 @@ def join(recorder: Recorder, recordings: Iterable[Recording]) -> None:
             recorder.seen[replace(one, catalog=one.catalog and same[id(one.catalog)])] = None
         recorder.ran |= each.ran
         recorder.creating |= each.creating
+        recorder.test_files |= each.test_files
         recorder.not_mutated.update(each.not_mutated)
         if recorder.origins:
             recorder.origins.add(each.origins)

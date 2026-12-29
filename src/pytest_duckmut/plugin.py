@@ -68,6 +68,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         " with REF, such as origin/main",
     )
     group.addoption(
+        "--duckmut-test-queries",
+        action="store_true",
+        default=None,
+        help="also judge the queries that are written only in the tests, such as one that a test"
+        " uses to check a view",
+    )
+    group.addoption(
         "--duckmut-accept",
         action="store_true",
         default=None,
@@ -110,7 +117,7 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
     if options.duckmut and options.duckmut_record:
         raise pytest.UsageError("--duckmut and --duckmut-record do not go together")
     if not options.duckmut:
-        for name in ("only", "since", "accept", "timeout", "fail_under"):
+        for name in ("only", "since", "test_queries", "accept", "timeout", "fail_under"):
             if getattr(options, f"duckmut_{name}") not in (None, []):
                 raise pytest.UsageError(f"--duckmut-{name.replace('_', '-')} needs --duckmut")
     if not (options.duckmut or options.duckmut_record):
@@ -223,8 +230,18 @@ class Recording:
         )
         option = config.option
         less = partial or config.getoption("lf", False) or option.ignore or option.ignore_glob
-        only = option.duckmut_only
-        return choose(self.recorder, only, self.since, self.accepted, everything and not less)
+        return choose(
+            self.recorder,
+            option.duckmut_only,
+            self.since,
+            self.accepted,
+            whole=everything and not less,
+            test_queries=bool(option.duckmut_test_queries),
+        )
+
+    def pytest_itemcollected(self, item: pytest.Item) -> None:
+        if isinstance(item, pytest.Function):  # and not a doctest, which can be in any file
+            self.recorder.test_files.add(str(item.path))
 
     def pytest_deselected(self) -> None:
         self.partial = True
@@ -345,6 +362,7 @@ class Recording:
         if self.recorder.listing:
             return
         from pytest_duckmut.sources import Files, locate
+        from pytest_duckmut.texts import find_those_of_tests
 
         items = getattr(session, "items", [])
         self.recorder.settle(
@@ -354,6 +372,8 @@ class Recording:
         locate(
             self.recorder, Files(session.config.rootpath, session.config.getini("norecursedirs"))
         )
+
+        find_those_of_tests(self.recorder, session.config.rootpath)
 
     @pytest.hookimpl(tryfirst=True)
     def pytest_sessionfinish(self, session: pytest.Session) -> None:
