@@ -305,6 +305,14 @@ def test_what_is_not_known_to_be_of_the_tests_is_judged(written, test):
     assert not written(test)
 
 
+def test_an_f_string_with_little_text_of_its_own_is_no_proof(written):
+    """Also if each gap has a plain value: a query of the project fits it as well."""
+    query = "SELECT DISTINCT day FROM mart"
+    assert not written('run(f"SELECT DISTINCT {column} FROM {view}")', text=query)
+    assert not written('run(f"SELECT DISTINCT {column} FROM mart")', text=query)
+    assert written('run(f"SELECT DISTINCT day FROM mart{rest}")', text=query)
+
+
 OTHERS = {
     "app.py": LITERAL_Q,
     "test_not_collected.py": LITERAL_Q,
@@ -334,7 +342,7 @@ def test_what_another_file_has_too_is_judged(written, name):
 
 def test_files_that_have_nothing_to_do_with_it(written):
     others = {
-        "app.py": f'print(f"{{x}}: {{y}}")\nrun("{Q} LIMIT 1")\nrun(f"SELECT m FROM {{x}} WHERE 1")',
+        "app.py": f'print(f"{{x}} {{y}}")\nrun("{Q} LIMIT 1")\nrun(f"SELECT m FROM {{x}} WHERE 1")',
         "log.py": 'log(f"Could not select {x} from {y}")\nlog(f"{count} rows from {path}")',
         "conftest.py": LITERAL_Q,
         "broken.py": "def (: SELECT",
