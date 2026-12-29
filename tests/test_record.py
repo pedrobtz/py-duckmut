@@ -680,11 +680,11 @@ def test_a_failure_to_record_does_not_reach_the_test(pytester, monkeypatch):
 
 @needs_2
 def test_the_mutants_are_those_of_the_query_and_its_schema(record):
-    declared = CONFTEST.replace("x INTEGER", "x INTEGER NOT NULL")
-    query = "SELECT y FROM t WHERE x <> 1"
+    declared = CONFTEST.replace("x INTEGER", "x INTEGER PRIMARY KEY")
+    query = "SELECT sum(y) OVER (PARTITION BY x, y) AS s FROM t ORDER BY s"
     suite = f"""
         def test_it(con):
-            assert con.execute("{query}").fetchall() == [(20,), (30,)]
+            assert con.execute("{query}").fetchall() == [(10,), (20,), (30,)]
     """
     names = []
     for conftest in (CONFTEST, declared):
@@ -693,7 +693,7 @@ def test_the_mutants_are_those_of_the_query_and_its_schema(record):
         with duckdb.connect() as con:
             con.execute(conftest.split('execute("')[1].split('")')[0])
             assert names[-1] == [m.name for m in mutants(con, query)]
-    assert len(names[0]) == len(names[1]) + 1  # NOT NULL rules one out
+    assert len(names[0]) == len(names[1]) + 1  # the key rules one out
 
 
 @needs_2

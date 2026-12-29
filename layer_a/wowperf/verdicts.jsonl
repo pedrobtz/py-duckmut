@@ -1,0 +1,240 @@
+{"mutant": "25588459a6ca", "operator": "filter_drop", "change": "drop condition 2 of 2", "verdict": "killed"}
+{"mutant": "3f84a37340ed", "operator": "logic", "change": "OR -> AND", "verdict": "killed"}
+{"mutant": "1648054aaca6", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "9af19dc73359", "operator": "filter_drop", "change": "drop condition 1 of 3", "verdict": "survived"}
+{"mutant": "3c35f69a2583", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "3ae31d4131ae", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "680765825d4d", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "f9a6b348f28d", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "killed"}
+{"mutant": "5cae6ad1b08c", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "f3f66295a4b8", "operator": "partition_drop", "change": "drop PARTITION BY key 2", "verdict": "killed"}
+{"mutant": "f8761d98e345", "operator": "join_type", "change": "INNER JOIN -> LEFT JOIN", "verdict": "survived"}
+{"mutant": "a7415213844d", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "ce616005b969", "operator": "join_type", "change": "INNER JOIN -> LEFT JOIN", "verdict": "survived"}
+{"mutant": "b7380538cc92", "operator": "order_drop", "change": "drop ORDER BY key 2", "verdict": "survived"}
+{"mutant": "b090abfacbf9", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "48362f989edf", "operator": "comparison", "change": "<= -> <", "verdict": "killed"}
+{"mutant": "204a320f100a", "operator": "join_type", "change": "LEFT JOIN -> INNER JOIN", "verdict": "killed"}
+{"mutant": "8b264b94a1ac", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "43d622ae0b24", "operator": "logic", "change": "AND -> OR", "verdict": "survived"}
+{"mutant": "7c111fe93d5f", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "e66f489de9c2", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "f7447c1c9dcd", "operator": "logic", "change": "OR -> AND", "verdict": "killed"}
+{"mutant": "611afa3a06e3", "operator": "filter_drop", "change": "drop condition 5 of 5", "verdict": "killed"}
+{"mutant": "eae60dc69fe5", "operator": "asof_reverse", "change": "ASOF >= -> <=", "verdict": "killed"}
+{"mutant": "428f127eceaa", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "f8f889ab0196", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "5608d3f00ec2", "operator": "filter_drop", "change": "drop condition 2 of 3", "verdict": "killed"}
+{"mutant": "c7f1bc4500be", "operator": "join_type", "change": "INNER JOIN -> RIGHT JOIN", "verdict": "survived"}
+{"mutant": "c31081c33a18", "operator": "join_type", "change": "INNER JOIN -> LEFT JOIN", "verdict": "survived"}
+{"mutant": "70d77aa9763d", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "3aa250539a28", "operator": "filter_drop", "change": "drop condition 2 of 4", "verdict": "survived"}
+{"mutant": "31f5d011b5f2", "operator": "logic", "change": "AND -> OR", "verdict": "survived"}
+{"mutant": "f7d4722230a0", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "4830e716a0ec", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "killed"}
+{"mutant": "18b56e3ae835", "operator": "aggregate", "change": "avg() -> sum()", "verdict": "killed"}
+{"mutant": "b4ad48c4b686", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "013c5b0709e7", "operator": "logic", "change": "OR -> AND", "verdict": "killed"}
+{"mutant": "d9b89c8d962d", "operator": "comparison", "change": "< -> =", "verdict": "killed"}
+{"mutant": "7366020dc238", "operator": "arithmetic", "change": "- -> +", "verdict": "survived"}
+{"mutant": "cd32e93be381", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "86a068e36b68", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "bec731d63cea", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "b901c627f0a4", "operator": "logic", "change": "AND -> OR", "verdict": "survived"}
+{"mutant": "0720915a0ca4", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "e44469530ade", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "798796858b11", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "189cc343aa9d", "operator": "filter_drop", "change": "drop condition 2 of 2", "verdict": "killed"}
+{"mutant": "2c5f4bb1e888", "operator": "join_type", "change": "LEFT JOIN -> INNER JOIN", "verdict": "killed"}
+{"mutant": "c20a3a071732", "operator": "filter_drop", "change": "drop condition 2 of 2", "verdict": "survived"}
+{"mutant": "f56ddeec5986", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "6156b7dbe99f", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "febd2237ab6c", "operator": "null_as_value", "change": "<> -> IS DISTINCT FROM", "verdict": "survived"}
+{"mutant": "6f6061423067", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "d2b78fe4675c", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "7bc3d782a3c2", "operator": "filter_drop", "change": "drop condition 4 of 4", "verdict": "survived"}
+{"mutant": "a5f71e8d1d17", "operator": "filter_drop", "change": "drop condition 3 of 3", "verdict": "survived"}
+{"mutant": "4b3b1f6dad22", "operator": "join_type", "change": "LEFT JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "2d57ec64233d", "operator": "join_type", "change": "INNER JOIN -> RIGHT JOIN", "verdict": "survived"}
+{"mutant": "09209102c13d", "operator": "aggregate", "change": "min() -> max()", "verdict": "survived"}
+{"mutant": "9e1eacfb5e72", "operator": "lag_lead", "change": "lag() -> lead()", "verdict": "killed"}
+{"mutant": "b5c3fb067f10", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "3212706dfbfb", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "314c229bfabb", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "6a4f45f48221", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "5aa63a6dee2d", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "7917ed43f427", "operator": "filter_drop", "change": "drop condition 1 of 2", "verdict": "survived"}
+{"mutant": "7069248e9b96", "operator": "logic", "change": "AND -> OR", "verdict": "survived"}
+{"mutant": "975774dee865", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "9e19b0cea708", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "83b33453cfd9", "operator": "arithmetic", "change": "- -> +", "verdict": "killed"}
+{"mutant": "f9a48f3d1be9", "operator": "between", "change": "BETWEEN excludes its lower bound", "verdict": "killed"}
+{"mutant": "6a6b40e1eaa1", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "4828a6a742c5", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "3e8beb920358", "operator": "comparison", "change": "= -> >=", "verdict": "killed"}
+{"mutant": "374067d94f20", "operator": "arithmetic", "change": "+ -> -", "verdict": "killed"}
+{"mutant": "c0280bea6df1", "operator": "filter_drop", "change": "drop WHERE", "verdict": "killed"}
+{"mutant": "7981400f45b5", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "7e8e00166b1f", "operator": "coalesce_drop", "change": "COALESCE(x, ...) -> x", "verdict": "killed"}
+{"mutant": "9895e86549a2", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "034828c7c791", "operator": "asof_reverse", "change": "ASOF >= -> <=", "verdict": "killed"}
+{"mutant": "827e664e6932", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "f9d2261b1590", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "8c55fdab0235", "operator": "logic", "change": "AND -> OR", "verdict": "survived"}
+{"mutant": "91a493afe997", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "b17fb7a745dd", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "3b60207fcbee", "operator": "constant", "change": "0 -> 1", "verdict": "survived"}
+{"mutant": "2a9c44b90ecf", "operator": "join_type", "change": "INNER JOIN -> RIGHT JOIN", "verdict": "killed"}
+{"mutant": "bf7280316e2b", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "3cdbf3ea7674", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "72628ba905f3", "operator": "comparison", "change": "<= -> <", "verdict": "killed"}
+{"mutant": "9db0ceebd75b", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "1e0db94f2bea", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "f25a3766642e", "operator": "coalesce_drop", "change": "COALESCE(x, ...) -> x", "verdict": "killed"}
+{"mutant": "60388c4c8a89", "operator": "filter_drop", "change": "drop WHERE", "verdict": "survived"}
+{"mutant": "631dc62c125f", "operator": "join_type", "change": "INNER JOIN -> RIGHT JOIN", "verdict": "survived"}
+{"mutant": "b4b262538e8b", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "ded00411b60b", "operator": "arithmetic", "change": "- -> +", "verdict": "killed"}
+{"mutant": "88a324d8038e", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "2ac1644731dd", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "a91773d540d6", "operator": "filter_drop", "change": "drop condition 3 of 3", "verdict": "killed"}
+{"mutant": "c32f40c8cb5d", "operator": "arithmetic", "change": "- -> +", "verdict": "killed"}
+{"mutant": "38eaadce0ba3", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "a82ae4417b64", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "14f56623ec80", "operator": "filter_drop", "change": "drop condition 3 of 3", "verdict": "killed"}
+{"mutant": "9fbdf29c0e3a", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "b6f675137e5a", "operator": "comparison", "change": ">= -> =", "verdict": "invalid"}
+{"mutant": "9fd1603691f6", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "85ffdb97d706", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "13f6a5a6ebd6", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "3fadf5842bb8", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "eaab34eafc32", "operator": "join_type", "change": "LEFT JOIN -> INNER JOIN", "verdict": "killed"}
+{"mutant": "035ffab255a2", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "932e557b26ef", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "d6c2e83d2c8b", "operator": "filter_drop", "change": "drop FILTER", "verdict": "killed"}
+{"mutant": "847aa843fba3", "operator": "constant", "change": "1000 -> 1001", "verdict": "killed"}
+{"mutant": "d3ef27a8b193", "operator": "join_type", "change": "INNER JOIN -> LEFT JOIN", "verdict": "killed"}
+{"mutant": "01c983da7611", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "5ccad86bff09", "operator": "logic", "change": "OR -> AND", "verdict": "killed"}
+{"mutant": "f41d731b920e", "operator": "filter_drop", "change": "drop condition 2 of 2", "verdict": "killed"}
+{"mutant": "75228f3a5996", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "5dbfbdbca888", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "d31ef12a36b0", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "killed"}
+{"mutant": "3493bf912ff5", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "b46e015b9405", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "8b36b81042f5", "operator": "join_type", "change": "INNER JOIN -> RIGHT JOIN", "verdict": "survived"}
+{"mutant": "a1503ce7d8f2", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "0b60a5e1af3f", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "166fec55a019", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "1193c2e3d3c6", "operator": "order_drop", "change": "drop ORDER BY key 2", "verdict": "survived"}
+{"mutant": "b680b22c4e8a", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "f72be5c67993", "operator": "join_type", "change": "LEFT JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "edc5498adc6c", "operator": "comparison", "change": "= -> >=", "verdict": "killed"}
+{"mutant": "afbe8dff60ff", "operator": "filter_drop", "change": "drop condition 2 of 2", "verdict": "survived"}
+{"mutant": "965b0be825ca", "operator": "join_type", "change": "LEFT JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "bc01e5c8f4e7", "operator": "asof_reverse", "change": "ASOF >= -> <=", "verdict": "survived"}
+{"mutant": "fc61b9bb6702", "operator": "comparison", "change": "= -> >=", "verdict": "killed"}
+{"mutant": "258d64ccd4de", "operator": "filter_drop", "change": "drop condition 1 of 3", "verdict": "killed"}
+{"mutant": "776f506526b4", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "21f3365bf460", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "fcafeaa4b968", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "bd759ba1770a", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "bd6f131193df", "operator": "comparison", "change": "= -> >=", "verdict": "invalid"}
+{"mutant": "ded3de247797", "operator": "filter_drop", "change": "drop condition 4 of 4", "verdict": "killed"}
+{"mutant": "b965dc88dab6", "operator": "filter_drop", "change": "drop condition 2 of 5", "verdict": "survived"}
+{"mutant": "0fc0d742d8a1", "operator": "order_drop", "change": "drop ORDER BY key 5", "verdict": "survived"}
+{"mutant": "cb82df1f3033", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "fd9bf506276d", "operator": "filter_drop", "change": "drop condition 1 of 4", "verdict": "survived"}
+{"mutant": "e2611395ef41", "operator": "join_type", "change": "INNER JOIN -> LEFT JOIN", "verdict": "survived"}
+{"mutant": "f3e466c18dca", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "46a7b95009ad", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "daa8f2fe886f", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "4c79c663deca", "operator": "asof_reverse", "change": "ASOF >= -> <=", "verdict": "killed"}
+{"mutant": "ad35c7d33598", "operator": "join_type", "change": "LEFT JOIN -> INNER JOIN", "verdict": "survived"}
+{"mutant": "cf366a81a66b", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "42d5ffa213a7", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "da50fa822eb0", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "298ba21207d1", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "7538ee84e1a9", "operator": "comparison", "change": "= -> >=", "verdict": "killed"}
+{"mutant": "261e3eecd089", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "96cf1adbaa6c", "operator": "arithmetic", "change": "+ -> -", "verdict": "survived"}
+{"mutant": "7b1e923e054a", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "f12d37fd1503", "operator": "join_type", "change": "INNER JOIN -> RIGHT JOIN", "verdict": "survived"}
+{"mutant": "4429afd9c6df", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "18b80748ec8f", "operator": "comparison", "change": "= -> >=", "verdict": "killed"}
+{"mutant": "1c929b9f6a14", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "e0b03fd9ac3a", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "c6075fd0a579", "operator": "comparison", "change": "= -> >=", "verdict": "killed"}
+{"mutant": "5e4255bbd85e", "operator": "order_drop", "change": "drop ORDER BY key 1", "verdict": "survived"}
+{"mutant": "1a77acb1a280", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "95b07d8f5467", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "bf790bc57807", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "59f3f9dee2c0", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "2f81e6246c7c", "operator": "arithmetic", "change": "- -> +", "verdict": "survived"}
+{"mutant": "c2d8bdaa3462", "operator": "filter_drop", "change": "drop condition 2 of 4", "verdict": "survived"}
+{"mutant": "1c919ec3e240", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "b5a9f91594b4", "operator": "logic", "change": "AND -> OR", "verdict": "survived"}
+{"mutant": "4561a34e1a83", "operator": "filter_drop", "change": "drop condition 3 of 3", "verdict": "killed"}
+{"mutant": "e515e65418e5", "operator": "filter_drop", "change": "drop FILTER", "verdict": "killed"}
+{"mutant": "b56b14827224", "operator": "filter_drop", "change": "drop condition 1 of 2", "verdict": "survived"}
+{"mutant": "8c4b06bd2626", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "b78d3a2be04c", "operator": "filter_drop", "change": "drop condition 1 of 3", "verdict": "survived"}
+{"mutant": "f6f73de181d1", "operator": "logic", "change": "AND -> OR", "verdict": "survived"}
+{"mutant": "bc00704f74b6", "operator": "filter_drop", "change": "drop condition 3 of 3", "verdict": "survived"}
+{"mutant": "bfebd7eac4d7", "operator": "filter_drop", "change": "drop condition 2 of 4", "verdict": "survived"}
+{"mutant": "1df6ef9d0a49", "operator": "logic", "change": "AND -> OR", "verdict": "survived"}
+{"mutant": "43511c40a264", "operator": "filter_drop", "change": "drop condition 2 of 5", "verdict": "killed"}
+{"mutant": "22ae9d75b44a", "operator": "filter_drop", "change": "drop WHERE", "verdict": "killed"}
+{"mutant": "8e26522a6702", "operator": "filter_drop", "change": "drop FILTER", "verdict": "killed"}
+{"mutant": "fde1430a41a7", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "00835523a4e2", "operator": "filter_drop", "change": "drop condition 2 of 2", "verdict": "killed"}
+{"mutant": "a20f60701169", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "18f408421ea2", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "624164bbe91c", "operator": "filter_drop", "change": "drop condition 3 of 5", "verdict": "killed"}
+{"mutant": "f9e89f3428bf", "operator": "constant", "change": "1 -> 2", "verdict": "killed"}
+{"mutant": "a2be5129b7bc", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "daaf0f6f4f74", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "a4157dfc8dd7", "operator": "join_type", "change": "INNER JOIN -> FULL JOIN", "verdict": "survived"}
+{"mutant": "f020420f7d87", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "c57c5d9042dc", "operator": "filter_drop", "change": "drop condition 2 of 3", "verdict": "survived"}
+{"mutant": "826e824c9de0", "operator": "comparison", "change": "= -> >=", "verdict": "killed"}
+{"mutant": "85980818412e", "operator": "arithmetic", "change": "- -> +", "verdict": "killed"}
+{"mutant": "d19d82bec1d5", "operator": "join_type", "change": "INNER JOIN -> RIGHT JOIN", "verdict": "survived"}
+{"mutant": "0f670ccd6b08", "operator": "arithmetic", "change": "- -> +", "verdict": "survived"}
+{"mutant": "627ceffefb6c", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "d25f6916effd", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "dcaab05115f5", "operator": "filter_drop", "change": "drop condition 1 of 2", "verdict": "killed"}
+{"mutant": "09b2061d2fda", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "a0daa943c111", "operator": "comparison", "change": "= -> >=", "verdict": "killed"}
+{"mutant": "9c12b317eb10", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "a0cc19d7d144", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "670d9fee362c", "operator": "join_type", "change": "INNER JOIN -> LEFT JOIN", "verdict": "equivalent"}
+{"mutant": "57dde804a31a", "operator": "filter_drop", "change": "drop condition 1 of 2", "verdict": "survived"}
+{"mutant": "5f9670242476", "operator": "join_type", "change": "INNER JOIN -> LEFT JOIN", "verdict": "survived"}
+{"mutant": "ae4a4bb27ba8", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "e9e72117333a", "operator": "filter_drop", "change": "drop condition 1 of 2", "verdict": "killed"}
+{"mutant": "aef54c5cb486", "operator": "filter_drop", "change": "drop condition 3 of 4", "verdict": "survived"}
+{"mutant": "3cd1f7c39a74", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "ef2f539ca100", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "28fbd958728b", "operator": "arithmetic", "change": "+ -> -", "verdict": "killed"}
+{"mutant": "5e471569f541", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "b449fe05cf0b", "operator": "comparison", "change": "= -> <=", "verdict": "survived"}
+{"mutant": "5e23aa9dbb30", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "55cf4b35db37", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "4b34791a9e3b", "operator": "partition_drop", "change": "drop PARTITION BY key 1", "verdict": "survived"}
+{"mutant": "7c30657dd175", "operator": "filter_drop", "change": "drop condition 1 of 3", "verdict": "killed"}
+{"mutant": "e8e4ee4e40c9", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "6cd1e1c49ada", "operator": "logic", "change": "AND -> OR", "verdict": "killed"}
+{"mutant": "7cd5a59ec76f", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "228ed99d33f6", "operator": "filter_drop", "change": "drop condition 1 of 4", "verdict": "survived"}
+{"mutant": "45d96e52ed1d", "operator": "null_as_value", "change": "= -> IS NOT DISTINCT FROM", "verdict": "survived"}
+{"mutant": "0a3054a1eca1", "operator": "aggregate", "change": "min() -> max()", "verdict": "survived"}
+{"mutant": "f1715c6dfbcd", "operator": "comparison", "change": "= -> >=", "verdict": "killed"}
+{"mutant": "77abe912b4f7", "operator": "filter_drop", "change": "drop condition 1 of 2", "verdict": "killed"}
+{"mutant": "6d3aac30a50d", "operator": "order_drop", "change": "drop ORDER BY key 1", "verdict": "survived"}
+{"mutant": "afcc3e93a7b9", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "6f32d746979e", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}
+{"mutant": "7e3a60c17f6b", "operator": "comparison", "change": "= -> <=", "verdict": "killed"}
+{"mutant": "53171153c2a2", "operator": "logic", "change": "AND -> OR", "verdict": "survived"}
+{"mutant": "d249c6702a5f", "operator": "filter_drop", "change": "drop WHERE", "verdict": "killed"}
+{"mutant": "a52202266584", "operator": "comparison", "change": "= -> >=", "verdict": "survived"}

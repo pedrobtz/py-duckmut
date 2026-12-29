@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `=` to `IS NOT DISTINCT FROM`, and `<>` to `IS DISTINCT FROM`, are no longer made unless
+  asked for with `python -m pytest_duckmut.mutate --all`. No test of any project tried
+  so far noticed one, and none of the 11 that were read pointed at a gap in the tests.
 - `--duckmut` removes the files that a rerun leaves in pytest's temporary folder. A suite
   whose tests each make a database file could fill the disk.
 - New changes: the bounds of a window's frame, a dropped `PARTITION BY` key, `lag` or
