@@ -68,6 +68,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption(
         "--duckmut-accept",
         action="store_true",
+        default=None,
         help="add the changes that survive to duckmut-accepted.json, so that later runs leave"
         " them out",
     )
@@ -100,7 +101,7 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
         raise pytest.UsageError("--duckmut and --duckmut-record do not go together")
     if not options.duckmut:
         for name in ("only", "since", "accept", "timeout", "fail_under"):
-            if getattr(options, f"duckmut_{name}") not in (None, [], False):
+            if getattr(options, f"duckmut_{name}") not in (None, []):
                 raise pytest.UsageError(f"--duckmut-{name.replace('_', '-')} needs --duckmut")
     if not (options.duckmut or options.duckmut_record):
         if out:

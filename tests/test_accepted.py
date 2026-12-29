@@ -103,6 +103,20 @@ def test_what_is_not_judged_is_not_accepted(suite, pytester):
     assert not suite.file.exists()
 
 
+def test_a_change_of_two_views_with_the_same_text_is_added_once(suite, pytester):
+    pytester.makepyfile(
+        test_it="""
+        def test_it(con):
+            con.execute("CREATE VIEW same AS SELECT x FROM t WHERE x > 1")
+            con.execute("FROM v, same")
+        """
+    )
+    suite("--duckmut-accept", passed=1)
+    names = [entry["name"] for entry in suite.read()]
+    assert len(names) == len({*names}) == 4
+    assert suite(passed=1).json["counts"] == {"accepted": 8}
+
+
 def test_what_people_write_stays_and_the_order_is_fixed(suite):
     suite("--duckmut-accept")
     whole = suite.file.read_bytes()
@@ -145,7 +159,7 @@ def test_the_file_has_no_path_of_a_temporary_folder(suite, pytester):
     )
     suite("--duckmut-accept", passed=1)
     text = suite.file.read_text("utf-8")
-    assert "SELECT 1 FROM" in text and "pytest-" not in text
+    assert "SELECT 1 FROM '<0>/t.csv'" in text and "pytest-" not in text
     assert set(suite(passed=1).json["counts"]) == {"accepted"}
 
 
