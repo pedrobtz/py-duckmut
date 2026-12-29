@@ -1,0 +1,21 @@
+# Great Docs configuration: https://posit-dev.github.io/great-docs/
+# The home page is README.md; the other pages are in docs/user_guide/.
+# There is no API reference: the plugin is used through pytest's options.
+
+display_name: pytest-duckmut
+site_url: https://pedrobtz.github.io/py-duckmut/
+github_style: icon
+reference: false
+skill:
+  enabled: false
+
+authors:
+  - name: pedrobtz
+    role: Author
+    github: pedrobtz
+
+user_guide:
+  - section: Guide
+    contents:
+      - reference.md
+      - changes.md

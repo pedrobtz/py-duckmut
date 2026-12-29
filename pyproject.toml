@@ -35,8 +35,9 @@ classifiers = [
 duckmut = "pytest_duckmut.plugin"
 
 [project.urls]
-Homepage = "https://github.com/pedrobtz/py-duckmut"
-Documentation = "https://github.com/pedrobtz/py-duckmut/blob/main/docs/reference.md"
+Homepage = "https://pedrobtz.github.io/py-duckmut/"
+Documentation = "https://pedrobtz.github.io/py-duckmut/"
+Source = "https://github.com/pedrobtz/py-duckmut"
 Issues = "https://github.com/pedrobtz/py-duckmut/issues"
 Changelog = "https://github.com/pedrobtz/py-duckmut/blob/main/CHANGELOG.md"
 
@@ -45,7 +46,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.sdist]
-exclude = [".agents", ".github", "CLAUDE.md", "layer_a", "tests", "uv.lock", ".python-version"]
+exclude = [".agents", ".github", "CLAUDE.md", "docs", "layer_a", "tests", "uv.lock", ".python-version"]
 
 [dependency-groups]
 dev = [
@@ -54,6 +55,8 @@ dev = [
     # DuckDB gives a TIMESTAMPTZ in a zone of Python's, and Windows has no list of zones.
     "tzdata>=2025.2; sys_platform == 'win32'",
 ]
+# The website. Not in dev, so that the tests on each Python do not need it.
+docs = ["great-docs>=0.17.0"]
 
 [tool.ruff]
 line-length = 100
