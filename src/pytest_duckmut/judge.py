@@ -41,6 +41,8 @@ NOT_AGAIN = "it did not run the query again, such as when a result is kept betwe
 FIXTURE = "a fixture, setUp or tearDown failed"
 # The suite stays green if a test marked xfail fails, so that is not a kill either.
 SKIPS = "a test skips or fails as expected (xfail) because of the change, so the suite still passes"
+# Such as one that reads a column which the table of that test does not have.
+DOES_NOT_FIT = "DuckDB refuses the changed query in each of its tests, at least once"
 LEFT_BEHIND = "its tests no longer pass with nothing changed, so a change left something behind"
 NO_TESTS = "none of its tests can be used"
 LOCKED = "another process had its database file open"
@@ -211,7 +213,8 @@ class Judge:
             else:
                 trying(mutant.name)
                 change = put(mutant.sql)
-                found[mutant.name] = self.try_(tests, change, check.may_not_bind, original.bound)
+                change.original = original
+                found[mutant.name] = self.try_(tests, change)
         trying(None)
         tried = any(outcome.verdict not in (INVALID, EQUIVALENT) for outcome in found.values())
         after = self.control(tests, put(recorded.normal)) if tests and tried else {}
@@ -230,13 +233,12 @@ class Judge:
             if outcome != Outcome(PASSED)
         }
 
-    def try_(
-        self, tests: list[str], change: Change, may_not_bind: bool, bound: set[tuple[str, int]]
-    ) -> Outcome:
-        """`bound` are the calls that DuckDB did not refuse with the original in place."""
-        outcomes = self.rerun(tests, change, stop=True).values()
-        if may_not_bind and change.refused & bound:
-            return Outcome(INVALID)
+    def try_(self, tests: list[str], change: Change) -> Outcome:
+        """The verdict of the tests in which DuckDB takes the changed query."""
+        every = self.rerun(tests, change, stop=True).values()
+        outcomes = [outcome for outcome in every if outcome.reason != DOES_NOT_FIT]
+        if not outcomes:
+            return Outcome(NOT_JUDGED, DOES_NOT_FIT) if change.bound else Outcome(INVALID)
         found = {outcome.verdict: outcome for outcome in outcomes if outcome.verdict != PASSED}
         for verdict in (KILLED, ERROR, TIMEOUT, NOT_JUDGED):
             if verdict in found:
@@ -334,6 +336,10 @@ class Judge:
             return Outcome(TIMEOUT)
         if any(locked(error) for error in self.failures):
             return Outcome(NOT_JUDGED, LOCKED)
+        if change and change.does_not_fit(
+            readers, (cause for error in self.failures for cause in chain(error))
+        ):
+            return Outcome(NOT_JUDGED, DOES_NOT_FIT)
         verdicts = [self.blame(error) for error in self.failures]
         for verdict in (KILLED, TIMEOUT, ERROR, NOT_JUDGED):
             if verdict in verdicts:

@@ -11,7 +11,7 @@ from pytest_duckmut.mutate import NAMES, mutants
 
 swapped = partial(mutants, off={*NAMES} - {"column_swap"})
 retexted = partial(mutants, off={*NAMES} - {"text"})
-turned = partial(mutants, off={*NAMES} - {"order_reverse"})
+turned = partial(mutants, off={*NAMES} - {"order_reverse", "query_order_reverse"})
 
 TABLES = """
 CREATE TABLE trip (
@@ -242,6 +242,39 @@ def test_the_primary_key_makes_a_direction_pointless(con, item):
 def test_only_the_keys_that_matter_are_turned(con, sql, keys):
     found = turned(con, f"SELECT {sql}")
     assert [int(m.change[len("ORDER BY key ")]) for m in found] == keys
+
+
+def test_a_key_without_a_direction_means_what_the_setting_says(con):
+    con.execute("INSERT INTO stop (zone) VALUES (1), (2)")
+    sql = "SELECT zone, rank() OVER (ORDER BY zone) FROM stop ORDER BY zone"
+    for setting, change in (("DESC", "DESC -> ASC"), ("ASC", "ASC -> DESC")):
+        con.execute(f"SET default_order = '{setting}'")
+        before = con.execute(sql).fetchall()
+        found = turned(con, sql)
+        assert [m.change for m in found] == [f"ORDER BY key 1: {change}"] * 2
+        assert all(con.execute(m.sql).fetchall() != before for m in found)
+
+
+@pytest.mark.parametrize(
+    ("group", "keys", "refused"),
+    [
+        ("zone", "PARTITION BY zone ORDER BY zone", True),
+        ("z", "PARTITION BY z ORDER BY z", True),  # an alias means the same in both
+        ("1", "PARTITION BY 1 ORDER BY zone", False),  # the first column, and a constant
+        ("1, 2", "PARTITION BY 1, 2 ORDER BY zone", False),
+    ],
+)
+@pytest.mark.parametrize("operator", ["order_reverse", "frame_mode"])
+def test_a_position_in_group_by_is_not_a_constant(con, group, keys, refused, operator):
+    con.execute("INSERT INTO stop (zone, name) VALUES (1, 'a'), (2, 'b'), (3, 'c')")
+    sql = f"SELECT zone AS z, name, sum(count(*)) OVER ({keys}) FROM stop GROUP BY {group}"
+    sql = sql if "," in group else sql.replace("name", "min(name)")
+    off = {*NAMES} - {operator}
+    (mutant,) = mutants(con, sql, off=off, rules=False)
+    assert (mutants(con, sql, off=off) == []) == refused
+    same = Counter(con.execute(mutant.sql).fetchall()) == Counter(con.execute(sql).fetchall())
+    assert same or not refused
+    assert refused or not same or operator == "frame_mode"  # no rows tie here
 
 
 def test_a_direction_stays_where_a_frame_counts_from_the_key(con):

@@ -168,19 +168,30 @@ def order_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
             yield {**node, "modifiers": modifiers}, f"drop ORDER BY key {i + 1}"
 
 
-def order_reverse(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
-    """One key of an ORDER BY in the other direction, with its NULLs where they were.
+def order_reverse(tree: dict, path: Path_, node: dict, kinds: Kinds) -> Iterator[Edit]:
+    """One key of a window or an ordered aggregate in the other direction."""
+    if path[-2:-1] in (("orders",), ("arg_orders",)) and path[-4:-3] != ("modifiers",):
+        yield turned(path, node, kinds.schema)
+
+
+def query_order_reverse(tree: dict, path: Path_, node: dict, kinds: Kinds) -> Iterator[Edit]:
+    """One key of the ORDER BY of a query, or of a part of it, in the other direction."""
+    of_a_query = path[-2:-1] == ("orders",) and path[-4:-3] == ("modifiers",)
+    if of_a_query and order_is_visible(tree, path[:-4]):
+        yield turned(path, node, kinds.schema)
+
+
+def turned(path: Path_, node: dict, schema: Schema) -> Edit:
+    """A key of an ORDER BY in the other direction, with its NULLs where they were.
 
     What the key does not say comes from the settings `default_order` and `default_null_order`.
     By default NULLs are last in both directions, so what is not said stays unsaid.
     """
-    if path[-2:-1] not in (("orders",), ("arg_orders",)):
-        return
-    if path[-4:-3] == ("modifiers",) and not order_is_visible(tree, path[:-4]):
-        return
-    old, new = ("DESC", "ASC") if node["type"] == "DESCENDING" else ("ASC", "DESC")
+    unsaid = "DESCENDING" if schema.descending else "ASCENDING"
+    direction = unsaid if node["type"] == "ORDER_DEFAULT" else node["type"]
+    old, new = ("DESC", "ASC") if direction == "DESCENDING" else ("ASC", "DESC")
     kind = {"ASC": "ASCENDING", "DESC": "DESCENDING"}[new]
-    yield {**node, "type": kind}, f"ORDER BY key {path[-1] + 1}: {old} -> {new}"
+    return {**node, "type": kind}, f"ORDER BY key {path[-1] + 1}: {old} -> {new}"
 
 
 def filter_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
@@ -446,6 +457,7 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
         order_drop,
         filter_drop,
         order_reverse,
+        query_order_reverse,
     ),
     "operator": (comparison, logic, arithmetic, between, like),
     "null": (is_null, null_as_value, coalesce_drop),
@@ -460,20 +472,19 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
     ),
     "identifier": (constant, column_swap, text),
 }
-NEED_KINDS = (column_swap, text)  # these also ask for the type of a column
+# These also ask for the type of a column, or for the direction of a key that says none.
+NEED_KINDS = (column_swap, text, order_reverse, query_order_reverse)
 # Stage 0: a DISTINCT rarely changes anything, and a dropped key is still selected.
 # Stage 4: two matter only where rows tie, and no test noticed one (0 of 11). `=` that also
 # matches NULL with NULL was never noticed either, and of 11 labelled none was a hole.
-# Stage 11: the last three wait for the labels of a sample.
+# Stage 11: the ORDER BY of a query, where 1 of 17 was a hole. A test often compares sorted rows.
 OFF_BY_DEFAULT = (
     "distinct_add",
     "group_drop",
     "ranking",
     "frame_mode",
     "null_as_value",
-    "column_swap",
-    "text",
-    "order_reverse",
+    "query_order_reverse",
 )
 NAMES = tuple(o.__name__ for operators in OPERATORS.values() for o in operators)
 
@@ -585,7 +596,7 @@ def lines(con: duckdb.DuckDBPyConnection, sql: str, found: Iterable[Mutant]) -> 
         (path, operator, change): location(tree, new, path)
         for path, _, operator, change, new in changed_trees(con, tree)
     }
-    alone = {operator.__name__ for operator in NEED_KINDS}  # they change nothing but one leaf
+    alone = {operator.__name__ for operator in NEED_KINDS}  # they change nothing but one node
     at |= {(m.path, m.operator, m.change): location(tree, tree, m.path)
            for m in found if m.operator in alone}  # fmt: skip
     keys = {m.name: (m.path, m.operator, m.change) for m in found}

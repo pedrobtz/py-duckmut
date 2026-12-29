@@ -24,7 +24,8 @@ Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
 `layer_a/results/`. The plugin is now built in Stages 1 to 8 of the
 [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md),
-one pull request each. Stage 12, queries written in tests, is done too.
+one pull request each. Stages 11, columns and text, and 12, queries written in tests, are done
+too. Stage 11's sample is in `layer_a/stage11/`; it is evidence, so don't edit it.
 
 ## Commands
 
@@ -94,7 +95,10 @@ request with the label `full-ci`. `release.yml` publishes, see [Releasing](#rele
   for the rules. What it does not understand may be `NULL`.
 - `swaps.py`: another column and another text. They need types (`Kinds`), so they get more than the
   tree; `NEED_KINDS` names them. A new function whose text argument is a value goes in its lists.
-- `OFF_BY_DEFAULT`: operators that are sound but mostly noise, or not measured yet.
+- `OFF_BY_DEFAULT`: operators that are sound but mostly noise. `order_reverse` is on and
+  `query_order_reverse` is off: they are one change in two places, split because of Stage 11's labels.
+- The suites in `tests/` have columns of different types, so that `column_swap` adds nothing to
+  what they count.
 - `mutants(..., off=(), rules=False)`: everything, as Stage 0 had it. `layer_a/`
   calls it as `queries.every_mutant`, and `tests/test_evidence.py` checks the
   rules against Stage 0's results. `queries.LATER` keeps out the operators that
