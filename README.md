@@ -4,7 +4,8 @@ A pytest plugin for mutation testing of queries that run on DuckDB. It
 reruns your tests against queries changed in one place, such as a join type,
 a comparison or a window's `PARTITION BY`, and lists the changes that no test noticed.
 
-**Status: early.** The package is not on PyPI. It needs DuckDB 2.x. See the
+**Status: early.** The package is not on PyPI. It needs DuckDB 2.0.1 or
+newer and Python 3.11 or newer, on Linux, macOS or Windows. See the
 [design](https://github.com/pedrobtz/duckmut/blob/main/.agents/design.md) and
 [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md).
 
@@ -63,7 +64,8 @@ fixtures; a view that the body reads is, wherever it was created.
 
 With [`pytest-xdist`](https://pytest-xdist.readthedocs.io), `pytest --duckmut -n 4`
 shares the changes among four workers. The verdicts, the report and the exit status are
-those of a run without workers, if your suite gives the same results in both.
+those of a run without workers, if your suite gives the same results in both. It is
+tested with pytest-xdist 3.2 and newer.
 
 - A test can run in two workers at the same time, also with `--dist loadgroup` or
   `loadfile`. So it must keep its files in pytest's `tmp_path`, and share no server or

@@ -6,13 +6,10 @@ import re
 import time
 import xml.etree.ElementTree as ElementTree
 
-import duckdb
 import pytest
 
 pytest_plugins = ["pytester"]
 
-OLD = int(duckdb.__version__.split(".")[0]) < 2
-pytestmark = pytest.mark.skipif(OLD, reason="--duckmut needs DuckDB 2.x")
 
 CONFTEST = """
 import duckdb

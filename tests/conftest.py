@@ -38,8 +38,6 @@ CORPUS = [
 
 @pytest.fixture
 def con():
-    if int(duckdb.__version__.split(".")[0]) < 2:
-        pytest.skip("Layer A reads DuckDB 2.x's tree; Python 3.10 only gets DuckDB 1.x")
     with duckdb.connect() as con:
         con.execute(SCHEMA)
         yield con

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Needs DuckDB 2.0.1 or newer and Python 3.11 or newer. Tested on Linux, macOS and Windows,
+  with Python 3.11 to 3.15, pytest 8.0 to 9.2 and pytest-xdist 3.2 to 3.9.
 - A changed join is left out if a later `INNER JOIN` condition or the `WHERE` always drops the
   rows that it adds or loses, because it compares one of their missing columns, which are
   `NULL`. It is kept if the query could fail with the other join, or if that is not certain.

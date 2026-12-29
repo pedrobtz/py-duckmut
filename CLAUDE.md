@@ -46,8 +46,13 @@ uv run python -m layer_a.dbt_set             # compare the dbt harness with dbt
 `src/pytest_duckmut/mutate.py` lists a query's mutants. Each operator is a
 function that looks at one node of DuckDB's JSON tree (`tree.py`) and yields
 replacements for it; everything else is shared. It needs DuckDB 2.x, whose
-tree has a different layout from 1.x. DuckDB 2.x has no build for Python 3.10,
-so on 3.10 those tests are skipped.
+tree has a different layout from 1.x. The lower bound is 2.0.1 because 2.0.0 gives no plan
+for some queries with a join, which weakens the equivalence filter, and cuts comments off
+the statements of a script, which loses a view's file.
+
+CI: `ci.yml` is quick and runs on each pull request. `full.yml` has every system, Python and
+the lowest and newest dependencies; it runs on `main`, weekly, by dispatch and on a pull
+request with the label `full-ci`. macOS and Windows get one job each, for all Pythons.
 
 - `rules.py`: refuses a mutant that no data can tell from the original. It must
   be certain; in doubt the mutant is kept.
