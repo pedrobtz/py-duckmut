@@ -8,6 +8,8 @@ The first release.
   read, in one place at a time. It runs the tests again and lists each change that no test noticed,
   with its line and the tests that read it, and gives a score. Your tests and SQL files stay as
   they are.
+- A query in a fixture, `setUp` or `setUpClass` is changed too, and judged by all tests that use the
+  fixture. Statements that create or load tables stay as they are.
 - 19 kinds of change, such as another kind of join, `>` to `>=`, `sum` to `avg`, a dropped
   condition or a window's `PARTITION BY` key, and an integer that is one more. Eight more kinds are
   off, because they gave almost only noise or are not measured yet: `--duckmut-with NAME` turns one

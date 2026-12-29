@@ -27,6 +27,7 @@ def con():
     con.execute("CREATE VIEW w AS SELECT x FROM v WHERE x < 3")
     return con
 """
+OUTSIDE = "run outside a test and its fixtures, such as on import or in a teardown"
 METHODS = ("execute", "executemany", "sql", "query", "from_query", "table", "view", "read_csv")
 
 
@@ -509,16 +510,21 @@ def test_a_view_is_recorded_for_exactly_the_tests_that_read_it(record):
             assert con.execute("SELECT x FROM t WHERE x = 1").fetchall() == [(1,)]
     """)
     assert found.views == {
-        "main.v": ["test_v", "test_through_w", "test_cte_over_the_view", "test_kept_in_a_table"],
+        "main.v": [
+            "test_v",
+            "test_through_w",
+            "test_cte_over_the_view",
+            "test_kept_in_a_table",
+            "test_from_the_body",  # in a fixture that it asks for
+        ],
         "main.w": ["test_through_w", "test_cte_over_the_view"],
     }
-    outside = "run outside a test's body, such as in a fixture"
-    assert found.not_mutated[outside, "SELECT 'late' AS a FROM v"] == 1
-    assert found.not_mutated[outside, "INSERT INTO t VALUES (1, 10), (2, 20), (3, 30)"] == 6
-    assert not any("late" in q for q in found.queries)
+    assert found.tests_of(sql="SELECT 'late' AS a FROM v") == ["test_from_the_body"]
+    insert = "INSERT INTO t VALUES (1, 10), (2, 20), (3, 30)"
+    assert found.not_mutated["not a SELECT", insert] == 6
 
 
-def test_unittest_methods_are_bodies_and_set_up_is_not(record):
+def test_the_parts_of_a_unittest_test_but_not_its_tear_down(record):
     found = record("""
         import unittest
         import duckdb
@@ -527,6 +533,7 @@ def test_unittest_methods_are_bodies_and_set_up_is_not(record):
             def setUp(self):
                 self.con = duckdb.connect()
                 self.con.execute("SELECT 'up' AS a")
+                self.addCleanup(self.con.execute, "SELECT 'clean' AS a")
 
             def tearDown(self):
                 self.con.execute("SELECT 'down' AS a")
@@ -535,16 +542,26 @@ def test_unittest_methods_are_bodies_and_set_up_is_not(record):
                 assert self.con.execute("SELECT 'body' AS a").fetchone() == ("body",)
 
         class TestAsync(unittest.IsolatedAsyncioTestCase):
+            async def asyncSetUp(self):
+                self.con = duckdb.connect()
+                self.con.execute("SELECT 'async up' AS a")
+
+            async def asyncTearDown(self):
+                self.con.execute("SELECT 'async down' AS a")
+
             async def test_async(self):
-                con = duckdb.connect()
-                assert con.execute("SELECT 'async' AS a").fetchone() == ("wrong",)
+                assert self.con.execute("SELECT 'async body' AS a").fetchone() == ("wrong",)
     """, passed=1, failed=1)  # fmt: skip
-    assert found.queries == ["SELECT 'body' AS a"]
-    assert found.tests_of(sql="SELECT 'body' AS a") == ["Test::test_it"]
-    outside = "run outside a test's body, such as in a fixture"
-    assert found.not_mutated == {
-        (outside, f"SELECT '{where}' AS a"): 1 for where in ("up", "down", "async")
-    }
+    tests = {"up": "Test::test_it", "body": "Test::test_it", "clean": None, "down": None}
+    tests |= {f"async {where}": "TestAsync::test_async" for where in ("up", "body")}
+    tests |= {"async down": None}
+    for where, test in tests.items():
+        sql = f"SELECT '{where}' AS a"
+        if test:
+            assert found.tests_of(sql=sql) == [test]
+        else:
+            assert found.not_mutated.pop((OUTSIDE, sql)) == 1
+    assert len(found.queries) == 4 and not found.not_mutated
 
 
 def test_a_name_means_the_view_that_duckdb_reads(record):
@@ -630,9 +647,10 @@ def test_each_reason_is_in_the_report(record):
     """)
     assert found.queries == []
     assert found.views == {"main.w": ["test_it"], "main.v": ["test_it"]}
-    fixture = {k: n for k, n in found.not_mutated.items() if k[0].startswith("run outside")}
-    assert len(fixture) == 5 and all(n == 1 for n in fixture.values())
-    assert {k: n for k, n in found.not_mutated.items() if k not in fixture} == {
+    fixture = [k for k in found.not_mutated if k[0] == "not a SELECT" and "other" not in k[1]]
+    assert [found.not_mutated.pop(k) for k in fixture] == [1] * 4
+    assert found.not_mutated == {
+        (OUTSIDE, "SELECT 'import' AS a"): 1,
         ("not a SELECT", "CREATE TABLE other (i INTEGER)"): 1,
         (
             "a SELECT that DuckDB does not serialise, such as a PIVOT without IN",
@@ -649,8 +667,9 @@ def test_each_reason_is_in_the_report(record):
             "0 queries and 2 views, read by 1 tests: * changes",
             "  view main.w * changes * 1 tests",
             "Not mutated, by reason:",
-            "*5  run outside a test's body, such as in a fixture",
+            "*5  not a SELECT",
             "*3  built with relation methods",
+            "*1  run outside a test and its fixtures, such as on import or in a teardown",
             "*1  a SELECT that DuckDB does not serialise, such as a PIVOT without IN",
         ]
     )

@@ -136,16 +136,16 @@ class Report:
             yield "changes, such as a join, a condition or a sum."
             if reasons:
                 yield "Others were left out, for the reasons below. Run the query that you want to check in"
-                yield "the body of a test."
+                yield "a test or a fixture."
         elif not reasons:
             yield "Nothing was changed, because the tests ran no query with Python's duckdb. duckmut"
             yield "does not see the queries of another process: run them in the test itself."
         elif reasons == {OUTSIDE}:
-            yield "Nothing was changed, because all queries ran outside the body of a test, such as in"
-            yield "a fixture. Run the query that you want to check in the test itself."
+            yield "Nothing was changed, because all queries ran outside the tests and their fixtures, such"
+            yield "as on import. Run the query that you want to check in a test or a fixture."
         else:
             yield "Nothing was changed, because no test ran a SELECT that duckmut can change. The"
-            yield "reasons are below. Run the query that you want to check in the body of a test."
+            yield "reasons are below. Run the query that you want to check in a test or a fixture."
 
     def set_aside(self) -> Iterator[str]:
         """What was not judged because the user said so."""

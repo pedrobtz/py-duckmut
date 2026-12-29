@@ -49,8 +49,21 @@ them read the changed one. If not, the change is "not judged". The most common r
   mark `xfail`. It noticed something, but your suite would still pass.
 - **It fails when duckmut only writes the same query in another way.** For example, the test checks the text
   of the query.
-- **A fixture, setUp or tearDown failed.**
+- **A fixture, setUp or tearDown failed**, and not because of the change as far as duckmut can tell. If
+  a fixture or `setUp` fails after the changed query ran in a fixture, the change was noticed. A
+  failure after the `yield` of a fixture or in `tearDown` is never used as a result.
 - **None of its tests can be used**, because they fail with nothing changed.
+
+## Queries in fixtures
+
+A `SELECT` that runs in a fixture, `setUp`, `setUpClass` or the like is changed as one in the body of a
+test. All tests that use the fixture judge it, also through another fixture, and also if it was set
+up for an earlier test.
+
+Statements that create or load tables are left alone. But duckmut cannot know what a fixture does with
+the rows of a `SELECT`. If it only prepares data with them, as with `SELECT max(id)` before an
+`INSERT` or with `con.sql("SELECT ...").create("orders")`, the `SELECT` is changed all the same, and a
+survivor there says little about your tests.
 
 ## Accepted changes
 
