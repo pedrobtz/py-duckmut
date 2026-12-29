@@ -69,6 +69,7 @@ This adds it to `duckmut-accepted.json` in pytest's
   "accepted": [
     {
       "name": "b92f7b345427",
+      "operator": "join_type",
       "change": "LEFT JOIN -> INNER JOIN",
       "query": "SELECT c.name, sum(o.amount) AS total FROM customers AS c...",
       "file": "totals.sql",

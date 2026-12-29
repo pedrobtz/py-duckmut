@@ -51,7 +51,7 @@ def test_a_second_run_shows_only_what_is_new(suite, workers, pytester):
     entries = suite.read()
     assert {e["change"] for e in entries if e["query"] == "view main.v"} == SURVIVE
     assert [e["change"] for e in entries if e["query"] == QUERY] == [">= -> ="]
-    assert set(entries[0]) == {"name", "change", "query", "reason"}
+    assert set(entries[0]) == {"name", "operator", "change", "query", "reason"}
 
     second = suite(*workers)
     assert second.json["counts"] == {"accepted": 4, "killed": 4}
@@ -197,6 +197,12 @@ def test_out_of_date_only_if_the_run_can_know(suite, options, passed, says):
     found = suite(*options, passed=passed)
     assert found.json["out_of_date"] == ["gone"] * says
     assert ("Out of date in" in found.text) is says
+
+
+def test_a_kind_that_is_off_is_not_out_of_date(suite):
+    entries = [{"name": "one", "operator": "ranking"}, {"name": "two", "operator": "join_type"}]
+    suite.file.write_text(json.dumps({"accepted": entries}))
+    assert suite().json["out_of_date"] == ["two"]
 
 
 def test_out_of_date_with_testpaths(suite, pytester):
