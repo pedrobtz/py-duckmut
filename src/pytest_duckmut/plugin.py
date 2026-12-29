@@ -151,6 +151,9 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
         return factory and factory._basetemp
 
     recorder = Recorder(Passing(temporary), {*OFF_BY_DEFAULT} - {*options.duckmut_with})
+    from pytest_duckmut.writers import Writers
+
+    recorder.writers = Writers(recorder.test_files)
     early_config.add_cleanup(recorder.stop)
     recorder.start()
     early_config.pluginmanager.register(Recording(recorder), "duckmut-recording")
@@ -211,7 +214,11 @@ class Recording:
             if not self.is_worker:  # the controller decides
                 skip, out = config.getini("norecursedirs"), option.duckmut_json
                 self.since = Since(
-                    option.duckmut_since, root, skip, [out.absolute()] if out else []
+                    option.duckmut_since,
+                    root,
+                    skip,
+                    [out.absolute()] if out else [],
+                    config.getini("python_files"),
                 )
         if not self.is_worker:
             from pytest_duckmut.accepted import Accepted

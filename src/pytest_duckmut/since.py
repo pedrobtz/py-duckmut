@@ -14,6 +14,7 @@ import subprocess
 import sys
 import sysconfig
 from collections.abc import Collection, Iterable
+from fnmatch import fnmatch
 from functools import cache
 from pathlib import Path
 
@@ -84,7 +85,14 @@ def git(folder: Path | str, *arguments: str) -> tuple[int, str]:
 class Since:
     """What changed in the project since the last commit that REF and HEAD share."""
 
-    def __init__(self, ref: str, root: Path, skip: Collection[str], ours: Iterable[Path]) -> None:
+    def __init__(
+        self,
+        ref: str,
+        root: Path,
+        skip: Collection[str],
+        ours: Iterable[Path],
+        test_files: Collection[str] = ("test_*.py", "*_test.py"),  # as pytest has them
+    ) -> None:
         self.ref, self.root, self.skip = ref, root, skip
         failed, up = git(root, "rev-parse", "--show-cdup")
         if failed:
@@ -99,9 +107,11 @@ class Since:
         prefixes = [p for p in (sys.prefix, sys.base_prefix) if self.real(p).startswith(self.top)]
         installed = (sysconfig.get_path("stdlib"), Path(__file__).parent, *prefixes)
         self.installed = tuple(f"{self.real(p)}/" for p in installed)
-        self.within = cache(self.within)
+        self.within, self.copied = cache(self.within), cache(self.copied)
         ours = {self.within(path) for path in (*ours, root / ACCEPTED)}
         self.changed = (self.ask(*diff, base, "--") | new) - ours
+        gone = self.ask(*diff[:-2], "--find-renames", "--diff-filter=D", "-z", base, "--")
+        self.lost_tests = any(self.is_test(name, test_files) for name in gone)
         self.any_source = any(
             not name.endswith(PROSE) and "/__pycache__/" not in f"/{name}" for name in self.changed
         )
@@ -143,6 +153,34 @@ class Since:
         ):
             return None
         return real.removeprefix(self.top)
+
+    def is_test(self, name: str, patterns: Collection[str]) -> bool:
+        """Whether pytest would have collected this file, or it is a conftest.py."""
+        file = f"{self.top}{name}"
+        return file.startswith(f"{self.real(self.root).rstrip('/')}/") and any(
+            fnmatch(file, f"*/{pattern}") if "/" in pattern else fnmatch(Path(file).name, pattern)
+            for pattern in map(one_name, (*patterns, "conftest.py"))
+        )
+
+    def files_of(self, paths: Iterable[str]) -> tuple[set[str], bool]:
+        """The files of the project among these, and whether that is certain. Of an installed copy
+        it is not known which version it is, nor that it is one."""
+        found, sure = set(), True
+        for path in paths:
+            if name := self.within(path):
+                found.add(name)
+            elif copied := self.copied(path):
+                found |= copied
+                sure = False
+        return found, sure
+
+    def copied(self, path: str) -> set[str]:
+        """The files that an installed one can be a copy of."""
+        for folder in ("/site-packages/", "/dist-packages/"):
+            _, found, name = one_name(path).rpartition(folder)
+            if found:
+                return {each for each in self.known if f"/{each}".endswith(f"/{name}")}
+        return set()
 
     def did_change(self, name: str) -> bool:
         """Also if it is in a folder that git shows as one, such as a submodule."""
@@ -194,11 +232,12 @@ class Since:
             )
         for text in {*entry.texts, *texts}:
             for stack in origins.stacks.get(text, [()]):
-                ran = {self.within(path) for path in stack} - {None}
+                ran, certain = self.files_of(stack)
                 found |= ran
-                sure = sure and bool(ran) and ran <= self.known
+                sure = sure and certain and bool(ran) and ran <= self.known
         for test in entry.tests:
             theirs = origins.tests.get(test, set())
-            found |= {self.within(path) for path in theirs} - {None}
-            sure = sure and bool(theirs)
-        return found, sure
+            used, certain = self.files_of(theirs)
+            found |= used
+            sure = sure and certain and bool(theirs)
+        return found, sure and not self.lost_tests

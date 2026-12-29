@@ -331,9 +331,13 @@ def test_a_moved_file_and_one_in_another_case(project):
     assert project.judged(ref="moved") == {ONE}
 
 
+# The query is run by the test, and not by runner.py, which is code of the project.
+OWN = FILES["tests/deep/test_deep.py"].replace("run(con, ", "con.execute(")
+
+
 @pytest.mark.parametrize("workers", [(), ("-n2",)])
 def test_queries_written_in_tests_are_left_out_first(project, workers):
-    project.touch("tests/deep/test_deep.py")
+    project.write("tests/deep/test_deep.py", OWN)
     options = ("--duckmut-fail-under=80", *workers)
     found = project.run(*options, judge=["--duckmut"])
     assert judged(found) == set() and found.result.ret == 0
@@ -348,9 +352,68 @@ def test_queries_written_in_tests_are_left_out_first(project, workers):
 def test_a_change_of_queries_in_tests_alone_is_no_pass(project):
     for name in ("test_sql.py", "test_app.py", "test_texts.py", "test_view.py"):
         project.write(f"tests/{name}", "def test_nothing(): pass\n")
+    project.write("tests/deep/test_deep.py", OWN)
     found = project.run("--duckmut-fail-under=80", judge=["--duckmut"])
     assert "each query that duckmut can change here is written in the\ntests." in found.text
     assert found.result.ret == pytest.ExitCode.TESTS_FAILED
+
+
+def test_an_installed_copy_of_the_project_is_in_doubt(project, monkeypatch):
+    """The code that ran the query is not in the repository, but it is of the project."""
+    code = 'def ran(con):\n    return con.execute("SELECT y FROM t WHERE x = 2").fetchall()\n'
+    text = 'Q = "SELECT y FROM t WHERE x = 2"\n'
+    for folder in ("src", "lib/site-packages"):
+        project.write(f"{folder}/pkg/__init__.py", "")
+        project.write(f"{folder}/pkg/sql.py", text)
+        project.write(
+            f"{folder}/pkg/api.py", "from pkg.sql import Q\n" + code.replace(text[4:-1], "Q")
+        )
+    project.write("app.py", "")
+    project.write(
+        "tests/test_app.py", "from pkg import api\n\ndef test_app(con):\n    api.ran(con)\n"
+    )
+    project.write(".gitignore", FILES[".gitignore"] + "lib\n")
+    project.commit()
+    monkeypatch.syspath_prepend(project.folder / "lib/site-packages")
+    git(project.folder, "tag", "installed")
+    assert project.judged(ref="installed") == set()
+    project.touch("src/pkg/api.py")
+    found = project.run(ref="installed")
+    assert judged(found) == {APP} and "may be the same" not in found.text
+    git(project.folder, "checkout", ".")
+    project.touch("other.py")  # it can be another version that is installed
+    found = project.run(ref="installed")
+    assert judged(found) == {APP}
+    assert "1 of these may be the same as before: duckmut does not know where" in found.text
+
+
+@pytest.mark.parametrize("name", ["tests/test_app.py", "tests/deep/check_more.py"])
+def test_a_deleted_test_file_puts_all_in_doubt(project, name):
+    """It may have been the only one that noticed a change."""
+    project.write("pytest.ini", "[pytest]\npython_files = test_*.py check_*.py")
+    project.write("tests/deep/check_more.py", "def test_more(con):\n    con.execute('FROM t')\n")
+    project.commit()
+    git(project.folder, "tag", "before")
+    project.passed = 6
+    assert project.judged(ref="before") == set()
+    git(project.folder, "mv", name, name.replace(".py", "_2.py"))
+    left = {APP} if name == "tests/test_app.py" else set()
+    assert project.judged(ref="before") == left  # it has another name, and is not gone
+    git(project.folder, "reset", "--hard")
+    git(project.folder, "rm", name)
+    project.passed = 5
+    found = project.run(ref="before")
+    assert judged(found) == ALL - left
+    assert "may be the same as before: a test file was deleted, and duckmut does" in found.text
+
+
+def test_other_deleted_files_put_nothing_in_doubt(project):
+    git(project.folder, "rm", "README.md")
+    project.write("other.py", "")
+    project.commit()
+    git(project.folder, "tag", "before")
+    git(project.folder, "rm", "other.py")
+    assert project.judged(ref="before") == set()
 
 
 # --- errors -----------------------------------------------------------------------------
@@ -448,6 +511,19 @@ def test_the_project_can_be_below_the_prefix(tmp_path, monkeypatch):
     git(tmp_path, "commit", "--allow-empty", "-m", "x")
     monkeypatch.setattr("sys.prefix", str(tmp_path.parent))
     assert Since("HEAD", tmp_path, [], []).within(tmp_path / "a.py") == "a.py"
+
+
+def test_which_deleted_files_had_tests(tmp_path):
+    project = tmp_path / "test_top" / "one"
+    project.mkdir(parents=True)
+    git(tmp_path, "init")
+    git(tmp_path, "commit", "--allow-empty", "-m", "x")
+    since = Since("HEAD", project, [], [])
+    patterns = ["Check_*.py", "unit/*.py"]
+    for name in ("check_a.py", "deep/check_a.py", "conftest.py", "a/unit/b.py"):
+        assert since.is_test(f"test_top/one/{name}", patterns), name
+    for name in ("one/other.py", "one/check_a.sql", "two/check_a.py", "conftest.py"):
+        assert not since.is_test(f"test_top/{name}", patterns), name
 
 
 def test_a_submodule_is_one_change():

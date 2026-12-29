@@ -125,12 +125,16 @@ with `--duckmut` or `--duckmut-record`.
   workers. It uses a channel of its own and one private name of xdist, `_active_nodes`.
 - `choice.py`: which changes a run judges, after `--duckmut-only`, `--duckmut-since` and the accepted
   ones. With pytest-xdist only the controller chooses, and sends the choice to the workers.
-- `texts.py`: which files have a text, for `--duckmut-since` too, and which queries are written only in
-  the tests. Those are left out, so in any doubt a query is not one of them. An f-string fits by
+- `writers.py`: at each call it follows the query back, in the running code, to where a test wrote it.
+  That a test has the same text is no proof, since it can be what the project should make. Nor is the
+  call stack: a test can run what the project built. What it does not understand is judged.
+- `texts.py`: which files have a text, for `--duckmut-since` too, and whether one that a test wrote is
+  also in the project. An f-string fits by
   its parts, one after the other: no regular expression with a `.*` for each gap, which can take for ever.
 - The suites in `tests/` write their queries in the test file, so they run with `JUDGE` from
   `tests/test_mutate.py`, which has `--duckmut-test-queries`.
-- `accepted.py`: `duckmut-accepted.json`. People write in it, so what is there stays.
+- `accepted.py`: `duckmut-accepted.json`. People write in it, so what is there stays, and a new file takes
+  its place only when it is complete. A name is not enough for a match: two views can have one text.
 - `since.py`: what git says changed, and the files that a query belongs to. `Origins` notes the call
   stack of each query, only with `--duckmut-since`. If it is not known where a text comes
   from, the query is judged.

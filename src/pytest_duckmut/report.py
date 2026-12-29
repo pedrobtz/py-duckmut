@@ -169,7 +169,10 @@ class Report:
                 f" {choice.before} queries and views"
             )
             if choice.doubtful:
-                yield f"  {choice.doubtful} of these may be the same as before: duckmut does not know where their text is written"
+                why = "duckmut does not know where their text is written"
+                if choice.lost_tests:
+                    why = "a test file was deleted, and duckmut does not know what its tests read"
+                yield f"  {choice.doubtful} of these may be the same as before: {why}"
         if choice.out_of_date:
             yield f"Out of date in {FILE}, because no change has this name any more:"
             for entry in choice.out_of_date:

@@ -2,8 +2,7 @@
 
 A test often reads a view with a query of its own, and a change of that says little about the
 project's SQL. To leave out a query of the project would hide a hole, so a query is only
-left out if all of it is known to come from a test file or a conftest.py. An f-string is known
-if what is in its gaps is a plain value, or is written in the tests too.
+left out if `writers` saw the tests write it and no other file has its text, or may make it.
 """
 
 from __future__ import annotations
@@ -15,7 +14,6 @@ import re
 import unicodedata
 import warnings
 from collections.abc import Collection, Iterable, Iterator
-from contextlib import suppress
 from functools import cache
 from itertools import groupby
 from pathlib import Path
@@ -25,7 +23,6 @@ from pytest_duckmut.sources import Files
 
 SKIP = ("*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}")
 MOST = 5_000_000  # bytes of a Python file to parse, which takes about a second for each million
-DEEP = 2  # f-strings in the gaps of an f-string
 UNREADABLE = (OSError, SyntaxError, ValueError, RecursionError, MemoryError)
 
 # Words that say nothing about whose query it is.
@@ -41,9 +38,11 @@ SQL = {
 }
 STARTS = {"from", "with", "pivot", "unpivot", "values", "table", "summarize", "describe", "show"}
 WORD = re.compile(r"[^\W\d]\w*")
-QUOTED = re.compile(r"'[^']*'?")
-VALUE = re.compile(r"[\w\s.,:/\\\"~@$%()\[\]-]*")  # without what is in quotes
-CALL = re.compile(r"\w\s*\(")
+QUOTED = re.compile(r"(?:'[^']*')+")
+VALUE = re.compile(
+    r"""-?\d[\d._]*(?:e[+-]?\d+)?|(?:[^\W\d]\w*|"[^"]*")(?:\.(?:\w+|"[^"]*"))*""", re.I
+)
+CONSTANTS = {"true", "false", "null"}
 COMMENT = re.compile(r"""('[^']*'?|"[^"]*"?)|--[^\n]*|/\*.*?(?:\*/|\Z)""", re.S)
 FORMAT = re.compile(
     r"(?<!\{)\{++[^{}]*+\}+|%(?:\(\w+\))?[sdifr]"
@@ -176,82 +175,16 @@ class Pattern:
 
 
 def is_value(text: str) -> bool:
-    """Whether it is only names, numbers and texts, so nothing that a change could be in."""
-    rest = QUOTED.sub(" ", text)
-    if not WORD.search(rest) and not re.search(r"\d", rest):
-        return True
-    return bool(VALUE.fullmatch(rest)) and not CALL.search(rest) and not words(rest) & SQL
+    """Whether it is only names, numbers and texts, so that no operator, function or clause of
+    the project can be in it. `price - discount` is not one, and neither is `2026-01-02`."""
+    items = QUOTED.sub("0", text).split(",")
+    return all(
+        item in ("", "*") or (VALUE.fullmatch(item) and not words(item) & (SQL - CONSTANTS))
+        for item in (item.strip(" ()[]") for item in items)
+    )
 
 
-# --- the tests and the project ----------------------------------------------------------
-
-
-def literals(node: ast.AST) -> Iterator[ast.AST]:
-    """The texts that a value is made of, but not those that it gives to a function."""
-    if isinstance(node, ast.Call):
-        function = node.func
-        name = getattr(function, "attr", getattr(function, "id", ""))
-        inside = node.args if name in ("dedent", "cleandoc") else [getattr(function, "value", None)]
-    else:
-        yield node
-        inside = ast.iter_child_nodes(node)
-    for each in inside:
-        if each:
-            yield from literals(each)
-
-
-def expected(tree: ast.Module) -> set[int]:
-    """The nodes of texts that are compared, or that have a name which is.
-
-    `assert build("t") == "SELECT x FROM t"` has the text of a query of the project.
-    """
-    sides = [
-        s for n in ast.walk(tree) if isinstance(n, ast.Compare) for s in (n.left, *n.comparators)
-    ]
-    names = {side.id for side in sides if isinstance(side, ast.Name)}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign | ast.AnnAssign) and node.value:
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            if any(isinstance(t, ast.Name) and t.id in names for t in targets):
-                sides.append(node.value)
-    return {id(node) for side in sides for node in literals(side)}
-
-
-class Tests:
-    """The texts in the test files."""
-
-    def __init__(self, paths: Iterable[str | Path]) -> None:
-        self.whole: set[str] = set()
-        self.patterns: list[Pattern] = []
-        for path in paths:
-            with suppress(*UNREADABLE):
-                self.read(Path(path).read_bytes())
-
-    def read(self, source: bytes) -> None:
-        tree = parsed(source)
-        no_proof = expected(tree)
-        for node, parts in python_texts(tree):
-            if id(node) in no_proof or (None in parts and not isinstance(node, ast.JoinedStr)):
-                continue
-            for each in statements(parts):
-                if None in each:
-                    self.patterns.append(Pattern(each))
-                else:
-                    self.whole.add(one_space("".join(each)))
-
-    def wrote(self, text: str, depth: int = 0) -> set[str] | None:
-        """The texts that this one is made of, if all are written here; None if not."""
-        if text in self.whole:
-            return {text}
-        for pattern in self.patterns if depth <= DEEP else ():
-            # Whoever writes `f"SELECT {x} FROM {y}"` did not write each query that fits it.
-            gaps = pattern.gaps(text) if pattern.telling >= (1 if depth else 2) else None
-            if gaps is None:
-                continue
-            made_of = [self.wrote(gap, depth + 1) for gap in gaps if not is_value(gap)]
-            if None not in made_of:
-                return {text}.union(*made_of)
-        return None
+# --- the project ------------------------------------------------------------------------
 
 
 def also_in(path: Path, wanted: Collection[str]) -> set[str]:
@@ -319,11 +252,11 @@ def find_those_of_tests(recorder: Recorder, root: Path) -> None:
         return
     files = Files(root, SKIP, (".py", ".sql")).paths()
     paths = {one_name(os.path.realpath(path)): path for path in files}
-    ours = {one_name(os.path.realpath(path)): Path(path) for path in recorder.test_files}
-    ours |= {name: path for name, path in paths.items() if path.name == "conftest.py"}
-    tests, made_of = Tests(ours.values()), {}
+    ours = {one_name(os.path.realpath(path)) for path in recorder.test_files}
+    ours |= {name for name, path in paths.items() if path.name == "conftest.py"}
+    made_of = {}
     for i, entry in enumerate(queries):
-        found = [tests.wrote(one_space(text)) for text in entry.texts]
+        found = [recorder.writers.made_of.get(text) for text in entry.texts]
         if None not in found:
             made_of[i] = set().union(*found)
     wanted = set().union(*made_of.values())

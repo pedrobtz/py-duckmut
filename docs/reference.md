@@ -77,17 +77,25 @@ rows = con.execute(f"SELECT total FROM sales WHERE day = '{DAY}'").fetchall()
 To change this query says little about the SQL of your project. So duckmut leaves it out, and the
 report says how many there are. The view `sales` is judged as always.
 
-A query is left out only if its text is in a test file that pytest collected, or in a
-`conftest.py`, and in no other `.py` or `.sql` file below pytest's root directory. White space does not matter. If
-duckmut is not sure, it judges the query:
+A query is left out only if both of these hold:
 
-- An f-string counts as the text of the test if its fixed parts have at least two words that are not
-  SQL, such as a table and a column. What is put in must be a plain value, such as a name or a
-  date, or be written in the tests too.
-- A text that the test puts together with `+`, `%`, `.format()` or `join()` does not count.
-- A text that the test compares with `==` or `in` does not count: it can be what your code should make.
-- If an f-string or a template in another file can make the same text, the query is judged.
-- A helper module of the tests is another file. So is a test file that is not part of this run.
+- **duckmut sees that the test wrote it.** At each call of DuckDB with this query, it follows the query back
+  through the code that is running. It must come to a text or an f-string in a test file that pytest
+  collected, or in a `conftest.py`.
+- **No other `.py` or `.sql` file has the same text**, below pytest's root directory. White space does
+  not matter. An f-string or a template that can make the text counts too.
+
+duckmut can follow a name that only gets such texts, an argument of a function in the tests, and the
+values of `parametrize`. In all other cases it is not sure, and judges the query:
+
+- The query comes from a function of your project, also if a test has the same text to compare it with.
+- A function of your project runs it, as in `db.run("SELECT ...")`. The same goes for a helper module of the
+  tests, which is not a test file.
+- The test puts it together with a variable and `+`, `%`, `.format()` or `join()`, or gets it from a fixture
+  or an attribute such as `self.query`.
+- An f-string has an expression in it that is not written in the tests, such as `price - discount` from your
+  project. Names, numbers, texts in quotes and lists of these are fine.
+- A test file that is not part of this run has the same text.
 
 The same holds for a query in a fixture: one that is written there is left out, and one that the
 fixture reads from a `.sql` file or that your code runs is judged.
@@ -115,6 +123,7 @@ This adds it to `duckmut-accepted.json` in pytest's
       "name": "b92f7b345427",
       "operator": "join_type",
       "change": "LEFT JOIN -> INNER JOIN",
+      "view": null,
       "query": "SELECT c.name, sum(o.amount) AS total FROM customers AS c...",
       "file": "totals.sql",
       "reason": "Each customer has an order: the import refuses others."
@@ -126,6 +135,8 @@ This adds it to `duckmut-accepted.json` in pytest's
 - Commit the file. Write the `reason` by hand; duckmut keeps it, and any other key that you add.
 - Each run with `--duckmut` reads the file. It does not run the changes that are in it, counts them as
   "accepted" and leaves them out of the score.
+- Two views with the same text have changes with the same names. So `view` says which view an entry is
+  for, and is `null` for a query. An entry without `view` is for all of them.
 - To judge a change again, delete its entry.
 - If a query changes, its changes get new names and are judged again. The report then lists the
   old entries as out of date, and you can delete them: duckmut never removes one. It can only know
@@ -146,7 +157,17 @@ git does not ignore count too. A query or view is judged if one of these files c
 
 duckmut may not know where the text of a query was written, such as when Python code puts it together.
 Then it is judged if any file changed, except `.md` and `.rst` files. The report says how many
-these are.
+these are. Two more cases are in doubt:
+
+- The tests run an installed copy of your project. It can be another version than the files that git
+  shows.
+- A test file or a `conftest.py` was deleted. Its tests may have been the only ones that noticed a change, and duckmut does
+  not know which queries they read. So all queries and views are judged. A file that only moved
+  does not count.
+
+If you delete a test from a file that stays, duckmut judges only what the tests left in that file
+read. A query that only the deleted test and tests in other files read is not judged. Run
+without `--duckmut-since` if you remove tests.
 
 All tests that read such a query judge it, also those that did not change. The whole suite still runs
 once. A changed table, data file or view does not count as a change of the queries that read it.

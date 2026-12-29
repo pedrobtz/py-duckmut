@@ -26,6 +26,7 @@ class Choice:
     before: int = 0  # the queries and views before --duckmut-since
     after: int = 0
     doubtful: int = 0  # those of `after` that perhaps did not change
+    lost_tests: bool = False  # whether git shows that a test file was deleted
 
 
 def named(recorded: Recorded, text: str) -> list[str] | None:
@@ -81,17 +82,15 @@ def choose(
         why = since.judge_these(recorder, [r for r, _ in choice.chosen])
         choice.since, choice.changed = since.ref, bool(since.changed)
         choice.before, choice.after = len(choice.chosen), len(why)
-        choice.doubtful = sum(why.values())
+        choice.doubtful, choice.lost_tests = sum(why.values()), since.lost_tests
         choice.chosen = [(r, names) for r, names in choice.chosen if id(r) in why]
     if accepted:
-        reasons = accepted.reasons
-        choice.accepted = [
-            (r, name, reasons[name])
-            for r, names in choice.chosen
-            for name in names
-            if name in reasons
+        found = [
+            (r, name, accepted.reason(r, name)) for r, names in choice.chosen for name in names
         ]
-        left = [(r, [n for n in names if n not in reasons]) for r, names in choice.chosen]
+        choice.accepted = [each for each in found if each[2] is not None]
+        known = {(id(r), name) for r, name, _ in choice.accepted}
+        left = [(r, [n for n in names if (id(r), n) not in known]) for r, names in choice.chosen]
         choice.chosen = [(r, names) for r, names in left if names]
         if whole and not (only or since or recorder.lost):
             choice.out_of_date = accepted.unknown(recorder)
