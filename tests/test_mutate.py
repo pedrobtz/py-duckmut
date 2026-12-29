@@ -287,17 +287,19 @@ def test_the_time_that_a_test_takes_anyway_is_not_part_of_the_limit(mutate):
 
 def test_a_query_on_the_default_connection_is_stopped_too(mutate):
     """Python's object for that connection does not last."""
-    slow = "SELECT count(*) FROM range(300000) a, range(300000) b WHERE a.range = b.range"
+    slow = "SELECT count(*) FROM range(1000000) a, range(1000000) b WHERE a.range = b.range"
+    start = time.monotonic()
     found = mutate(
         f"""
         import duckdb
 
         def test_it():
-            assert duckdb.sql("{slow}").fetchall() == [(300000,)]
+            assert duckdb.sql("{slow}").fetchall() == [(1000000,)]
     """,
         "--duckmut-timeout=0.3",
     )
     assert found.verdicts(sql=slow)["drop WHERE"] == "timeout"
+    assert time.monotonic() - start < 60  # it takes minutes if nothing stops it
 
 
 def test_the_timeout_can_be_longer_or_shorter(mutate, pytester):

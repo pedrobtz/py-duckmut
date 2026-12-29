@@ -76,7 +76,7 @@ class Fixtures:
 
         def asked(name: str) -> Any:
             found = ask(name)
-            if found in self.last:  # not `request`
+            if name != "request" and found in self.last:
                 setup.uses.append(self.last[found])
             return found
 
