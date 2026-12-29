@@ -394,10 +394,13 @@ class Judge:
         self.started = time.monotonic()
         change = self.recorder.change
         if change and not change.check:
-            change.limit(self.limit + self.took[item.nodeid])
+            change.seconds = self.limit + self.took[item.nodeid]
 
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_makereport(self, call: pytest.CallInfo) -> Generator[None, Any, Any]:
+        change = self.recorder.change
+        if call.excinfo and change and change.applied:
+            change.watch()  # to show an error kept from a fixture can run the query again
         report = yield
         error = call.excinfo.value if call.excinfo else None
         if isinstance(error, KeyboardInterrupt):  # which pytest keeps with --pdb

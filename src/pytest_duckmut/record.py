@@ -425,6 +425,8 @@ class Recorder:
     @contextmanager
     def during(self, reader: Reader) -> Iterator[None]:
         before, self.reader = self.reader, reader
+        if self.fixtures_changed():  # a relation from there runs the query without a call
+            self.change.watch()
         try:
             yield
         except BaseException as error:

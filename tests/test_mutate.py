@@ -1155,6 +1155,32 @@ def test_the_limit_is_also_for_a_fixture(mutate):
     assert found.verdicts(sql=slow)["drop WHERE"] == "timeout"
 
 
+def test_the_limit_is_also_for_a_relation_from_a_fixture(mutate):
+    """The second test runs the changed query without any call that has its text."""
+    slow = "SELECT count(*) FROM range(1000000) a, range(1000000) b WHERE a.range = b.range"
+    start = time.monotonic()
+    found = mutate(
+        BASE
+        + fixture("lazy", f"return duckdb.sql('{slow}')", "module")
+        + "def test_it(lazy): pass\ndef test_too(lazy): assert lazy.fetchall() == [(1000000,)]\n",
+        "--duckmut-timeout=0.3",
+    )
+    assert found.verdicts(sql=slow)["drop WHERE"] == "timeout"
+    assert time.monotonic() - start < 60
+
+
+def test_the_time_before_the_change_is_not_part_of_the_limit(mutate):
+    """A fixture that is slow only when it is set up for the first mutant."""
+    found = mutate(
+        BASE
+        + "import time\nmade = []\n"
+        + fixture("slow", "made.append(1); time.sleep(3 * (len(made) == 4))")
+        + "def test_it(slow): assert (3,) in ask()\n",
+        "--duckmut-timeout=1",
+    )
+    assert set(found.verdicts(sql=QUERY).values()) == {"survived", "killed"}
+
+
 def test_a_slow_fixture_of_an_earlier_test_is_not_part_of_the_limit(mutate):
     found = mutate(
         BASE
