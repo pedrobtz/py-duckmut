@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import suppress
 
 import duckdb
 import pytest
@@ -383,16 +384,29 @@ def test_an_interrupt_leaves_the_rest_not_judged(pytester, monkeypatch, to_all):
     out = pytester.path / "out.json"
     command = [sys.executable, "-m", "pytest", "--duckmut", "-n2", f"--duckmut-json={out}"]
     monkeypatch.setenv("PYTHONUNBUFFERED", "1")
-    with (pytester.path / "output").open("w") as output:
-        run = subprocess.Popen(command, stdout=output, stderr=output, start_new_session=True)
+    printed = pytester.path / "output"
+    with printed.open("w") as output:
+        run = subprocess.Popen(
+            command,
+            stdout=output,
+            stderr=output,
+            start_new_session=True,
+            # A shell starts a job in the background with this signal ignored.
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+        )
+    try:
         end = time.monotonic() + 60
-        while not (pytester.path / "slow").exists() or "view main.v: 4" not in (
-            pytester.path / "output"
-        ).read_text("utf-8"):
+        while not (
+            (pytester.path / "slow").exists() and "view main.v: 4" in printed.read_text("utf-8")
+        ):
             assert run.poll() is None and time.monotonic() < end
             time.sleep(0.05)
         (os.killpg if to_all else os.kill)(run.pid, signal.SIGINT)
         assert run.wait(30) == pytest.ExitCode.INTERRUPTED
+    finally:
+        with suppress(ProcessLookupError, PermissionError):  # nothing is left, as it should be
+            os.killpg(run.pid, signal.SIGKILL)
+        run.wait()
     found = json.loads(out.read_text("utf-8"))
     verdicts = {
         e["view"] or e["sql"]: {(m["verdict"], m.get("reason")) for m in e["mutants"]}
