@@ -660,7 +660,7 @@ def test_a_relation_that_only_a_mutant_reads_is_watched_too(mutate):
         (['CREATE VIEW "o-ver" AS FROM {name}', 'PIVOT "o-ver" ON x'], "not judged"),
         (['CREATE MACRO "m-1"() AS TABLE FROM {name}', 'FROM "m-1"()'], "not judged"),
         (["FROM query_table({name_as_text})"], "not judged"),
-        (["COPY t TO {text}"], "survived"),
+        (["PIVOT (SELECT x, {text} AS k FROM t) ON x USING max(k)"], "survived"),
     ],
     ids=["pivot", "view", "macro", "query_table", "text"],
 )
