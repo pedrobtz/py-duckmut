@@ -1597,7 +1597,7 @@ def test_a_run_with_nothing_to_judge_says_why(pytester, suite, options, why, wor
     ],
 )
 def test_a_run_whose_changes_were_not_judged_says_so(mutate, query, below):
-    skip = "import duckdb, pytest\n\ndef test_it():\n    duckdb.execute(QUERY)"
+    skip = "import duckdb, pytest\n\ndef test_it():\n    duckdb.execute(QUERY).fetchall()"
     dropped = "refuses" in below
     skip += "" if dropped else "\n    pytest.skip('no')"
     found = mutate(
