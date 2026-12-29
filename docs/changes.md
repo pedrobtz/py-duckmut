@@ -1,0 +1,112 @@
+# What is changed and what is not
+
+duckmut changes one place of a query at a time. The names in the first column are in
+the [JSON file](reference.md#the-json-file), as `operator`.
+
+## What is changed
+
+| Name | Change |
+| --- | --- |
+| `join_type` | `INNER`, `LEFT`, `RIGHT` or `FULL JOIN` to each of the others; `SEMI` to `ANTI JOIN` and back |
+| `distinct_drop` | drop a `DISTINCT` or `DISTINCT ON` |
+| `aggregate` | `sum` to `avg` and `min` to `max`, and back; `count(x)` to `count(*)`; drop the `DISTINCT` in `count`, `sum` or `avg` |
+| `set_operation` | `UNION`, `UNION ALL`, `INTERSECT` or `EXCEPT` to each of the others |
+| `order_drop` | drop one key of an `ORDER BY`, where the order can be seen in the result |
+| `filter_drop` | drop a `WHERE`, `HAVING` or `FILTER`, or one of its conditions joined with `AND`; also one of several in the `ON` of a join |
+| `comparison` | `>` to `>=` and `=`, `<` to `<=` and `=`, `>=` to `>` and `=`, `<=` to `<` and `=`, `=` to `>=` and `<=`; `<>` to `=` outside of filters |
+| `logic` | `AND` to `OR`, and back |
+| `arithmetic` | `+` to `-`, and back |
+| `between` | leave the lower or the upper bound out of a `BETWEEN` |
+| `like` | drop the `%` at the start or the end of a `LIKE` or `ILIKE` pattern |
+| `is_null` | `IS NULL` to `IS NOT NULL`, and back, outside of filters |
+| `coalesce_drop` | `coalesce(x, ...)` to `x` |
+| `frame_bound` | a number in a window's frame, one more and one less |
+| `partition_drop` | drop one key of a window's `PARTITION BY` |
+| `lag_lead` | `lag` to `lead`, and back |
+| `qualify_drop` | drop a `QUALIFY`, or one of its conditions joined with `AND` |
+| `asof_reverse` | the direction of an `ASOF JOIN`, such as `>=` to `<=` |
+| `constant` | an integer, one more or one less |
+
+"Outside of filters": in a filter that change would turn the condition around. Tests that
+notice a dropped condition notice that too, so only the drop is tried.
+
+## Off by default
+
+These gave almost only noise in the projects on which duckmut was tried. A test run never
+makes them; there is no option for it. `python -m pytest_duckmut.mutate query.sql --all` lists them.
+
+| Name | Change | Why it is off |
+| --- | --- | --- |
+| `distinct_add` | add a `DISTINCT` | It rarely changes the result. 113 of 115 survived, and of five that were read, one showed a gap in the tests. |
+| `group_drop` | drop a key of a `GROUP BY` | The key is usually also selected, and then DuckDB refuses the query. All 39 were invalid. |
+| `null_as_value` | `=` to `IS NOT DISTINCT FROM`, `<>` to `IS DISTINCT FROM` | No test noticed one, and none of the 11 that were read showed a gap. |
+| `ranking` | `rank`, `dense_rank` or `row_number` to each of the others | It matters only where rows tie. |
+| `frame_mode` | `ROWS` to `RANGE` in a window's frame, and back | It matters only where rows tie. No test noticed any of the 11 of these last two kinds. |
+
+## What is left out as pointless
+
+Some changes cannot matter, whatever the data. duckmut leaves out those that it can prove:
+
+- By the query and the constraints that your tables declare, such as a primary key, `NOT NULL` or a
+  foreign key. For example, `LEFT JOIN` to `INNER JOIN` is not tried if a foreign key gives each
+  row a match. These are not in the report.
+- By DuckDB's query plan: if it is the same for both queries, the change is counted as
+  one that DuckDB "runs just as it runs the original".
+
+It never looks at the rows in your tables for this, because then weak test data would hide a change.
+What it cannot prove stays in the list of survivors, so some of those are equivalent too.
+
+## What is not changed in a SELECT
+
+- Columns and tables: none is replaced by another. So a join on the wrong column is not imitated.
+- Constants that are not integers: decimals, dates and text, apart from the `%` in a `LIKE`.
+- `*` and `/`, `CASE` branches, `NOT`, casts, and functions that are not in the table above.
+- `CROSS JOIN` and tables with a comma between them, `UNION BY NAME`, and `ASOF JOIN ... USING`.
+- Nothing is added, such as a condition that is missing.
+
+## What is not seen, or not changed
+
+The report counts most of these under "Not mutated, by reason":
+
+- Statements that are not a `SELECT`, such as `INSERT` or `CREATE TABLE AS`. If one reads a view,
+  the view is changed.
+- A `SELECT` that DuckDB cannot write as JSON, such as a `PIVOT`.
+- Queries built with the methods of a relation, such as `con.table("t").filter("x > 2")`.
+- Queries that run outside the body of a test: in a fixture, `setUp` or `tearDown`. A view is changed
+  wherever it was created. The queries of an `async` test method of `unittest` count as outside, too.
+- A `SELECT` that is not the last in a string with several statements, because nobody gets its rows.
+
+These are not seen at all, so the report does not mention them:
+
+- Queries in another process, such as a script that a test starts, or the `duckdb` command.
+- The query inside a macro. The query that calls it is changed as usual.
+
+## Limits
+
+- DuckDB does not give the plan of a query that reads a file. For CSV and Parquet files,
+  duckmut compares the plans with empty tables in place of the files. This does not work if the
+  connection also has temporary tables, macros or variables of its own. It does not work for other
+  kinds of files or for Python variables, such as a data frame, either. For those queries, more
+  of the survivors are equivalent.
+- If a test relies on the order of rows without an `ORDER BY`, it can fail because a change gives
+  another order. That counts as noticed.
+- DuckDB often gives rows in the order in which they were stored. So a dropped `ORDER BY` can survive
+  although the test checks the order. Store the rows in another order.
+- The order of rows can differ between runs if duckmut cannot set the number of threads: if the
+  settings of the database are locked, if `external_threads` is above 1, or if one string sets `threads`
+  and then runs a query.
+
+## How much noise to expect
+
+We do not know in general. This is what was measured, on small samples:
+
+- **Survivors that no test can notice.** 44 survivors from the public project
+  [wowperf](https://github.com/Dudesons/wowperf) were read, all of kinds that are on by default. 35
+  showed a gap in the tests, 8 were equivalent and 1 was neither. A rule for joins that was added
+  afterwards removes 2 of the 8, which leaves 6 of 42, counted on the same sample. An AI model
+  proposed the labels and the maintainer accepted them.
+- **Real mistakes.** Ten faults that public projects had fixed in their queries were compared with
+  the changes that duckmut makes to the fixed query. Four are made exactly. For two there is a weak
+  match, which a test can notice without seeing the fault. Four are missed: a join on
+  another column, a join that repeats rows, a range that ends too early on its last day,
+  and a condition too many.

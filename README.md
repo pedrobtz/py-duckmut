@@ -1,97 +1,178 @@
 # pytest-duckmut
 
-A pytest plugin for mutation testing of queries that run on DuckDB. It
-reruns your tests against queries changed in one place, such as a join type,
-a comparison or a window's `PARTITION BY`, and lists the changes that no test noticed.
+Do your tests notice when a DuckDB query is wrong? `pytest-duckmut` changes your
+queries in one place at a time, such as `LEFT JOIN` to `INNER JOIN` or `>` to `>=`, and runs
+your tests again. If the tests still pass, it lists the change: a mistake like that
+could be in your query, and no test would tell you. This is called mutation testing.
 
-**Status: early.** The package is not on PyPI. It needs DuckDB 2.0.1 or
-newer and Python 3.11 or newer, on Linux, macOS or Windows. See the
-[design](https://github.com/pedrobtz/duckmut/blob/main/.agents/design.md) and
-[roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md).
+It is a [pytest](https://docs.pytest.org) plugin. You do not change your tests or your SQL.
 
-## Use
+## Install
 
 ```sh
-pytest --duckmut
+pip install pytest-duckmut
 ```
 
-This runs your suite once and notes which queries each test runs and which views
-they read. Then it changes each query and view in one place at a time, reruns only
-the tests that read it, and reports what they noticed:
+It needs Python 3.11, DuckDB 2.0.1 and pytest 8.0, or newer versions of them. It is tested on
+Linux, macOS and Windows.
+
+## Example
+
+A query, in `totals.sql`:
+
+```sql
+SELECT c.name, sum(o.amount) AS total
+FROM customers AS c
+LEFT JOIN orders AS o ON o.customer_id = c.id
+GROUP BY c.name
+ORDER BY total DESC
+```
+
+A test for it, in `test_totals.py`:
+
+```python
+from pathlib import Path
+
+import duckdb
+
+
+def test_totals():
+    con = duckdb.connect()
+    con.execute("CREATE TABLE customers (id INTEGER, name VARCHAR)")
+    con.execute("CREATE TABLE orders (customer_id INTEGER, amount INTEGER)")
+    con.execute("INSERT INTO customers VALUES (1, 'Ana'), (2, 'Ben')")
+    con.execute("INSERT INTO orders VALUES (1, 30), (2, 20)")
+    rows = con.execute(Path("totals.sql").read_text()).fetchall()
+    assert rows == [("Ana", 30), ("Ben", 20)]
+```
+
+The test passes. How much does it check? Add `--duckmut` (`-q` only makes the output shorter):
+
+```sh
+pytest --duckmut -q
+```
 
 ```text
-view main.totals: 4 survived
-  sql/orders.sql:9: sum() -> avg()  [632e40555a5d]
-  sql/orders.sql:11: LEFT JOIN -> INNER JOIN  [7833aacd56fb]
-  sql/orders.sql:11: LEFT JOIN -> RIGHT JOIN  [a51d00522adb]
-  sql/orders.sql:11: LEFT JOIN -> FULL JOIN  [860629876a98]
-  Tests that read it and passed:
-    test_orders.py::test_totals
+.                                                                        [100%]
+=================================== duckmut ====================================
+Each query and view was changed in one place at a time, and the tests that read it
+were run again. A change that survived is one that no test noticed: give a test
+rows for which the change matters, or let it check more of the result.
 
-Score: 33.3%, 2 of 6 changes were noticed
+SELECT c.name, sum(o.amount) AS total FROM customers AS c...: 5 survived
+  totals.sql:5: drop ORDER BY key 1  [ba74d40a240a]
+  totals.sql:1: sum() -> avg()  [8178cd88a2c5]
+  totals.sql:3: LEFT JOIN -> INNER JOIN  [b92f7b345427]
+  totals.sql:3: LEFT JOIN -> RIGHT JOIN  [16f10a92b614]
+  totals.sql:3: LEFT JOIN -> FULL JOIN  [fa6f36cd7c72]
+  Tests that read it and passed:
+    test_totals.py::test_totals
+
+Score: 28.6%, 2 of 7 changes were noticed
      2  killed       a test failed
      0  query error  a test failed because DuckDB raised an error
      0  timeout      a test ran for too long, or out of memory
-     4  survived     every test passed
+     5  survived     every test passed
+Dropped before the tests: 0 that DuckDB refuses, 0 that it runs just as it runs the original
+Not mutated, by reason:
+     4  not a SELECT
+1 passed in 0.34s
 ```
 
-A change that survived is one that no test noticed. Here, every customer in the test
-data has exactly one order that counts, and every order has a customer, so neither the
-kind of join nor `sum` matters. With a customer who has no order, one who has two, and
-an order without a customer, all four would be noticed.
+Two changes were noticed and five were not. The test data is the reason: each
+customer has exactly one order, each order has a customer, and the rows are already in the
+right order. So give the test a customer with two orders, one with none, and an order
+without a customer:
 
-The report also names the changes that could not be judged and the tests that had to
-be left out, with the reason. Your database and your tests' own results stay as they
-are.
+```diff
+-    con.execute("INSERT INTO customers VALUES (1, 'Ana'), (2, 'Ben')")
+-    con.execute("INSERT INTO orders VALUES (1, 30), (2, 20)")
++    con.execute("INSERT INTO customers VALUES (1, 'Ana'), (2, 'Ben'), (3, 'Eva')")
++    con.execute("INSERT INTO orders VALUES (1, 30), (2, 20), (2, 20), (4, 10)")
+     rows = con.execute(Path("totals.sql").read_text()).fetchall()
+-    assert rows == [("Ana", 30), ("Ben", 20)]
++    assert rows == [("Ben", 40), ("Ana", 30), ("Eva", None)]
+```
 
-After your suite's own run, DuckDB gets one thread, so that rows without an `ORDER BY`
-come in the same order each time and the same suite gets the same verdicts. A test that
-needs more threads is left out.
+```sh
+pytest --duckmut -q
+```
 
-| Option | |
-| --- | --- |
-| `--duckmut-only NAME` | Judge only this view or this one change (the name in brackets), or else the queries that contain this text. Can be given more than once. |
-| `--duckmut-fail-under PERCENT` | Fail if the score is lower, or if nothing could be judged. Without it, survivors do not fail the run. |
-| `--duckmut-timeout SECONDS` | Stop a test that takes this much longer with a change than without. The default is 10. |
-| `--duckmut-json FILE` | Also write everything to a file. |
-| `--duckmut-record` | Instead of `--duckmut`: only list the changes. |
+```text
+.                                                                        [100%]
+=================================== duckmut ====================================
+Each query and view was changed in one place at a time, and the tests that read it
+were run again. A change that survived is one that no test noticed: give a test
+rows for which the change matters, or let it check more of the result.
 
-Each change gets new fixtures of every scope, so a slow session fixture is slow once
-per change. Only the queries that run in a test's body are changed, not those of its
-fixtures; a view that the body reads is, wherever it was created.
+Score: 100.0%, 7 of 7 changes were noticed
+     7  killed       a test failed
+     0  query error  a test failed because DuckDB raised an error
+     0  timeout      a test ran for too long, or out of memory
+     0  survived     every test passed
+Dropped before the tests: 0 that DuckDB refuses, 0 that it runs just as it runs the original
+Not mutated, by reason:
+     4  not a SELECT
+1 passed in 0.34s
+```
 
-### Parallel runs
+## Read the report
 
-With [`pytest-xdist`](https://pytest-xdist.readthedocs.io), `pytest --duckmut -n 4`
-shares the changes among four workers. The verdicts, the report and the exit status are
-those of a run without workers, if your suite gives the same results in both. It is
-tested with pytest-xdist 3.2 and newer.
+| In the report | Meaning | In the score |
+| --- | --- | --- |
+| killed | A test failed, so your tests noticed the change. | yes, as noticed |
+| query error, timeout | A test failed because DuckDB raised an error, or because the query ran for too long or out of memory. | yes, as noticed |
+| survived | Every test that read the query passed. No test noticed. | yes, as not noticed |
+| that DuckDB refuses | The changed query is invalid, so it was not tried. | no |
+| that it runs just as it runs the original | The changed query is equivalent: DuckDB has the same plan for both. It was not tried. | no |
+| not judged | It could not be tried in a way that says something. The report gives the reason. | no |
 
-- A test can run in two workers at the same time, also with `--dist loadgroup` or
-  `loadfile`. So it must keep its files in pytest's `tmp_path`, and share no server or
-  fixed path. A test that finds its DuckDB file open in another worker is not used for a
-  verdict, but duckmut cannot see other clashes.
-- If a worker dies, the change it was trying is not judged, and another worker goes on
-  with the rest. If one dies during the suite's own run, no change is said to survive,
-  because the tests it had run might have noticed.
-- Each worker first runs the tests once more with nothing changed, so more workers do
-  not shorten that part.
+`totals.sql:3` is the file and line. A query that is not in a `.sql` file has only `line 3`,
+counted from the start of the query. The code in brackets is the name of the change.
 
-### Limits
+## What to do with a survivor
 
-- Some changes can never matter, and DuckDB's query plans show many of them, also for
-  queries and views that read CSV or Parquet files. They show less for a query that
-  reads another kind of file or a Python variable, or whose connection has temporary
-  tables, macros or variables of its own. There, changes that no test can notice are
-  listed as survivors, and lower the score.
-- Constants change only if they are integers, not decimals, dates or text.
-- A test that relies on the order of rows without an `ORDER BY` can fail because a change
-  gives another order. That counts as noticed, the same way in each run.
-- One thread often gives rows in the order in which they were stored. So a dropped
-  `ORDER BY` can survive although a test compares the order.
-- The order can still differ between runs if the database's settings are locked or
-  `external_threads` is above 1, so that the number of threads cannot be set, or if one
-  string sets `threads` and then runs a query.
+Look at one change at a time. `-v` also prints the changed SQL:
+
+```sh
+pytest --duckmut --duckmut-only b92f7b345427 -v
+```
+
+Then ask: for which rows would the two queries give different results?
+
+1. **You find such rows.** Add them to a test, as above.
+2. **The test data has them already.** Then the test does not check enough of the result, for
+   example only the number of rows. Check more of it.
+3. **There are none, or they cannot occur in your data.** Leave it. No good test can notice
+   this change.
+
+The third kind is noise, and you will see some. In a sample of 44 survivors from one public
+project, 8 were of this kind. A rule added after that removes 2 of the 8, which leaves 6 of
+42. That is one small sample, not a rate to expect. So do not aim for a score of 100%.
+
+A high score does not prove that a query is right, either. We took ten real mistakes that
+public projects had fixed in their DuckDB queries. For four, duckmut makes exactly that change.
+For two, it makes one that is only partly the same, which a test can notice without seeing the
+mistake. Four it misses.
+
+## Good to know
+
+- Your tests run many times, so a slow suite takes long. Start with one test file, or with one view
+  (`--duckmut-only my_view`). With `pytest-xdist`, `pytest --duckmut -n 4` shares the work among four
+  processes.
+- Survivors do not fail the run, unless you ask for it with `--duckmut-fail-under`.
+- Only what runs in the body of a test is changed, not what runs in a fixture. A
+  view that a test reads is changed wherever it was created.
+- Only a `SELECT` is changed, and not everything in it. For example, no column is replaced
+  by another.
+
+More:
+
+- [Reference](https://github.com/pedrobtz/py-duckmut/blob/main/docs/reference.md): all options,
+  parallel runs, the JSON file.
+- [What is changed and what is not](https://github.com/pedrobtz/py-duckmut/blob/main/docs/changes.md):
+  every kind of change, those that are off by default, and the limits.
+- [Changelog](https://github.com/pedrobtz/py-duckmut/blob/main/CHANGELOG.md)
 
 ## License
 

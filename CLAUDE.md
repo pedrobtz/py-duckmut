@@ -17,7 +17,8 @@ Don't copy its text here.
 ## Current state
 
 Scaffolded 2026-12-28. The plugin lists a suite's mutants, runs them and reports
-the survivors, in one process or with `pytest-xdist` (Stages 1 to 5). Stage 4's sample
+the survivors, in one process or with `pytest-xdist`. Stages 1 to 6 are done; Stage 7 makes
+it ready to release as 0.1.0, which the maintainer starts. Stage 4's sample
 of a new public project is in `layer_a/wowperf/`; it is evidence too, so don't edit it.
 Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
@@ -30,6 +31,7 @@ one pull request each.
 ```sh
 uv sync                  # install, including the dev group
 uv run pytest            # tests; -n 4 is faster
+uv build --clear && uv run --no-project tests/check_dist.py   # the packages and the README
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv build                 # sdist and wheel into dist/
@@ -52,7 +54,7 @@ the statements of a script, which loses a view's file.
 
 CI: `ci.yml` is quick and runs on each pull request. `full.yml` has every system, Python and
 the lowest and newest dependencies; it runs on `main`, weekly, by dispatch and on a pull
-request with the label `full-ci`. macOS and Windows get one job each, for all Pythons.
+request with the label `full-ci`. `release.yml` uploads to TestPyPI or PyPI; only the maintainer starts it. macOS and Windows get one job each, for all Pythons.
 
 - `rules.py`: refuses a mutant that no data can tell from the original. It must
   be certain; in doubt the mutant is kept.
@@ -144,4 +146,9 @@ Fixed by the design:
 ## Definition of done
 
 Tests, `ruff check` and `ruff format --check` pass, and a user-visible change
-has a line under `## Unreleased` in `CHANGELOG.md`.
+has a line in `CHANGELOG.md` under the version to come: what a user gets, not how it was made.
+
+`README.md` is short and for users; `docs/reference.md` and `docs/changes.md` have the rest.
+`tests/check_dist.py` runs each command in the README and compares the output that it shows, so
+change that by hand from its message. `tests/test_docs.py` compares the names of options and
+operators with the code. Links in the README are whole URLs, because PyPI shows it too.
