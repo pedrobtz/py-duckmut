@@ -468,8 +468,9 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
     "identifier": (constant,),
 }
 # Stage 0: a DISTINCT rarely changes anything, and a dropped key is still selected.
-# Stage 4: the other two matter only where rows tie, and no test had a tie (0 of 9 killed).
-OFF_BY_DEFAULT = ("distinct_add", "group_drop", "ranking", "frame_mode")
+# Stage 4: two matter only where rows tie, and no test noticed one (0 of 11). `=` that also
+# matches NULL with NULL was never noticed either, and of 11 labelled none was a hole.
+OFF_BY_DEFAULT = ("distinct_add", "group_drop", "ranking", "frame_mode", "null_as_value")
 
 
 # --- mutants ---------------------------------------------------------------------------

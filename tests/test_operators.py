@@ -467,7 +467,7 @@ def test_a_lookalike_of_a_not_null_column_is_kept(family, sql):
     family.execute("CREATE TEMP TABLE parent AS SELECT NULL::INTEGER AS id")
     family.execute("CREATE TABLE holders (j JSON NOT NULL, u UNION(i INTEGER) NOT NULL)")
     family.execute("INSERT INTO holders VALUES ('null', union_value(i := NULL::INTEGER))")
-    (mutant,) = with_change(mutants(family, sql), EQUAL)
+    (mutant,) = with_change(mutants(family, sql, off=()), EQUAL)
     assert family.execute(sql).fetchall() != family.execute(mutant.sql).fetchall()
 
 
@@ -560,6 +560,7 @@ def test_no_rule_reads_the_rows(con):
         ("group_drop", TWO_KEYS),
         ("ranking", RANK),
         ("frame_mode", FRAME),
+        ("null_as_value", "SELECT x = y FROM a"),
     ],
 )
 def test_a_noisy_operator_is_off_until_asked_for(con, operator, sql):

@@ -10,15 +10,16 @@ import pytest
 
 from layer_a.queries import LATER, every_mutant
 from layer_a.run import RESULTS
+from layer_a.wowperf import FOLDER, differs
 from pytest_duckmut.mutate import OFF_BY_DEFAULT, mutants
 
 pytestmark = pytest.mark.skipif(duckdb.__version__ < "2", reason="Layer A needs DuckDB 2.x")
 
 # Survivors: all, refused by a rule, off by default, still there.
 SURVIVORS = {
-    "dbt": (330, 31, 65, 234),
-    "public": (436, 56, 41, 339),
-    "tpch": (274, 97, 7, 170),
+    "dbt": (330, 31, 97, 202),
+    "public": (436, 56, 58, 322),
+    "tpch": (274, 97, 8, 169),
 }
 # Those labelled equivalent that are still there. No constraint or query text rules
 # them out: two rest on another model or a dbt test, one on two joins together.
@@ -40,9 +41,10 @@ def judged(set_):
                 if schema:
                     con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema[1]}")
                 con.execute(table)
+            by_rules = {m.name for m in mutants(con, query["sql"], off=LATER)}
             now = {m.name for m in mutants(con, query["sql"], off=(*OFF_BY_DEFAULT, *LATER))}
             for m in every_mutant(con, query["sql"]):
-                off = "off" if m.operator in OFF_BY_DEFAULT else "refused"
+                off = "off" if m.name in by_rules else "refused"
                 remade.append((name, m, "kept" if m.name in now else off))
             assert now <= {m.name for _, m, _ in remade}
     return results, remade
@@ -84,3 +86,16 @@ def test_no_label_but_equivalent_is_refused():
     assert (counts["equivalent", "refused"], counts["equivalent", "off"]) == (6, 2)
     left = {x["id"] for x in labels if x["maintainer"] == "equivalent" and now[x["id"]] == "kept"}
     assert left == STILL_THERE
+
+
+def test_stage_4s_sample():
+    """Its example data shows each change that is not equivalent, and its gate holds."""
+    labels = json.loads((FOLDER / "labels.json").read_text("utf-8"))
+    assert Counter(x["maintainer"] for x in labels) == {"hole": 35, "equivalent": 13, "neither": 2}
+    assert [
+        x["id"] for x in labels if bool(x["witness"]) == (x["maintainer"] == "equivalent")
+    ] == []
+    assert [x["id"] for x in labels if x["witness"] and not differs(x)] == []
+    left = Counter(x["maintainer"] for x in labels if x["operator"] not in OFF_BY_DEFAULT)
+    assert left == {"hole": 35, "equivalent": 8, "neither": 1}
+    assert left["equivalent"] / left.total() < 1 / 4

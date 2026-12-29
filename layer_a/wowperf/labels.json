@@ -1,0 +1,1414 @@
+[
+ {
+  "id": "1648054aaca6",
+  "number": 1,
+  "operator": "join_type",
+  "change": "INNER JOIN -> FULL JOIN",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "A seat with no fight, or a fight with no seat, has NULL on one side, and the inner join to damage_taken that follows (t.report_code = s.report_code, t.ts <= f.start_ms + s.alive_ms) drops both. The full join therefore adds no row.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The extra rows of a FULL JOIN have a NULL on the seat's side or on the fight's. The next inner join, to damage_taken, compares both the seat's keys and f.start_ms, so it drops them all."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "9af19dc73359",
+  "number": 2,
+  "operator": "filter_drop",
+  "change": "drop condition 1 of 3",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A night with two bosses at one difficulty: hits of the same ability id (melee, a shared spell) on the other boss's pulls are read too.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3493, 'Gore Rattle', 5, 20, FALSE, 40.0, 90000, 150000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000), ('aNightOne', 2, 'lost', 60000);\nINSERT INTO players(report_code, fight_id, actor_id, name, class_name, spec, role) VALUES ('aNightOne', 1, 11, 'Raider11', 'Mage', 'Fire', 'damage'), ('aNightOne', 2, 11, 'Raider11', 'Mage', 'Fire', 'damage');\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 11, 1, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400), ('aNightOne', 2, 0, 95000, 702, 11, 1, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ],
+   [],
+   [
+    1
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A night often holds two bosses at one difficulty. An ability both use, such as melee (id 1), is then read on the other boss's pulls too."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3c35f69a2583",
+  "number": 3,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A band of the same buff in a later pull of the night hides the aura of an earlier pull that no band dates.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO auras(report_code, fight_id, actor_id, ability_id, name, start_ms, end_ms) VALUES ('aNightOne', 1, 11, 500, 'Arcane Intellect', 1000, 61000);\nINSERT INTO buff_bands(report_code, fight_id, source_id, target_id, ability_id, start_ms, end_ms) VALUES ('aNightOne', 2, 11, 11, 500, 95000, 120000);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A buff carried through one pull and freshly gained in a later pull of the report makes the NOT EXISTS find the later pull's band, and the carried buff is lost."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3ae31d4131ae",
+  "number": 4,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Two reports that both hold a fight 1: the later report's hits also join the earlier report's fight, so the damage is counted twice.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('bNightTwo', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 40000, 140000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000), ('bNightTwo', 1, 'lost', 100000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('bNightTwo', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO damage_done(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, subtracts) VALUES ('bNightTwo', 1, 0, 50000, 11, 702, 900, 1000, 0, NULL);",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Fight ids restart in each report, so a pull with the same fight id in a report of lower code joins too: the damage is given a second time, under that pull's boss and side or summed twice."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "680765825d4d",
+  "number": 5,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "The two operators differ only where both fight ids are NULL, and the next join, f.fight_id = s.fight_id, drops a seat whose fight id is NULL.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "A seat with a NULL fight_id would now match a player with a NULL fight_id, but the next join, f.fight_id = s.fight_id, still drops it."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "5cae6ad1b08c",
+  "number": 6,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Each ability also joins the icons of every ability with a higher id: the icon can be another's, and the hits are repeated, so five direct hits pass the threshold of ten.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO abilities(report_code, ability_id, name, icon) VALUES ('aNightOne', 100, 'Cleave', 'cleave.jpg'), ('aNightOne', 200, 'Bite', 'bite.jpg');\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 11, 100, 100000, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400), ('aNightOne', 1, 1, 6000, 702, 11, 100, 110000, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400), ('aNightOne', 1, 2, 7000, 702, 11, 100, 120000, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400), ('aNightOne', 1, 3, 8000, 702, 11, 100, 130000, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400), ('aNightOne', 1, 4, 9000, 702, 11, 100, 140000, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Icons of every ability with a higher id now join, so the hits are repeated: five hits pass the threshold of ten and get a high share, and another ability's icon may be given."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "f8761d98e345",
+  "number": 7,
+  "operator": "join_type",
+  "change": "INNER JOIN -> LEFT JOIN",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "A seat with no enemy cast has c.* NULL, and the inner join to actors on c.report_code, like the filter c.event_type = 'cast', drops it.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The rows a LEFT JOIN adds have every enemy_casts column NULL. The inner join to actors on c's columns and c.event_type = 'cast' both drop them."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "a7415213844d",
+  "number": 8,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "c.fight_id = s.fight_id in the join before means c.fight_id is never NULL here, so both operators give the same answer.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The two operators differ only where both fight ids are NULL, and c.fight_id = s.fight_id already requires c.fight_id not to be NULL."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "ce616005b969",
+  "number": 9,
+  "operator": "join_type",
+  "change": "INNER JOIN -> LEFT JOIN",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "A seat with no fight has f.start_ms NULL, and the inner join to positions on p.ts BETWEEN f.start_ms AND ... then drops it.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The rows a LEFT JOIN adds have a NULL f.start_ms, so p.ts BETWEEN f.start_ms AND ... is not true and the inner join to positions drops them."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "b7380538cc92",
+  "number": 10,
+  "operator": "order_drop",
+  "change": "drop ORDER BY key 2",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Same rows in another order: hits of two pulls of a night come by player before pull. contacts_of groups by pull and player, so each contact stays the same, though the list of contacts comes in another order.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000), ('aNightOne', 2, 'lost', 210000);\nINSERT INTO players(report_code, fight_id, actor_id, name, class_name, spec, role) VALUES ('aNightOne', 1, 11, 'Raider11', 'Mage', 'Fire', 'damage'), ('aNightOne', 1, 12, 'Raider12', 'Mage', 'Fire', 'damage'), ('aNightOne', 2, 11, 'Raider11', 'Mage', 'Fire', 'damage'), ('aNightOne', 2, 12, 'Raider12', 'Mage', 'Fire', 'damage');\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 12, 1, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400), ('aNightOne', 2, 0, 95000, 702, 11, 1, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ],
+   [],
+   [
+    1
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "With two players hit in two pulls of one report, the rows come player by player over both pulls instead of pull by pull. The Python groups hits by pull and player, so it finds the same contacts, in another order."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "8b264b94a1ac",
+  "number": 11,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "neither",
+  "depends_on": "The log's own values, measured in .claude/skills/wcl-api/references/events.md:177-184; src/wowperf/lab/store.py:626 copies the field unchecked.",
+  "reason": "They differ only on a hit whose resourceActor is above 2. The log gives 1 (source), 2 (target) or nothing, as the project measured, but the loader stores whatever number it is sent.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000);\nINSERT INTO players(report_code, fight_id, actor_id, name, class_name, spec, role) VALUES ('aNightOne', 1, 11, 'Raider11', 'Mage', 'Fire', 'damage');\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 11, 1, 500, 0, 0, FALSE, 3, 500000, 1000000, 1200, 3400);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ],
+   [],
+   [
+    1
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "Only a resource_actor above 2 tells the two apart. The log is known to give 1 (the source), 2 (the target) or none, but the loader stores whatever comes (src/wowperf/lab/store.py:626) and nothing checks it."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "43d622ae0b24",
+  "number": 12,
+  "operator": "logic",
+  "change": "AND -> OR",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Our deaths of nights outside the three compared are counted too, since side = 'ours' alone now passes.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('bNightTwo', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 40000, 140000);\nINSERT INTO death_kinds(report_code, fight_id, actor_id, ts, death_order, before_loss, is_loss, kind, killing_ability_id) VALUES ('aNightOne', 1, 11, 20000, 1, TRUE, FALSE, 'burst', 100), ('bNightTwo', 1, 11, 60000, 1, TRUE, FALSE, 'burst', 100);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ],
+   [],
+   [
+    100
+   ],
+   2000
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Our deaths on every night of the boss are counted, not only those of the nights named: a fourth, older night is enough."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "7c111fe93d5f",
+  "number": 13,
+  "operator": "join_type",
+  "change": "INNER JOIN -> FULL JOIN",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "A reach with no fight of the scope gives NULL keys, and a fight with no reach a NULL cut_ms; the join from damage_taken (keys equal, t.ts <= p.cut_ms) drops both.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "A FULL JOIN adds a pull with NULL keys, or one with a NULL cut_ms. The inner join to damage_taken compares the keys and t.ts <= p.cut_ms, so both are dropped, and pulls is read nowhere else."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "e66f489de9c2",
+  "number": 14,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The actors are copied onto every pull of a report, so a hit on the boss in pull 2 also matches pull 1's copy and is summed twice.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss'), ('aNightOne', 2, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO damage_done(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, subtracts) VALUES ('aNightOne', 2, 0, 95000, 11, 702, 900, 1000, 0, NULL);",
+  "params": [
+   3492,
+   5,
+   3492,
+   5
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A report's actors are copied onto each of its pulls, so a hit in pull 2 also matches the boss's row of pull 1 and is summed twice."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "428f127eceaa",
+  "number": 15,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "After a short pull, a longer one soon follows: its places also fall within alive_ms of the earlier pull's start, so they are read a second time, at later seconds.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO casts(report_code, fight_id, seq, ts, event_type, source_id, ability_id, resource_actor, x, y) VALUES ('aNightOne', 2, 0, 100000, 'cast', 11, 900, 1, 1000, 0), ('aNightOne', 2, 1, 101000, 'cast', 11, 900, 1, 1100, 0), ('aNightOne', 2, 2, 102000, 'cast', 11, 900, 1, 1200, 0), ('aNightOne', 2, 3, 103000, 'cast', 11, 900, 1, 1300, 0), ('aNightOne', 2, 4, 104000, 'cast', 11, 900, 1, 1400, 0), ('aNightOne', 2, 5, 105000, 'cast', 11, 900, 1, 1500, 0), ('aNightOne', 2, 6, 106000, 'cast', 11, 900, 1, 1600, 0), ('aNightOne', 2, 7, 107000, 'cast', 11, 900, 1, 1700, 0), ('aNightOne', 2, 8, 108000, 'cast', 11, 900, 1, 1800, 0), ('aNightOne', 2, 9, 109000, 'cast', 11, 900, 1, 1900, 0), ('aNightOne', 2, 10, 110000, 'cast', 11, 900, 1, 2000, 0), ('aNightOne', 2, 11, 111000, 'cast', 11, 900, 1, 2100, 0);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    2
+   ],
+   [
+    11
+   ],
+   [
+    200000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "An earlier pull of the report joins too. Where the player lives longer in this pull than the time between the two starts, places are also read from the earlier start, as seconds that do not exist."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "f8f889ab0196",
+  "number": 16,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "equivalent",
+  "depends_on": "src/wowperf/domain/analysis/recap.py:284-293 (the only states), written by src/wowperf/lab/judge.py:209, from availability_at",
+  "reason": "'cooldown' sorts before every other state the loader writes (dead, faded, held, pressed, ready, unjudged, unseen), so <= keeps it alone. A state sorting before it, such as 'active', would be counted and make them differ.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "Of the states the loader can write (pressed, ready, cooldown, unseen, held, faded, unjudged; the core also has dead), none sorts before 'cooldown'. A state such as 'available' or 'absent' would be counted and make them differ."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "c7f1bc4500be",
+  "number": 17,
+  "operator": "join_type",
+  "change": "INNER JOIN -> RIGHT JOIN",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A pull in which nobody died now has a row of its own, with no player and no death.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000);",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A pull with no roster death, such as a clean kill, now gives one row of the view with NULL everywhere but the fight's own columns. The project's own readers all keep only before_loss or is_loss rows, so its pages would not change."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "c31081c33a18",
+  "number": 18,
+  "operator": "join_type",
+  "change": "INNER JOIN -> LEFT JOIN",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "A hit whose source is no known actor has a.* NULL, and WHERE a.actor_type = 'NPC' AND a.sub_type = 'Boss' drops it.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The rows a LEFT JOIN adds have a NULL a.actor_type, and WHERE a.actor_type = 'NPC' drops them."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "70d77aa9763d",
+  "number": 19,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "equivalent",
+  "depends_on": "src/wowperf/lab/views.py:254 (reference_pulls keeps side = 'others'), read by src/wowperf/lab/level.py:74-100 (read_choice, kills_near) and passed at src/wowperf/lab/cooldown_rows.py:189-190; src/wowperf/lab/store.py:1096-1100 deletes a pull whatever its side before inserting it; side is only 'ours' or 'others' (store.py:900)",
+  "reason": "'ours' >= 'others' is true, so a pull of ours would pass if it were among the chosen kills, but those are read from reference_pulls, which keeps side = 'others', and one pull has one row. With a pull of ours named in that list, or a pull held under both sides, they differ.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "'ours' >= 'others' is true, so a pull of ours whose key is in the list of kills would now pass; but that list holds only pulls stored as 'others', and a pull has one row in fights. A key of ours put in the list makes them differ."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "3aa250539a28",
+  "number": 20,
+  "operator": "filter_drop",
+  "change": "drop condition 2 of 4",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A night with two bosses at one difficulty: the other boss's abilities are listed too.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3493, 'Gore Rattle', 5, 20, FALSE, 40.0, 90000, 150000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000), ('aNightOne', 2, 'lost', 60000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss'), ('aNightOne', 2, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 11, 100, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400), ('aNightOne', 2, 0, 95000, 702, 11, 200, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The night's pulls of another boss at the same difficulty are read too, so its abilities appear."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "31f5d011b5f2",
+  "number": 21,
+  "operator": "logic",
+  "change": "AND -> OR",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The windows of the report's other pulls (and of same-numbered pulls elsewhere) are summed into the player's time by phase.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000), ('aNightOne', 2, 'lost', 210000);\nINSERT INTO phase_windows(report_code, fight_id, seq, phase_id, name, is_intermission, start_ms, end_ms) VALUES ('aNightOne', 1, 0, 1, 'Stage 1', FALSE, 1000, 61000), ('aNightOne', 2, 0, 1, 'Stage 1', FALSE, 90000, 200000), ('aNightOne', 2, 1, 2, 'Stage 2', FALSE, 200000, 300000);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The phase windows of every pull of the report join, and those of any pull with the same fight id: a phase only a later pull reached gets a row."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "f7d4722230a0",
+  "number": 22,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The auras of raiders with a lower actor id are given to this one.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO auras(report_code, fight_id, actor_id, ability_id, name, start_ms, end_ms) VALUES ('aNightOne', 1, 10, 500, 'Battle Shout', 1000, 61000);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The auras of every player with a lower actor id in the pull are given to the seat."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "b4ad48c4b686",
+  "number": 23,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Two reports that both hold a fight 1: the later one's phase windows are also read from the earlier fight's start, so they appear a second time, shifted.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('bNightTwo', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 40000, 140000);\nINSERT INTO phase_windows(report_code, fight_id, seq, phase_id, name, is_intermission, start_ms, end_ms) VALUES ('bNightTwo', 1, 0, 1, 'Stage 1', FALSE, 40000, 140000);\nINSERT INTO casts(report_code, fight_id, seq, ts, event_type, source_id, ability_id, resource_actor, x, y) VALUES ('bNightTwo', 1, 0, 40000, 'cast', 11, 900, 1, 1000, 0), ('bNightTwo', 1, 1, 41000, 'cast', 11, 900, 1, 1100, 0), ('bNightTwo', 1, 2, 42000, 'cast', 11, 900, 1, 1200, 0), ('bNightTwo', 1, 3, 43000, 'cast', 11, 900, 1, 1300, 0), ('bNightTwo', 1, 4, 44000, 'cast', 11, 900, 1, 1400, 0), ('bNightTwo', 1, 5, 45000, 'cast', 11, 900, 1, 1500, 0), ('bNightTwo', 1, 6, 46000, 'cast', 11, 900, 1, 1600, 0), ('bNightTwo', 1, 7, 47000, 'cast', 11, 900, 1, 1700, 0), ('bNightTwo', 1, 8, 48000, 'cast', 11, 900, 1, 1800, 0), ('bNightTwo', 1, 9, 49000, 'cast', 11, 900, 1, 1900, 0), ('bNightTwo', 1, 10, 50000, 'cast', 11, 900, 1, 2000, 0), ('bNightTwo', 1, 11, 51000, 'cast', 11, 900, 1, 2100, 0), ('bNightTwo', 1, 12, 52000, 'cast', 11, 900, 1, 2200, 0), ('bNightTwo', 1, 13, 53000, 'cast', 11, 900, 1, 2300, 0), ('bNightTwo', 1, 14, 54000, 'cast', 11, 900, 1, 2400, 0), ('bNightTwo', 1, 15, 55000, 'cast', 11, 900, 1, 2500, 0), ('bNightTwo', 1, 16, 56000, 'cast', 11, 900, 1, 2600, 0), ('bNightTwo', 1, 17, 57000, 'cast', 11, 900, 1, 2700, 0), ('bNightTwo', 1, 18, 58000, 'cast', 11, 900, 1, 2800, 0), ('bNightTwo', 1, 19, 59000, 'cast', 11, 900, 1, 2900, 0), ('bNightTwo', 1, 20, 60000, 'cast', 11, 900, 1, 3000, 0), ('bNightTwo', 1, 21, 61000, 'cast', 11, 900, 1, 3100, 0), ('bNightTwo', 1, 22, 62000, 'cast', 11, 900, 1, 3200, 0), ('bNightTwo', 1, 23, 63000, 'cast', 11, 900, 1, 3300, 0), ('bNightTwo', 1, 24, 64000, 'cast', 11, 900, 1, 3400, 0), ('bNightTwo', 1, 25, 65000, 'cast', 11, 900, 1, 3500, 0), ('bNightTwo', 1, 26, 66000, 'cast', 11, 900, 1, 3600, 0), ('bNightTwo', 1, 27, 67000, 'cast', 11, 900, 1, 3700, 0), ('bNightTwo', 1, 28, 68000, 'cast', 11, 900, 1, 3800, 0), ('bNightTwo', 1, 29, 69000, 'cast', 11, 900, 1, 3900, 0), ('bNightTwo', 1, 30, 70000, 'cast', 11, 900, 1, 10000, 0), ('bNightTwo', 1, 31, 71000, 'cast', 11, 900, 1, 10300, 0), ('bNightTwo', 1, 32, 72000, 'cast', 11, 900, 1, 10600, 0), ('bNightTwo', 1, 33, 73000, 'cast', 11, 900, 1, 10900, 0), ('bNightTwo', 1, 34, 74000, 'cast', 11, 900, 1, 11200, 0), ('bNightTwo', 1, 35, 75000, 'cast', 11, 900, 1, 11500, 0), ('bNightTwo', 1, 36, 76000, 'cast', 11, 900, 1, 11800, 0), ('bNightTwo', 1, 37, 77000, 'cast', 11, 900, 1, 12100, 0), ('bNightTwo', 1, 38, 78000, 'cast', 11, 900, 1, 12400, 0), ('bNightTwo', 1, 39, 79000, 'cast', 11, 900, 1, 12700, 0), ('bNightTwo', 1, 40, 80000, 'cast', 11, 900, 1, 13000, 0), ('bNightTwo', 1, 41, 81000, 'cast', 11, 900, 1, 13300, 0), ('bNightTwo', 1, 42, 82000, 'cast', 11, 900, 1, 13600, 0), ('bNightTwo', 1, 43, 83000, 'cast', 11, 900, 1, 13900, 0), ('bNightTwo', 1, 44, 84000, 'cast', 11, 900, 1, 14200, 0), ('bNightTwo', 1, 45, 85000, 'cast', 11, 900, 1, 14500, 0), ('bNightTwo', 1, 46, 86000, 'cast', 11, 900, 1, 14800, 0), ('bNightTwo', 1, 47, 87000, 'cast', 11, 900, 1, 15100, 0), ('bNightTwo', 1, 48, 88000, 'cast', 11, 900, 1, 15400, 0), ('bNightTwo', 1, 49, 89000, 'cast', 11, 900, 1, 15700, 0), ('bNightTwo', 1, 50, 90000, 'cast', 11, 900, 1, 16000, 0), ('bNightTwo', 1, 51, 91000, 'cast', 11, 900, 1, 16300, 0), ('bNightTwo', 1, 52, 92000, 'cast', 11, 900, 1, 16600, 0), ('bNightTwo', 1, 53, 93000, 'cast', 11, 900, 1, 16900, 0), ('bNightTwo', 1, 54, 94000, 'cast', 11, 900, 1, 17200, 0), ('bNightTwo', 1, 55, 95000, 'cast', 11, 900, 1, 17500, 0), ('bNightTwo', 1, 56, 96000, 'cast', 11, 900, 1, 17800, 0), ('bNightTwo', 1, 57, 97000, 'cast', 11, 900, 1, 18100, 0), ('bNightTwo', 1, 58, 98000, 'cast', 11, 900, 1, 18400, 0), ('bNightTwo', 1, 59, 99000, 'cast', 11, 900, 1, 18700, 0);",
+  "params": [
+   [
+    "bNightTwo"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    80000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A pull with the same fight id in a report of lower code joins, so each phase window comes a second time, shifted by the difference of the two starts, and seconds are placed twice."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "7366020dc238",
+  "number": 24,
+  "operator": "arithmetic",
+  "change": "- -> +",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A pull that does not start at 0 has its hits placed too late, so the damage dealt by a given moment is too low.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 60000, 120000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO damage_done(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, subtracts) VALUES ('aNightOne', 1, 0, 62000, 11, 702, 900, 1000, 0, NULL);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "at_ms becomes later than the hit by twice the pull's start in the report, so for any pull that does not start at 0 the damage by each moment is too small."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "cd32e93be381",
+  "number": 25,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A later report with the same fight and actor numbers lends its places to this player.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('bNightTwo', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 40000, 140000);\nINSERT INTO casts(report_code, fight_id, seq, ts, event_type, source_id, ability_id, resource_actor, x, y) VALUES ('aNightOne', 1, 0, 5000, 'cast', 11, 900, 1, 1000, 0), ('bNightTwo', 1, 0, 45000, 'cast', 11, 900, 1, 9000, 0);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Fight ids and actor ids restart in each report, so the places of another report's actor with the same ids are averaged in or added."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "86a068e36b68",
+  "number": 26,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Each window is also read from the start of every later pull of the night, with negative moments.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO phase_windows(report_code, fight_id, seq, phase_id, name, is_intermission, start_ms, end_ms) VALUES ('aNightOne', 1, 0, 1, 'Stage 1', FALSE, 1000, 61000);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Every later pull of the report joins, so each phase window is given once more for each, counted from the wrong start."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "bec731d63cea",
+  "number": 27,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "The operators differ only where both report codes are NULL, and the inner join f.report_code = s.report_code drops such a seat.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "A seat with a NULL report_code would now match an aura with a NULL one, but the next join, f.report_code = s.report_code, still drops it."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "b901c627f0a4",
+  "number": 28,
+  "operator": "logic",
+  "change": "AND -> OR",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Each pull also joins the damage of the report's other pulls, so it comes several times with other pulls' damage.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss'), ('aNightOne', 2, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO damage_done(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, subtracts) VALUES ('aNightOne', 1, 0, 5000, 11, 702, 900, 1000, 0, NULL), ('aNightOne', 2, 0, 95000, 11, 2000, 900, 1000, 0, NULL);",
+  "params": [
+   3492,
+   5,
+   3492,
+   5
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Each pull matches the damage of every pull of its report, so a night of two pulls gives each pull twice, with the wrong totals."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "0720915a0ca4",
+  "number": 29,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": "src/wowperf/lab/night.py:203 and src/wowperf/lab/player_rows.py:200 (int(...) difficulty, passed to night_measures.py:97-105); src/wowperf/adapters/wcl/ingest.py:312-326 (a fight without a difficulty is refused)",
+  "reason": "The operators differ only where the parameter and the pull's difficulty are both NULL, and Python always passes an int; the loader refuses a boss fight with no difficulty as well. With NULL on both sides they differ.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The operators differ only where both the column and the parameter are NULL, and the loader never stores a NULL difficulty. With a NULL difficulty stored and a NULL parameter they do differ."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "e44469530ade",
+  "number": 30,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A buff of an earlier pull is also given to the player's seat of a later pull, as a second row cut at that seat's length.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO buff_bands(report_code, fight_id, source_id, target_id, ability_id, start_ms, end_ms) VALUES ('aNightOne', 1, 11, 11, 500, 5000, 30000);",
+  "params": [
+   [
+    "aNightOne",
+    "aNightOne"
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    11,
+    11
+   ],
+   [
+    60000,
+    20000
+   ],
+   []
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The seat of a later pull of the same player joins the band of an earlier one, so the band is given again, cut at the later pull's life."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "798796858b11",
+  "number": 31,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A night that pulls the boss on a higher difficulty too: those pulls change its best wipe or whether it was killed.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 4, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 10.0, 90000, 150000);",
+  "params": [
+   3492,
+   4,
+   [
+    "aNightOne"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A night with pulls of the boss at a higher difficulty too, heroic then mythic, has those read when the lower is asked for."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "c20a3a071732",
+  "number": 32,
+  "operator": "filter_drop",
+  "change": "drop condition 2 of 2",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Every cast is returned, not only the raid cooldowns. The final result is the same: _read_presses keeps a cast only if its player holds that cooldown (cooldown_rows.py:90), and those are the ids of the dropped condition.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000);\nINSERT INTO casts(report_code, fight_id, seq, ts, event_type, source_id, ability_id, resource_actor, x, y) VALUES ('aNightOne', 1, 0, 5000, 'cast', 11, 133, NULL, NULL, NULL);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ],
+   [],
+   [
+    740
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Every cast is read, not only the raid cooldowns. The Python then keeps only the cooldowns the player has, whose ids are all in the list, so its result is the same."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "f56ddeec5986",
+  "number": 33,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A night with a second boss of a higher encounter id at the same difficulty: its abilities are listed too.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3493, 'Gore Rattle', 5, 20, FALSE, 40.0, 90000, 150000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000), ('aNightOne', 2, 'lost', 60000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss'), ('aNightOne', 2, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 11, 100, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400), ('aNightOne', 2, 0, 95000, 702, 11, 200, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The night's pulls of a boss with a higher id at the same difficulty are read too, so its abilities appear."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "6156b7dbe99f",
+  "number": 34,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A later report with the same fight number gives a second start, so each hit comes twice, at two moments.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('bNightTwo', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 40000, 140000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO abilities(report_code, ability_id, name, icon) VALUES ('aNightOne', 100, 'Cleave', NULL);\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 11, 100, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A pull with the same fight id in a report of higher code joins, so each hit is given again, counted from the wrong start."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "febd2237ab6c",
+  "number": 35,
+  "operator": "null_as_value",
+  "change": "<> -> IS DISTINCT FROM",
+  "label": "neither",
+  "depends_on": "The log's actor list, where NPCs carry a gameID (.claude/skills/wcl-api/references/damage.md:218); src/wowperf/lab/store.py:699 copies the field unchecked.",
+  "reason": "They differ only on a cast by an NPC whose game id is missing. The log gives every NPC one (the Environment has 0), but the loader stores a missing one as NULL and nothing refuses it.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 705, NULL, 'Unknown', 'NPC', 'NPC');\nINSERT INTO abilities(report_code, ability_id, name, icon) VALUES ('aNightOne', 100, 'Cleave', NULL);\nINSERT INTO enemy_casts(report_code, fight_id, seq, ts, event_type, source_id, ability_id) VALUES ('aNightOne', 1, 0, 5000, 'cast', 705, 100);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "Only an NPC with a NULL game_id tells the two apart. The loader keeps the log's gameID as it comes (src/wowperf/lab/store.py:699) and other code guards against its absence, but the project's notes record none: even the Environment has 0."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "6f6061423067",
+  "number": 36,
+  "operator": "null_as_value",
+  "change": "= -> IS NOT DISTINCT FROM",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "s.report_code = b.report_code in an earlier inner join means b.report_code is never NULL here, so both operators give the same answer.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The operators differ only where both report codes are NULL, and s.report_code = b.report_code already requires b.report_code not to be NULL."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "d2b78fe4675c",
+  "number": 37,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "On the page of an older night, a newer report with the same fight and actor numbers adds its deaths' defensives.",
+  "witness": "INSERT INTO death_defensives(report_code, fight_id, actor_id, ts, grp, ability_id, name, state) VALUES ('bNightTwo', 1, 11, 60000, 'own', 45438, 'Ice Block', 'ready');",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Fight ids and actor ids restart in each report, so the defensives at a death in a report of higher code, of the actor with the same ids, are given too."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "7bc3d782a3c2",
+  "number": 38,
+  "operator": "filter_drop",
+  "change": "drop condition 4 of 4",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The raider's places after the pull's loss are read too: one within three seconds of the last place alive fills in a second of the last whole window, and changes its yards.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 100000, 130000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 10000);\nINSERT INTO casts(report_code, fight_id, seq, ts, event_type, source_id, ability_id, resource_actor, x, y) VALUES ('aNightOne', 1, 0, 105000, 'cast', 11, 900, 1, 1000, 0), ('aNightOne', 1, 1, 106000, 'cast', 11, 900, 1, 1100, 0), ('aNightOne', 1, 2, 107000, 'cast', 11, 900, 1, 1200, 0), ('aNightOne', 1, 3, 108000, 'cast', 11, 900, 1, 1300, 0), ('aNightOne', 1, 4, 111000, 'cast', 11, 900, 1, 2500, 0);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    10000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A player casts on after the loss. Where a place just after it is within three seconds of the last one before it, the seconds between are filled in and change the last window's yards."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "a5f71e8d1d17",
+  "number": 39,
+  "operator": "filter_drop",
+  "change": "drop condition 3 of 3",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The buffs other raiders gave themselves in the same pull are returned too, once for each seat of the pull.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO buff_bands(report_code, fight_id, source_id, target_id, ability_id, start_ms, end_ms) VALUES ('aNightOne', 1, 12, 12, 500, 5000, 30000);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ],
+   []
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Every player of the seat's pull has their own buffs given, not only the seat's player."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "4b3b1f6dad22",
+  "number": 40,
+  "operator": "join_type",
+  "change": "LEFT JOIN -> FULL JOIN",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Every actor that dealt no hit of these pulls becomes a hit of no ability, so a row with a NULL ability id appears.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss'), ('aNightOne', 1, 701, 900001, 'Blightscale Rawling', 'NPC', 'NPC');\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 11, 100, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Every actor that hit nobody, such as each player, adds a hit with no ability, so a row with a NULL ability_id is given."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "2d57ec64233d",
+  "number": 41,
+  "operator": "join_type",
+  "change": "INNER JOIN -> RIGHT JOIN",
+  "label": "equivalent",
+  "depends_on": "src/wowperf/lab/player_rows.py:244-290 (alive_of: each seat's keys were equal to a row of fights) and 112-116 (seats_of)",
+  "reason": "The right join adds, for a fight with no window, a row with both keys NULL, and the filter keeps only a pair of keys that a seat has. A seat of two NULLs would let it through, since DuckDB compares rows with NULLs as equal, but seats come from joins on both keys.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "A fight without a window gives a row whose w keys are NULL. DuckDB compares rows with NULL equal to NULL, so it would pass the IN only for a seat with NULL report code and fight id, and seats have none. With such a seat they differ."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "09209102c13d",
+  "number": 42,
+  "operator": "aggregate",
+  "change": "min() -> max()",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A player brought back who dies again before the loss: their time alive runs to the last death, not the first.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000);\nINSERT INTO death_kinds(report_code, fight_id, actor_id, ts, death_order, before_loss, is_loss, kind, killing_ability_id) VALUES ('aNightOne', 1, 11, 20000, 1, TRUE, FALSE, 'burst', 100), ('aNightOne', 1, 11, 50000, 2, TRUE, FALSE, 'burst', 100);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A player brought back who dies again before the loss is read as alive up to the second death."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "b5c3fb067f10",
+  "number": 43,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A later report with the same fight and window numbers repeats each window: two known seconds count as four and a window is drawn, and its lived_ms can be another's.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('bNightTwo', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 40000, 140000);\nINSERT INTO phase_windows(report_code, fight_id, seq, phase_id, name, is_intermission, start_ms, end_ms) VALUES ('aNightOne', 1, 0, 1, 'Stage 1', FALSE, 1000, 61000), ('bNightTwo', 1, 0, 1, 'Stage 1', FALSE, 40000, 140000);\nINSERT INTO casts(report_code, fight_id, seq, ts, event_type, source_id, ability_id, resource_actor, x, y) VALUES ('aNightOne', 1, 0, 2000, 'cast', 11, 900, 1, 1000, 0), ('aNightOne', 1, 1, 3000, 'cast', 11, 900, 1, 1100, 0), ('aNightOne', 1, 2, 4000, 'cast', 11, 900, 1, 1200, 0);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The visits of a pull with the same fight id in a report of higher code join. Where a phase came back after another time there, each second is placed in two windows of the phase."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3212706dfbfb",
+  "number": 44,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Players of a later report with the same fight number are returned though it is out of scope. The final result is the same: read_pulls looks up only pulls in scope, and a repeated player sets the same entry (cooldown_rows.py:63-66, 165-176).",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('bNightTwo', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 40000, 140000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000), ('bNightTwo', 1, 'lost', 100000);\nINSERT INTO players(report_code, fight_id, actor_id, name, class_name, spec, role) VALUES ('aNightOne', 1, 11, 'Raider11', 'Mage', 'Fire', 'damage'), ('bNightTwo', 1, 12, 'Raider12', 'Mage', 'Fire', 'damage');",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ],
+   []
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Players of any pull with the same fight id in a report of higher code are given too. The Python only looks up the pulls in scope, so its result is the same."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "314c229bfabb",
+  "number": 45,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "An earlier report with the same fight number gives a second start, so each boss has a second stretch at wrong moments.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('bNightTwo', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 40000, 140000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('bNightTwo', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO damage_done(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, subtracts) VALUES ('bNightTwo', 1, 0, 50000, 11, 702, 900, 1000, 0, NULL);",
+  "params": [
+   [
+    "bNightTwo"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A pull with the same fight id in a report of lower code joins, so each span is given again, counted from the wrong start."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "6a4f45f48221",
+  "number": 46,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The damage of raiders with a higher actor id in the same pull is returned too.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO damage_done(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, subtracts) VALUES ('aNightOne', 1, 0, 5000, 12, 702, 900, 1000, 0, NULL);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The hits of every player with a higher actor id in the pull are given too."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "5aa63a6dee2d",
+  "number": 47,
+  "operator": "comparison",
+  "change": "= -> >=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The actors are copied onto every pull of a report, so a hit also matches the copies of later pulls and its damage is summed once for each.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 90000, 300000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss'), ('aNightOne', 2, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO damage_done(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, subtracts) VALUES ('aNightOne', 1, 0, 5000, 11, 702, 900, 1000, 0, NULL);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A report's actors are copied onto each of its pulls, so a hit in pull 1 also matches the enemy's row of pull 2 and its damage is doubled."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "7917ed43f427",
+  "number": 48,
+  "operator": "filter_drop",
+  "change": "drop condition 1 of 2",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Every report names the same abilities, so each hit is repeated once for each report that names its ability.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('bNightTwo', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 40000, 140000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss');\nINSERT INTO abilities(report_code, ability_id, name, icon) VALUES ('aNightOne', 100, 'Cleave', NULL), ('bNightTwo', 100, 'Cleave', NULL);\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 11, 100, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400);",
+  "params": [
+   [
+    "aNightOne"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    60000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Every report lists the abilities it met, so an ability listed by two reports gives each hit twice."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "7069248e9b96",
+  "number": 49,
+  "operator": "logic",
+  "change": "AND -> OR",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A hit joins nearly every actor, so each ability is said to be cast by all the monsters and players of the report.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000);\nINSERT INTO pull_reach(report_code, fight_id, outcome, reach_ms) VALUES ('aNightOne', 1, 'lost', 60000);\nINSERT INTO actors(report_code, fight_id, actor_id, game_id, name, actor_type, sub_type) VALUES ('aNightOne', 1, 702, 257758, 'Ula''tek', 'NPC', 'Boss'), ('aNightOne', 1, 701, 900001, 'Blightscale Rawling', 'NPC', 'NPC');\nINSERT INTO damage_taken(report_code, fight_id, seq, ts, source_id, target_id, ability_id, amount, absorbed, overkill, tick, resource_actor, hit_points, max_hit_points, x, y) VALUES ('aNightOne', 1, 0, 5000, 702, 11, 100, 500, 0, 0, FALSE, 2, 500000, 1000000, 1200, 3400);",
+  "params": [
+   3492,
+   5,
+   [
+    "aNightOne"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Each hit joins every actor that shares its report, its fight id or anything else in the list, so the casters name actors that never cast it."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "975774dee865",
+  "number": 50,
+  "operator": "comparison",
+  "change": "= -> <=",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Pulls of a boss with a lower encounter id at the same difficulty are returned too, with no damage.",
+  "witness": "INSERT INTO fights(report_code, fight_id, side, encounter_id, boss_name, difficulty, size, kill, boss_percentage, start_ms, end_ms) VALUES ('aNightOne', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000, 61000), ('aNightOne', 2, 'ours', 3491, 'Gore Rattle', 5, 20, FALSE, 40.0, 90000, 150000);",
+  "params": [
+   3492,
+   5,
+   3492,
+   5
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Pulls of a boss with a lower id at the same difficulty are given too, with no damage."
+  },
+  "maintainer": "hole"
+ }
+]

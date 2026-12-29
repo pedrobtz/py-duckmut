@@ -17,8 +17,8 @@ Don't copy its text here.
 ## Current state
 
 Scaffolded 2026-12-28. The plugin lists a suite's mutants, runs them and reports
-the survivors (Stages 1 to 3), in one process. Stage 4's operators are in; its sample
-from a new public project is not.
+the survivors, in one process (Stages 1 to 4). Stage 4's sample of a new public project
+is in `layer_a/wowperf/`; it is evidence too, so don't edit it.
 Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
 `layer_a/results/`. The plugin is now built in Stages 1 to 8 of the
