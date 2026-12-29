@@ -419,9 +419,11 @@ def test_it_takes_no_long_time(written):
 
 
 def test_a_very_large_python_file_is_not_parsed(written, monkeypatch):
+    assert written(LITERAL_Q, {"app.py": f"# {Q}"})  # which is no text of the code
     monkeypatch.setattr("pytest_duckmut.texts.MOST", 100)
     large = "#" * 100 + "\n"
     assert not written(LITERAL_Q, {"app.py": large + LITERAL_Q})
+    assert not written(LITERAL_Q, {"app.py": f"{large}# {Q}"})  # it may be one, unless parsed
     assert written(LITERAL_Q, {"app.py": large + "SELECT"})
 
 
