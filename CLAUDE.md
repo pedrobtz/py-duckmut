@@ -216,7 +216,11 @@ Fixed by the design:
 Tests, `ruff check` and `ruff format --check` pass, and a user-visible change
 has a line in `CHANGELOG.md` under the version to come: what a user gets, not how it was made.
 
-`README.md` is short and for users; `docs/reference.md` and `docs/changes.md` have the rest.
+`README.md` is short and for users; `docs/user_guide/reference.md` and `docs/user_guide/changes.md`
+have the rest. The three are the website, <https://pedrobtz.github.io/py-duckmut/>, that
+`.github/workflows/docs.yml` builds with great-docs and Quarto, and publishes from `main`. To see it:
+`uv run --group docs great-docs build`, then open `docs/_site/index.html`. A new page also goes into
+`docs/great-docs.yml` and into the workflow's list of pages.
 `tests/check_dist.py` runs each command in the README and compares the output that it shows, so
 change that by hand from its message. `tests/test_docs.py` compares the names of options and
 operators with the code. Links in the README are whole URLs, because PyPI shows it too.

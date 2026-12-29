@@ -199,9 +199,9 @@ settings or requirements.
 
 More:
 
-- [Reference](https://github.com/pedrobtz/py-duckmut/blob/main/docs/reference.md): all options,
+- [Reference](https://pedrobtz.github.io/py-duckmut/user-guide/reference.html): all options,
   parallel runs, the JSON file.
-- [What is changed and what is not](https://github.com/pedrobtz/py-duckmut/blob/main/docs/changes.md):
+- [What is changed and what is not](https://pedrobtz.github.io/py-duckmut/user-guide/changes.html):
   every kind of change, those that are off by default, and the limits.
 - [Changelog](https://github.com/pedrobtz/py-duckmut/blob/main/CHANGELOG.md)
 
