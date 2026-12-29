@@ -1324,15 +1324,19 @@ def test_the_time_before_the_change_is_not_part_of_the_limit(mutate):
 
 
 def test_a_slow_fixture_of_an_earlier_test_is_not_part_of_the_limit(mutate):
+    """With nothing changed `test_a` waits for it, and with a change `test_b`, after its query."""
+    query = "SELECT x FROM (VALUES (true)) r(x) WHERE x"  # with one change
     found = mutate(
         BASE
-        + fixture("slow", "time.sleep(1.5)", "session")
         + "import time\n"
-        + "def test_a(slow): duckdb.connect().execute('SELECT 1 WHERE 2 > 1')\n"
-        + "def test_b(slow): assert (3,) in ask()\n",
-        "--duckmut-timeout=1",
+        + fixture("slow", "time.sleep(0.5)", "session")
+        + "def test_a(slow): duckdb.connect().execute('SELECT 1 FROM (VALUES (true)) r(x) WHERE x')\n"
+        + "def test_b(request):\n"
+        + f"    assert duckdb.connect().execute('{query}').fetchall()\n"
+        + "    request.getfixturevalue('slow')\n",
+        "--duckmut-timeout=0.4",
     )
-    assert found.verdicts(sql=QUERY)["drop WHERE"] == "survived"
+    assert found.verdicts(sql=query) == {"drop WHERE": "survived"}
 
 
 def test_a_change_that_duckdb_refuses_in_a_fixture_is_invalid(mutate):
