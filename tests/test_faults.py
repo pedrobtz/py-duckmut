@@ -20,11 +20,20 @@ SAMPLES = 60
 # The mutants that give the faulty query's rows wherever it differs from the fixed one. An
 # empty list is a miss, and stays here as one.
 CAUGHT = {
-    "agentflow": [("filter_drop", "drop condition 1 of 2")],
+    "agentflow": [
+        ("filter_drop", "drop condition 1 of 2"),
+        # `status != 'cancelled'` is always true for a tenant, so it is the same as the drop.
+        ("column_swap", "status -> tenant_id"),
+    ],
     "agentsview": [],
     "birdcurve-dashboard": [],
     "candela": [("logic", "OR -> AND")],
-    "claude-sql": [("comparison", "= -> >=")],
+    "claude-sql": [
+        ("comparison", "= -> >="),
+        # Only because no sentiment repeats in the few rows of the file.
+        ("column_swap", "prev_uuid -> curr_sentiment"),
+        ("column_swap", "curr_uuid -> curr_sentiment"),
+    ],
     "koality": [("comparison", "> -> =")],
     "linkml-map-rs": [("comparison", "= -> >=")],
     "msgvault": [],
@@ -34,17 +43,6 @@ CAUGHT = {
 # These mutants give other rows where the faulty query is right: with a project to filter by,
 # and for a day without rows. So a test that does not see the fault can still kill them.
 ONLY_WHERE_WRONG = {"candela", "koality"}
-# What another column or another text brings back; both are off by default. Neither fault is
-# new: `status != 'cancelled'` is always true for a tenant, and in the few rows of `claude-sql`
-# no sentiment repeats. They catch none of the four that are missed. In `savage-labs` both
-# columns of the join are wrong, and a mutant changes one.
-SWAPS = {
-    "agentflow": [("column_swap", "status -> tenant_id")],
-    "claude-sql": [
-        ("column_swap", "prev_uuid -> curr_sentiment"),
-        ("column_swap", "curr_uuid -> curr_sentiment"),
-    ],
-}
 
 
 def rows(con, sql, parameters):
@@ -112,10 +110,10 @@ def test_a_default_mutant_is_the_fault_or_it_is_a_known_miss(name):
 
 
 @pytest.mark.parametrize("name", CAUGHT)
-def test_what_the_later_operators_do_for_the_fault(name):
-    off = {*NAMES} - {"column_swap", "text", "order_reverse"}
-    where_wrong, always = reproducing(*parts_of(name), off=off)
-    assert where_wrong == always == SWAPS.get(name, [])
+def test_the_direction_of_a_query_is_none_of_the_faults(name):
+    """It is off by default, and would catch nothing more here."""
+    off = {*NAMES} - {"query_order_reverse"}
+    assert reproducing(*parts_of(name), off=off) == [[], []]
 
 
 def test_the_join_on_the_wrong_columns_is_only_half_imitated():

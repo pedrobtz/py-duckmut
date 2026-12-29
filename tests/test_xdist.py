@@ -194,17 +194,17 @@ def test_verdicts_are_the_same_with_no_worker_one_and_four(mutate):
 
 
 def test_operators_that_are_off_by_default_can_be_turned_on(mutate):
-    options = ["--duckmut-with=column_swap", "--duckmut-with=text", "--duckmut-with=null_as_value"]
+    options = ["--duckmut-with=query_order_reverse", "--duckmut-with=null_as_value"]
     test = """
         def test_it(con):
             sql = "SELECT v.x FROM v JOIN t ON v.x = t.x WHERE 'a' = 'a'"
             assert (3,) in con.execute(sql).fetchall()
-            assert con.execute("SELECT y FROM t WHERE x = 1").fetchall() == [(10,)]
+            assert con.execute("SELECT y FROM t WHERE x = 1 ORDER BY y").fetchall() == [(10,)]
     """
     none, two = (everything(mutate(test, *options, *workers)) for workers in ([], ["-n2"]))
     assert two == none
     made = {m["operator"]: m["verdict"] for e in none["recorded"] for m in e["mutants"]}
-    assert {"column_swap", "text", "null_as_value"} <= {*made}
+    assert {"query_order_reverse", "null_as_value"} <= {*made}
 
 
 @pytest.mark.parametrize("dist", ["loadfile", "loadscope", "worksteal", "each"])
