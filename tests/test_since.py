@@ -51,10 +51,20 @@ from helper import z
 def test_view(con, z):
     con.execute("FROM z")
 """,
-    "tests/deep/conftest.py": "",
+    "runner.py": "def run(con, sql):\n    return con.execute(sql).fetchall()\n",
+    "data.py": """
+import pytest
+
+@pytest.fixture
+def more(con):
+    con.execute("INSERT INTO t VALUES (4, 40)")
+""",
+    "tests/deep/conftest.py": "from data import more\n",
     "tests/deep/test_deep.py": """
-def test_deep(con):
-    con.execute("SELECT x + 1 FROM t")
+from runner import run
+
+def test_deep(con, more):
+    run(con, "SELECT x + 1 FROM t")
 """,
 }
 ONE, APP, TEXT = "SELECT x FROM t WHERE x > 1", "SELECT y FROM t WHERE x = 2", "SELECT x, y FROM t"
@@ -123,7 +133,9 @@ def project(pytester, monkeypatch):
     [
         ("sql/one.sql", {ONE}),
         ("sql/view.sql", {VIEW}),
-        ("app.py", {APP}),  # its code runs a query
+        ("app.py", {APP}),  # it has a query and runs it
+        ("runner.py", {DEEP}),  # its code runs a query of the test
+        ("data.py", {DEEP}),  # it only has a fixture of the test
         ("texts.py", {TEXT}),  # it only has the text of one
         ("helper.py", {VIEW}),  # it has the fixture that creates the view
         ("tests/test_view.py", {VIEW}),
