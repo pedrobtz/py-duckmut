@@ -8,8 +8,6 @@ from layer_a import dbt_set
 from layer_a.dbt_set import Project, load, main, split
 from layer_a.run import run_query
 
-pytestmark = pytest.mark.usefixtures("con")  # skips on DuckDB 1.x
-
 # As dbt compiles a unit test: its inputs become the first CTEs of the model.
 FIXTURE = """
 -- Fixture for stg

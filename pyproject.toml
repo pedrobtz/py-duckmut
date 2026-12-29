@@ -6,9 +6,9 @@ readme = "README.md"
 authors = [{ name = "pedrobtz" }]
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-    "duckdb>=1.4",
+    "duckdb>=2.0.1",
     "pytest>=8.0",
 ]
 keywords = ["duckdb", "mutation-testing", "pytest", "sql", "testing"]
@@ -18,6 +18,11 @@ classifiers = [
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Database",
     "Topic :: Software Development :: Testing",
     "Typing :: Typed",
@@ -40,13 +45,15 @@ exclude = [".agents", ".github", "CLAUDE.md", "layer_a", "tests", "uv.lock", ".p
 
 [dependency-groups]
 dev = [
-    "pytest-xdist>=3.9.0",
+    "pytest-xdist>=3.2",
     "ruff>=0.6",
+    # DuckDB gives a TIMESTAMPTZ in a zone of Python's, and Windows has no list of zones.
+    "tzdata>=2025.2; sys_platform == 'win32'",
 ]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]

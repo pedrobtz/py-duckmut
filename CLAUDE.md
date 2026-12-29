@@ -46,8 +46,13 @@ uv run python -m layer_a.dbt_set             # compare the dbt harness with dbt
 `src/pytest_duckmut/mutate.py` lists a query's mutants. Each operator is a
 function that looks at one node of DuckDB's JSON tree (`tree.py`) and yields
 replacements for it; everything else is shared. It needs DuckDB 2.x, whose
-tree has a different layout from 1.x. DuckDB 2.x has no build for Python 3.10,
-so on 3.10 those tests are skipped.
+tree has a different layout from 1.x. The lower bound is 2.0.1 because 2.0.0 gives no plan
+for some queries with a join, which weakens the equivalence filter, and cuts comments off
+the statements of a script, which loses a view's file.
+
+CI: `ci.yml` is quick and runs on each pull request. `full.yml` has every system, Python and
+the lowest and newest dependencies; it runs on `main`, weekly, by dispatch and on a pull
+request with the label `full-ci`. macOS and Windows get one job each, for all Pythons.
 
 - `rules.py`: refuses a mutant that no data can tell from the original. It must
   be certain; in doubt the mutant is kept.
@@ -64,6 +69,9 @@ so on 3.10 those tests are skipped.
 - Don't add a mutant that an old operator makes in another form: `constant` gives one
   neighbour of a bound because `comparison` gives the other. If two make the same SQL,
   the first names it, so new operators go last in `OPERATORS`.
+- `tests/faults/` has ten faults that real projects fixed, and `tests/test_faults.py` which
+  mutant brings each back. A miss stays a miss until an operator catches it: don't exchange
+  a fault, or fit an operator to one.
 
 - `with_names_kept`: a changed column keeps its original name, or a test that
   looks up `sum(x)` by name would kill `avg(x)` without checking a value.

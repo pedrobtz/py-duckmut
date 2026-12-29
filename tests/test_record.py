@@ -4,16 +4,15 @@ import importlib
 import json
 import subprocess
 import sys
+from pathlib import PurePosixPath, PureWindowsPath
 
 import duckdb
 import pytest
 
 from pytest_duckmut.mutate import mutants
+from pytest_duckmut.record import Passing
 
 pytest_plugins = ["pytester"]
-
-OLD = int(duckdb.__version__.split(".")[0]) < 2
-needs_2 = pytest.mark.skipif(OLD, reason="record mode needs DuckDB 2.x")
 
 CONFTEST = """
 import duckdb
@@ -99,7 +98,6 @@ def test_without_the_option_nothing_is_imported_or_replaced(pytester):
     pytester.runpytest_subprocess().assert_outcomes(passed=2)
 
 
-@needs_2
 @pytest.mark.parametrize(
     ("body", "outcome"),
     [
@@ -126,7 +124,6 @@ def test_the_originals_are_back_after_the_run(pytester, body, outcome):
     assert all(a is b for a, b in zip(methods(), before, strict=True))
 
 
-@needs_2
 def test_the_originals_are_back_after_a_broken_conftest(pytester):
     before = methods()
     pytester.makeconftest("import duckdb\nassert not duckdb.execute.__wrapped__, 'replaced'")
@@ -163,7 +160,6 @@ def test_an_older_duckdb_is_refused_by_name(pytester, monkeypatch):
 # --- each way to run a query ------------------------------------------------------------
 
 
-@needs_2
 def test_each_way_to_run_a_query_is_recorded_once(record):
     found = record("""
         import duckdb
@@ -218,7 +214,6 @@ def test_each_way_to_run_a_query_is_recorded_once(record):
     assert found.not_mutated["not a SELECT", "CREATE TABLE t AS SELECT 5 AS x"] == 1
 
 
-@needs_2
 def test_a_function_that_a_conftest_imports_is_seen(record):
     conftest = """
 from duckdb import sql
@@ -232,7 +227,6 @@ def pytest_configure(config):
     assert found.queries == ["SELECT 1 AS a WHERE 2 > 1"]
 
 
-@needs_2
 def test_a_function_imported_before_the_run_still_works_but_is_not_seen(pytester):
     pytester.makepyfile(early="from duckdb import sql")
     pytester.syspathinsert()
@@ -247,7 +241,6 @@ def test_a_function_imported_before_the_run_still_works_but_is_not_seen(pytester
     result.stdout.fnmatch_lines(["0 queries and 0 views, read by 0 tests: 0 mutants"])
 
 
-@needs_2
 def test_parameters_and_statement_objects(record):
     found = record("""
         def test_parameters(con):
@@ -270,7 +263,6 @@ def test_parameters_and_statement_objects(record):
     assert found.not_mutated["not a SELECT", "EXECUTE p(2)"] == 1
 
 
-@needs_2
 def test_of_several_statements_the_last_is_recorded(record):
     found = record("""
         def test_rows_only(con):
@@ -310,7 +302,6 @@ def rows(con):
 """
 
 
-@needs_2
 def test_a_query_reads_the_callers_variables_as_before(record):
     found = record("""
         import duckdb
@@ -362,7 +353,6 @@ def test_a_query_reads_the_callers_variables_as_before(record):
 # --- the test's connection --------------------------------------------------------------
 
 
-@needs_2
 def test_a_result_that_is_being_read_stays(record):
     found = record("""
         import duckdb
@@ -394,7 +384,6 @@ def test_a_result_that_is_being_read_stays(record):
     assert reason.startswith("could not be recorded: ResourceInUseException")
 
 
-@needs_2
 def test_transactions_are_left_alone(record):
     found = record("""
         import duckdb
@@ -436,7 +425,6 @@ def test_transactions_are_left_alone(record):
     assert found.not_mutated["raised an error", "SELECT x FROM v"] == 1
 
 
-@needs_2
 def test_a_read_only_database(record):
     found = record("""
         import duckdb
@@ -452,7 +440,6 @@ def test_a_read_only_database(record):
     assert found.views == {"main.kept": ["test_it"]}
 
 
-@needs_2
 def test_an_error_that_is_kept_does_not_keep_the_connection(record):
     record("""
         import duckdb
@@ -474,7 +461,6 @@ def test_an_error_that_is_kept_does_not_keep_the_connection(record):
 # --- fixtures and views -----------------------------------------------------------------
 
 
-@needs_2
 def test_a_view_is_recorded_for_exactly_the_tests_that_read_it(record):
     found = record("""
         import duckdb
@@ -514,7 +500,6 @@ def test_a_view_is_recorded_for_exactly_the_tests_that_read_it(record):
     assert not any("late" in q for q in found.queries)
 
 
-@needs_2
 def test_unittest_methods_are_bodies_and_set_up_is_not(record):
     found = record("""
         import unittest
@@ -544,7 +529,6 @@ def test_unittest_methods_are_bodies_and_set_up_is_not(record):
     }
 
 
-@needs_2
 def test_a_name_means_the_view_that_duckdb_reads(record):
     found = record("""
         def rows(con, name):
@@ -600,7 +584,6 @@ def test_a_name_means_the_view_that_duckdb_reads(record):
 # --- what is not mutated ----------------------------------------------------------------
 
 
-@needs_2
 def test_each_reason_is_in_the_report(record):
     found = record("""
         import duckdb
@@ -647,7 +630,6 @@ def test_each_reason_is_in_the_report(record):
     )
 
 
-@needs_2
 def test_a_failure_to_record_does_not_reach_the_test(pytester, monkeypatch):
     # pytester drops modules after a run, so this one is not to be had by `from ... import`.
     record = importlib.import_module("pytest_duckmut.record")
@@ -675,7 +657,6 @@ def test_a_failure_to_record_does_not_reach_the_test(pytester, monkeypatch):
 # --- the mutants ------------------------------------------------------------------------
 
 
-@needs_2
 def test_the_mutants_are_those_of_the_query_and_its_schema(record):
     declared = CONFTEST.replace("x INTEGER", "x INTEGER PRIMARY KEY")
     query = "SELECT sum(y) OVER (PARTITION BY x, y) AS s FROM t ORDER BY s"
@@ -693,7 +674,6 @@ def test_the_mutants_are_those_of_the_query_and_its_schema(record):
     assert len(names[0]) == len(names[1]) + 1  # the key rules one out
 
 
-@needs_2
 def test_one_query_in_two_layouts_is_one_entry(record):
     found = record("""
         def test_one(con):
@@ -705,7 +685,6 @@ def test_one_query_in_two_layouts_is_one_entry(record):
     assert found.tests_of(sql="SELECT x FROM t WHERE x > 1") == ["test_one", "test_two"]
 
 
-@needs_2
 def test_names_are_the_same_in_two_processes(pytester):
     pytester.makeconftest(CONFTEST)
     pytester.makepyfile("""
@@ -723,3 +702,13 @@ def test_names_are_the_same_in_two_processes(pytester):
     assert runs[0] == runs[1]
     assert {e["view"] for e in runs[0]["recorded"]} == {None, "main.e", "main.v", "main.w"}
     assert sum(len(e["mutants"]) for e in runs[0]["recorded"]) > 8
+
+
+@pytest.mark.parametrize("folder", ["C:\\Temp\\pytest-1", "/tmp/pytest-1"])
+def test_a_temporary_folder_is_found_however_it_is_written(folder):
+    path = (PureWindowsPath if ":" in folder else PurePosixPath)(folder)
+    passing = Passing(lambda: path)
+    for written in {str(path), path.as_posix(), repr(str(path))[1:-1]}:
+        for slash in {"/", "\\", "\\\\"} if ":" in folder else {"/"}:
+            sql = f"FROM '{written}{slash}test_it0{slash}a.csv'"
+            assert passing.without(sql) == f"FROM '<0>{slash}a.csv'"

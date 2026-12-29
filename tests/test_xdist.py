@@ -9,15 +9,11 @@ import sys
 import time
 from contextlib import suppress
 
-import duckdb
 import pytest
 
 from tests.test_mutate import CONFTEST, OF_V, Found
 
 pytest_plugins = ["pytester"]
-
-OLD = int(duckdb.__version__.split(".")[0]) < 2
-pytestmark = pytest.mark.skipif(OLD, reason="--duckmut needs DuckDB 2.x")
 
 CRASHED = "the worker that ran its tests died"
 LOST = "a worker died before duckmut knew what its tests read, and they might have noticed"
@@ -43,7 +39,9 @@ def mutate(pytester):
 def everything(found):
     """All that is in the JSON, without the names of the temporary folders."""
     text = json.dumps(found.json)
-    text = re.sub(r"[^'\" ]*/runpytest-\d+/(popen-gw\d+/)?", "TMP/", text)
+    slash = r"(?:/|\\\\)"  # JSON has two backslashes for one
+    folder = rf"[^'\" ]*{slash}runpytest-\d+{slash}(popen-gw\d+{slash})?"
+    text = re.sub(folder, "TMP/", text)
     found = json.loads(text)
     found["not_mutated"].sort(key=str)
     return found
@@ -198,6 +196,24 @@ def test_a_run_that_pytest_stops_is_not_judged(mutate):
         )
         assert set(found.verdicts(view="main.v").values()) == {None}
         assert found.result.ret != 0
+
+
+@pytest.mark.parametrize("mode", ["--duckmut", "--duckmut-record"])
+def test_what_a_worker_recorded_is_listed_if_xdist_stops_first(mutate, mode):
+    """xdist stops when it hears of the failure, which can be before the worker is done."""
+    slow_to_end = """
+import time
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtestloop(session):
+    result = yield
+    if hasattr(session.config, "workerinput"):
+        time.sleep(0.5)
+    return result
+"""
+    test = "def test_it(con):\n    assert con.execute('SELECT x FROM v').fetchall() == []"
+    found = mutate(test, "-x", "-n1", mode=mode, conftest=CONFTEST + slow_to_end, failed=1)
+    assert found.entry(view="main.v")["tests"]
 
 
 def test_a_file_that_cannot_be_collected_stops_the_run(mutate, pytester):
@@ -365,8 +381,36 @@ def test_an_interrupt_in_a_worker_stops_the_run(mutate):
     assert set(found.verdicts(view="main.v").values()) == {"not judged"}
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="sends a signal")
-@pytest.mark.parametrize("to_all", [False, True])
+WINDOWS = sys.platform == "win32"
+# A shell starts a job in the background with Ctrl-C ignored, and so may CI. On Windows this
+# is undone in the process itself, and Ctrl-C comes from a process that joins its console.
+HEARS = """
+import ctypes, runpy
+ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False)
+runpy.run_module("pytest", run_name="__main__", alter_sys=True)
+"""
+CTRL_C = """
+import ctypes, sys
+kernel = ctypes.windll.kernel32
+kernel.FreeConsole()
+assert kernel.AttachConsole(int(sys.argv[1]))
+assert kernel.SetConsoleCtrlHandler(None, True)
+assert kernel.GenerateConsoleCtrlEvent(0, 0)
+"""
+
+
+@pytest.mark.parametrize(
+    "to_all",
+    [
+        pytest.param(
+            False,
+            marks=pytest.mark.skipif(
+                WINDOWS, reason="Windows sends Ctrl-C to all processes of a console, never to one"
+            ),
+        ),
+        True,
+    ],
+)
 def test_an_interrupt_leaves_the_rest_not_judged(pytester, monkeypatch, to_all):
     pytester.makeconftest(CONFTEST)
     pytester.makepyfile("""
@@ -382,18 +426,19 @@ def test_an_interrupt_leaves_the_rest_not_judged(pytester, monkeypatch, to_all):
                 time.sleep(60)
     """)
     out = pytester.path / "out.json"
-    command = [sys.executable, "-m", "pytest", "--duckmut", "-n2", f"--duckmut-json={out}"]
+    start = ["-c", HEARS] if WINDOWS else ["-m", "pytest"]
+    command = [sys.executable, *start, "--duckmut", "-n2", f"--duckmut-json={out}"]
+    if WINDOWS:
+        apart = {"creationflags": subprocess.CREATE_NEW_CONSOLE}
+    else:
+        apart = {
+            "start_new_session": True,
+            "preexec_fn": lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+        }
     monkeypatch.setenv("PYTHONUNBUFFERED", "1")
     printed = pytester.path / "output"
     with printed.open("w") as output:
-        run = subprocess.Popen(
-            command,
-            stdout=output,
-            stderr=output,
-            start_new_session=True,
-            # A shell starts a job in the background with this signal ignored.
-            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
-        )
+        run = subprocess.Popen(command, stdout=output, stderr=output, **apart)
     try:
         end = time.monotonic() + 60
         while not (
@@ -401,11 +446,18 @@ def test_an_interrupt_leaves_the_rest_not_judged(pytester, monkeypatch, to_all):
         ):
             assert run.poll() is None and time.monotonic() < end
             time.sleep(0.05)
-        (os.killpg if to_all else os.kill)(run.pid, signal.SIGINT)
+        if WINDOWS:
+            subprocess.run([sys.executable, "-c", CTRL_C, str(run.pid)], check=True)
+        else:
+            (os.killpg if to_all else os.kill)(run.pid, signal.SIGINT)
         assert run.wait(30) == pytest.ExitCode.INTERRUPTED
     finally:
-        with suppress(ProcessLookupError, PermissionError):  # nothing is left, as it should be
-            os.killpg(run.pid, signal.SIGKILL)
+        if WINDOWS:
+            if run.poll() is None:
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(run.pid)], check=False)
+        else:
+            with suppress(ProcessLookupError, PermissionError):  # nothing is left, as should be
+                os.killpg(run.pid, signal.SIGKILL)
         run.wait()
     found = json.loads(out.read_text("utf-8"))
     verdicts = {

@@ -3,16 +3,18 @@
 import importlib
 import json
 import re
+import sys
 import time
 import xml.etree.ElementTree as ElementTree
+from pathlib import Path
 
 import duckdb
 import pytest
 
+from pytest_duckmut.judge import locked
+
 pytest_plugins = ["pytester"]
 
-OLD = int(duckdb.__version__.split(".")[0]) < 2
-pytestmark = pytest.mark.skipif(OLD, reason="--duckmut needs DuckDB 2.x")
 
 CONFTEST = """
 import duckdb
@@ -635,6 +637,48 @@ def test_reruns_leave_no_files_in_the_temporary_folder(mutate, pytester, asks):
     assert len(list(base.rglob("my.duckdb"))) == 2
 
 
+def test_a_file_that_a_test_keeps_open_goes_after_a_later_rerun(mutate, pytester, monkeypatch):
+    """Windows does not remove an open file."""
+    base = pytester.path / "base"
+    kept = []
+    monkeypatch.setattr(sys, "kept_by_the_suite", kept, raising=False)
+    found = mutate(
+        """
+        import sys
+        import duckdb
+
+        def test_it(tmp_path):
+            for file in sys.kept_by_the_suite:
+                file.close()
+            sys.kept_by_the_suite.append(open(tmp_path / "log.txt", "w"))
+            assert duckdb.sql("SELECT x FROM range(4) r(x) WHERE x > 1").fetchall()
+        """,
+        f"--basetemp={base}",
+    )
+    kept[-1].close()
+    assert len(kept) > 1 + len(found.json["recorded"][0]["mutants"])
+    left = {path.parent.name for path in base.rglob("log.txt")}
+    # The suite's own, and on Windows the last one, which was still open.
+    last = {Path(kept[-1].name).parent.name} if sys.platform == "win32" else set()
+    assert left == {Path(kept[0].name).parent.name} | last
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        'Could not set lock on file "/tmp/a.db": Conflicting lock is held in python (PID 7).',
+        'Cannot open file "a.db": The process cannot access the file because it is being used by'
+        " another process.",
+        'Cannot open file "a.db": Der Prozess kann nicht auf die Datei zugreifen, da sie von einem'
+        " anderen Prozess verwendet wird.\n\nFile is already open in \npython.exe (PID 7)",
+    ],
+)
+def test_a_locked_file_is_known_on_each_system(message):
+    assert locked(duckdb.IOException(f"IO Error: {message}"))
+    assert not locked(duckdb.IOException('IO Error: Cannot open file "a.db": No such file'))
+    assert not locked(ValueError(message))
+
+
 def test_what_a_change_leaves_behind_does_not_count(mutate):
     found = mutate("""
         import duckdb
@@ -1046,6 +1090,14 @@ def test_a_view_names_its_line_and_sql_file(mutate, pytester, copies, file, line
     assert (lines["> -> >="], lines["< -> <="]) == (line, line + 1)
     where = f"{file}:{line + 1}" if file else f"line {line + 1}"
     assert f"  {where}: < -> <=  [" in found.text
+
+
+def test_a_statement_read_with_the_line_ends_of_windows_has_its_file(mutate, pytester):
+    (pytester.path / "a.sql").write_bytes(("SELECT 1;\n" + VIEW).replace("\n", "\r\n").encode())
+    found = mutate(READS_KEPT.format("Path('a.sql').read_bytes().decode()"))
+    entry = found.entry(view="main.kept")
+    assert entry["file"] == "a.sql"
+    assert {m["change"]: m["line"] for m in entry["mutants"]}["> -> >="] == 6
 
 
 def test_two_statements_for_one_view_give_no_line(mutate):

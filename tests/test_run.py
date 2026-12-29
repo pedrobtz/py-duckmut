@@ -11,8 +11,6 @@ from layer_a.report import draw, folded, main
 from layer_a.run import changed_text, run_query
 from layer_a.tpch_tests import SCHEMA, TESTS
 
-pytestmark = pytest.mark.usefixtures("con")  # skips on DuckDB 1.x
-
 TABLE = "CREATE TABLE t (id INTEGER, n INTEGER);"
 SQL = "SELECT id\nFROM t\nWHERE n > 1"
 WEAK = RowTest("weak", "INSERT INTO t VALUES (1, 0), (2, 5)", [(2,)])

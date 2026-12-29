@@ -17,6 +17,7 @@ import math
 import pickle
 import queue
 import threading
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable
 from contextlib import suppress
@@ -34,6 +35,7 @@ CRASHED = "the worker that ran its tests died"
 
 FEWEST = 8  # mutants in a piece; each piece also runs the original, before and after
 PIECES = 3  # for each worker, if they were all as long
+LAST = 2  # seconds for a worker to send what it recorded, if xdist stops the run
 
 
 class Recording(NamedTuple):
@@ -232,16 +234,28 @@ class Controller:
         self.over.set()
         if self.thread.ident:
             self.thread.join()
+        if not (self.error or self.recorder.listing):  # nothing to judge, or not all was run
+            self.hear_the_last()
         for node in self.nodes.values():
             node.close()
         if self.error:
             raise self.error
-        if not self.recorder.listing:  # nothing to judge, or not all was run
-            while not self.inbox.empty():
-                node, message = self.inbox.get()
-                if message != GONE:
-                    self.nodes[node].suite = pickle.loads(message)[1]
+        if not self.recorder.listing:
             self.list(stopped=self.stopped())
+
+    def hear_the_last(self) -> None:
+        """Take what the workers have sent.
+
+        After `-x`, xdist stops as soon as it hears of a failure, and the worker is still
+        about to send what it recorded.
+        """
+        end = time.monotonic() + (LAST if getattr(self.xdist, "shouldstop", False) else 0)
+        while any(not (node.suite or node.gone) for node in self.nodes.values()):
+            try:
+                node, message = self.inbox.get(timeout=max(0, end - time.monotonic()))
+            except queue.Empty:
+                return
+            self.hear(self.nodes[node], message)
 
     # --- the thread ---------------------------------------------------------------------
 

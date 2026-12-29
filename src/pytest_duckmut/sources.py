@@ -61,7 +61,8 @@ class Files:
 
     def find(self, statement: str) -> tuple[str, int] | None:
         """The one file that has this as a whole statement, and the lines before it."""
-        text = statement.strip().rstrip(";").rstrip()
+        text = statement.replace("\r\n", "\n")  # as read_text() gives it, or it was read as bytes
+        text = text.strip().rstrip(";").rstrip()
         whole = re.compile(rf"(?:\A|;)\s*({re.escape(text)})\s*(?:;|\Z)")
         found = [(name, m) for name, sql in self.texts.items() for m in whole.finditer(sql)]
         if len(found) != 1:
