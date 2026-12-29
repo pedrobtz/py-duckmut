@@ -29,6 +29,8 @@ COMPARE = {
     "COMPARE_GREATERTHAN": gt,
     "COMPARE_GREATERTHANOREQUALTO": ge,
 }
+WHOLE = ("TINYINT", "SMALLINT", "INTEGER", "BIGINT", "UTINYINT", "USMALLINT", "UINTEGER",
+         "UBIGINT")  # fmt: skip
 OTHER = {"left": "right", "right": "left"}
 KEEPS = {"left": ("LEFT", "FULL"), "right": ("RIGHT", "FULL")}  # rows without a match
 
@@ -59,6 +61,8 @@ class Rules:
             return self.never_used(path)
         if operator == "text":
             return self.is_spare(path) or self.only_null_shows(path)
+        if operator == "order_reverse":
+            return self.direction_cannot_show(path)
         if operator == "column_swap":
             return self.other_column_cannot_show(path, new)
         return False
@@ -322,6 +326,54 @@ class Rules:
             for n in range(2, max(number, 2) + 2)
         }
         return len(answers) == 1
+
+    # --- the direction of an ORDER BY ---------------------------------------------------
+
+    def direction_cannot_show(self, path: Path_) -> bool:
+        """ASC against DESC for one key of a window or of an aggregate."""
+        if path[-3] == "order_bys":
+            return self.ignores_order(path[:-3])
+        if path[-2] != "orders" or "partitions" not in get(self.tree, path[:-2]):
+            return False
+        at = path[:-2]
+        window = get(self.tree, at)
+        if window["type"] == "WINDOW_AGGREGATE" and not window["arg_orders"]:
+            ends = window["start"], window["end"], window["exclude_clause"]
+            whole = ends == ("UNBOUNDED_PRECEDING", "UNBOUNDED_FOLLOWING", "NO_OTHER")
+            if whole and self.ignores_order(at):
+                return True
+        key = window["orders"][path[-1]]["expression"]
+        if window["start_expr"] or window["end_expr"]:
+            return False
+        # Each partition has one row, or all of its rows tie in this key.
+        if key["class"] == "CONSTANT" or self.are_apart(at, window["partitions"]):
+            return True
+        if key["class"] == "COLUMN_REF" and self.follows((*path, "expression")):
+            return True
+        # `lag` with the rows the other way round is `lead`, which `lag_lead` makes already.
+        turned = window["type"] in ("WINDOW_LAG", "WINDOW_LEAD") and not window["arg_orders"]
+        return (
+            turned
+            and len(window["orders"]) == 1
+            and self.are_apart(at, [*window["partitions"], key])
+        )
+
+    def ignores_order(self, path: Path_) -> bool:
+        """Whether an aggregate gives the same for its rows in any order.
+
+        Not the sum of a DOUBLE, which is rounded on the way, nor the greatest of texts, which can
+        be equal and yet differ, by their collation.
+        """
+        call = get(self.tree, path)
+        name, arguments = call["function_name"], call["arguments"]
+        if name in ("count", "count_star", "bool_and", "bool_or"):
+            return True
+        if name not in ("sum", "min", "max") or len(arguments) != 1:
+            return False
+        if arguments[0]["expression"]["class"] != "COLUMN_REF":
+            return False
+        kind = self.resolver.kind((*path, "arguments", 0, "expression"))
+        return kind in (WHOLE if name == "sum" else (*WHOLE, "DATE", "TIMESTAMP"))
 
     # --- another column or text ---------------------------------------------------------
 

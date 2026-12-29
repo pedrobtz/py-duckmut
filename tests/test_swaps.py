@@ -1,4 +1,4 @@
-"""Another column and another text: which one, where it must bind, and when it cannot matter."""
+"""Another column, another text and another direction: which one, and when it cannot matter."""
 
 import random
 from collections import Counter
@@ -11,6 +11,7 @@ from pytest_duckmut.mutate import NAMES, mutants
 
 swapped = partial(mutants, off={*NAMES} - {"column_swap"})
 retexted = partial(mutants, off={*NAMES} - {"text"})
+turned = partial(mutants, off={*NAMES} - {"order_reverse"})
 
 TABLES = """
 CREATE TABLE trip (
@@ -146,6 +147,110 @@ def test_the_texts_that_are_values(con, sql, texts):
     assert changes(retexted(con, sql)) == [f"'{t}' -> '{t}_duckmut'" for t in texts]
 
 
+# --- which direction ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("nulls", ["", " NULLS FIRST", " NULLS LAST"])
+@pytest.mark.parametrize("direction", ["", " ASC", " DESC"])
+@pytest.mark.parametrize("default", ["NULLS_LAST", "NULLS_FIRST"])
+def test_only_the_direction_of_a_key_changes(con, direction, nulls, default):
+    con.execute(f"SET default_null_order = '{default}'")
+    con.execute("INSERT INTO stop (zone) VALUES (1), (NULL), (2)")
+    sql = f"SELECT zone FROM stop ORDER BY zone{direction}{nulls}"
+    (mutant,) = turned(con, sql)
+    before, after = ([z for (z,) in con.execute(q).fetchall()] for q in (sql, mutant.sql))
+    assert after.index(None) == before.index(None)
+    assert [z for z in after if z] == [z for z in before if z][::-1]
+
+
+@pytest.mark.parametrize(
+    ("sql", "keys"),
+    [
+        (
+            "SELECT zone FROM stop ORDER BY zone,\nname DESC",
+            [("1: ASC -> DESC", 1), ("2: DESC -> ASC", 2)],
+        ),
+        ("SELECT zone FROM stop UNION SELECT 1 ORDER BY 1", [("1: ASC -> DESC", 1)]),
+        ("FROM (SELECT zone FROM stop ORDER BY zone LIMIT 1)", [("1: ASC -> DESC", 1)]),
+        ("FROM (SELECT zone FROM stop ORDER BY zone)", []),
+        # A named window counts at each function that uses it.
+        (
+            "SELECT sum(zone) OVER w, rank() OVER w FROM stop\nWINDOW w AS (ORDER BY zone)",
+            [("1: ASC -> DESC", 2)] * 2,
+        ),
+        ("SELECT list(zone ORDER BY name) FROM stop", [("1: ASC -> DESC", 1)]),
+        ("SELECT first_value(zone ORDER BY name) OVER () FROM stop", [("1: ASC -> DESC", 1)]),
+        ("SELECT zone FROM stop ORDER BY ALL", [("1: ASC -> DESC", 1)]),
+    ],
+)
+def test_each_key_that_can_be_seen_is_turned(con, sql, keys):
+    found = turned(con, sql)
+    assert [(m.change, m.line) for m in found] == [(f"ORDER BY key {k}", n) for k, n in keys]
+    for mutant in found:
+        con.execute(mutant.sql)
+
+
+WHOLE = "ORDER BY zone ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING"
+
+
+@pytest.mark.parametrize(
+    ("refused", "kept"),
+    [
+        (f"sum(stop_id) OVER ({WHOLE})", f"sum(stop_id::DOUBLE) OVER ({WHOLE})"),
+        (f"max(stop_id) OVER ({WHOLE})", f"max(name) OVER ({WHOLE})"),
+        (f"count(*) OVER ({WHOLE})", f"first_value(name) OVER ({WHOLE})"),
+        (f"count(*) OVER ({WHOLE})", "count(*) OVER (ORDER BY zone)"),
+        ("count(name ORDER BY zone)", "list(name ORDER BY zone)"),
+        ("rank() OVER (ORDER BY 1)", "rank() OVER (ORDER BY zone)"),
+    ],
+)
+def test_a_direction_that_cannot_matter_is_refused(con, refused, kept):
+    assert turned(con, f"SELECT {refused} FROM stop") == []
+    assert len(turned(con, f"SELECT {refused} FROM stop", rules=False)) == 1
+    assert len(turned(con, f"SELECT {kept} FROM stop")) == 1
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        "rank() OVER (PARTITION BY trip_id ORDER BY upper(note))",  # one row in each partition
+        "sum(start_s) OVER (PARTITION BY trip_id ORDER BY start_s)",
+        "lag(note) OVER (PARTITION BY stop_id ORDER BY trip_id)",  # what `lead` gives
+    ],
+)
+def test_the_primary_key_makes_a_direction_pointless(con, item):
+    assert turned(con, f"SELECT {item} FROM trip") == []
+    con.execute("CREATE OR REPLACE TABLE trip AS SELECT * FROM trip")  # without its key
+    assert len(turned(con, f"SELECT {item} FROM trip")) == 1
+
+
+@pytest.mark.parametrize(
+    ("sql", "keys"),
+    [
+        # Rows of one trip tie in what follows from its key, and not in the stop's name.
+        (
+            "rank() OVER (PARTITION BY t.trip_id ORDER BY start_s, name)"
+            " FROM trip t JOIN stop s ON s.zone >= t.stop_id",
+            [2],
+        ),
+        ("row_number() OVER (ORDER BY trip_id, start_s) FROM trip", [1]),
+        # Only `lag` and `lead` with one key are the other of the two when it is turned.
+        ("lag(note) OVER (ORDER BY start_s, trip_id) FROM trip", [1, 2]),
+        ("rank() OVER (ORDER BY trip_id) FROM trip", [1]),
+    ],
+)
+def test_only_the_keys_that_matter_are_turned(con, sql, keys):
+    found = turned(con, f"SELECT {sql}")
+    assert [int(m.change[len("ORDER BY key ")]) for m in found] == keys
+
+
+def test_a_direction_stays_where_a_frame_counts_from_the_key(con):
+    """At the largest integer, `key + 1` is an error in one direction only."""
+    sql = "SELECT count(*) OVER (PARTITION BY trip_id ORDER BY start_s{}) FROM trip"
+    assert turned(con, sql.format("")) == []
+    assert len(turned(con, sql.format(" RANGE 1 PRECEDING"))) == 1
+
+
 # --- rules --------------------------------------------------------------------------------
 
 # Operator, a query whose change is refused, and a near twin whose change is kept.
@@ -218,6 +323,11 @@ TEMPLATES = [
     "SELECT count(CASE WHEN {col} > 1 THEN {txt} ELSE {txt} END) FROM {from}",
     "SELECT count({any}) OVER (PARTITION BY {col}, {col} ORDER BY {col}, {txt}) FROM {from}",
     "SELECT rank() OVER (PARTITION BY {txt}, {col} ORDER BY {col}) FROM {from}",
+    "SELECT rank() OVER (PARTITION BY p.k ORDER BY {col}, {txt}) FROM {from}",
+    "SELECT row_number() OVER (PARTITION BY {col} ORDER BY p.k, {col}, 1) FROM {from} WHERE p.k > 0",
+    "SELECT count({any}) OVER (ORDER BY {col}, {txt} {whole}), max({col}) OVER"
+    " (PARTITION BY {col} ORDER BY {any} {whole}), max({txt}) OVER (ORDER BY {col} {whole}) FROM {from}",
+    "SELECT sum({col} ORDER BY {col}, {txt}), min({col} ORDER BY {txt}) FROM {from} GROUP BY {col}",
     "SELECT sum({col}) OVER (PARTITION BY {col}, {col} ORDER BY {col} ROWS 1 PRECEDING) FROM {from}",
     "SELECT {any} FROM {from} WHERE {not} EXISTS (SELECT {end} WHERE z.k = {col} {limit})",
     "WITH c AS (SELECT k, p1, p2, n FROM p WHERE n > 0 OR p1 > 0)"
@@ -233,7 +343,7 @@ CREATE TABLE q (k INTEGER NOT NULL, q1 INTEGER NOT NULL, q2 INTEGER, t VARCHAR, 
 
 
 def filled(chance, template):
-    source = chance.choice(["p", "q", *(f"p {kind} JOIN q ON p.k = q.q1"
+    source = chance.choice(["p", *["q"] * ("p.k" not in template), *(f"p {kind} JOIN q ON p.k = q.q1"
                                         for kind in ("LEFT", "RIGHT", "FULL"))])  # fmt: skip
     numbers = ["p.k", "p.p1", "p.p2", "p.n"] * (source != "q")
     numbers += ["q.k", "q.q1", "q.q2"] * (source != "p")
@@ -242,6 +352,7 @@ def filled(chance, template):
         "{from}": [source],
         "{col}": numbers,
         "{txt}": texts,
+        "{whole}": ["ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING"],
         "{any}": [*numbers, *texts, "'x'"],
         "{not}": ["", "NOT"],
         "{end}": ["p1 FROM p z", "q1 FROM q z", "DISTINCT q1 FROM q z", "max(q1) FROM q z"],
@@ -279,7 +390,7 @@ def test_what_a_rule_refuses_gives_the_same_rows_on_random_data(template):
         except duckdb.InvalidInputException as error:
             return type(error)
 
-    chance, off = random.Random(template), {*NAMES} - {"column_swap", "text"}
+    chance, off = random.Random(template), {*NAMES} - {"column_swap", "text", "order_reverse"}
     with duckdb.connect(config={"threads": 1}) as con:
         con.execute(RANDOM)
         refused = {}

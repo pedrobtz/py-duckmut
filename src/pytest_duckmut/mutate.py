@@ -168,6 +168,21 @@ def order_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
             yield {**node, "modifiers": modifiers}, f"drop ORDER BY key {i + 1}"
 
 
+def order_reverse(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    """One key of an ORDER BY in the other direction, with its NULLs where they were.
+
+    What the key does not say comes from the settings `default_order` and `default_null_order`.
+    By default NULLs are last in both directions, so what is not said stays unsaid.
+    """
+    if path[-2:-1] not in (("orders",), ("arg_orders",)):
+        return
+    if path[-4:-3] == ("modifiers",) and not order_is_visible(tree, path[:-4]):
+        return
+    old, new = ("DESC", "ASC") if node["type"] == "DESCENDING" else ("ASC", "DESC")
+    kind = {"ASC": "ASCENDING", "DESC": "DESCENDING"}[new]
+    yield {**node, "type": kind}, f"ORDER BY key {path[-1] + 1}: {old} -> {new}"
+
+
 def filter_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
     for key, words in (("where_clause", "WHERE"), ("having", "HAVING"), ("filter", "FILTER")):
         # With an AND, dropping one part at a time is the harder mutant to kill.
@@ -430,6 +445,7 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
         group_drop,
         order_drop,
         filter_drop,
+        order_reverse,
     ),
     "operator": (comparison, logic, arithmetic, between, like),
     "null": (is_null, null_as_value, coalesce_drop),
@@ -448,7 +464,7 @@ NEED_KINDS = (column_swap, text)  # these also ask for the type of a column
 # Stage 0: a DISTINCT rarely changes anything, and a dropped key is still selected.
 # Stage 4: two matter only where rows tie, and no test noticed one (0 of 11). `=` that also
 # matches NULL with NULL was never noticed either, and of 11 labelled none was a hole.
-# Stage 11: the last two wait for the labels of a sample.
+# Stage 11: the last three wait for the labels of a sample.
 OFF_BY_DEFAULT = (
     "distinct_add",
     "group_drop",
@@ -457,6 +473,7 @@ OFF_BY_DEFAULT = (
     "null_as_value",
     "column_swap",
     "text",
+    "order_reverse",
 )
 NAMES = tuple(o.__name__ for operators in OPERATORS.values() for o in operators)
 

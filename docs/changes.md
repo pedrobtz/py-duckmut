@@ -38,7 +38,7 @@ A test run makes these only if you ask for them, each by its name:
 pytest --duckmut --duckmut-with column_swap --duckmut-with text
 ```
 
-The first five gave almost only noise in the projects on which duckmut was tried. The last two are
+The first five gave almost only noise in the projects on which duckmut was tried. The last three are
 new, and nobody has measured yet how much of what they find is noise.
 
 | Name | Change | Why it is off |
@@ -50,6 +50,7 @@ new, and nobody has measured yet how much of what they find is noise.
 | `frame_mode` | `ROWS` to `RANGE` in a window's frame, and back | It matters only where rows tie. No test noticed any of the 11 of `ranking` and `frame_mode`. |
 | `column_swap` | a column to another of the same type in the same table | Not measured yet. It adds many changes: from about a third to three quarters more in two projects. |
 | `text` | a text to the same text with `_duckmut` at its end | Not measured yet. |
+| `order_reverse` | `ASC` to `DESC` for one key of an `ORDER BY`, and back | Not measured yet. |
 
 ### Another column
 
@@ -77,6 +78,15 @@ say less, because data often has it.
 - Not a format, a part of a date, a regular expression, a pattern of `LIKE`, a JSON path, a file name,
   or a text that is cast or compared to another type. There it would only be an error.
 - Not in `x <> 'a'` or `x NOT IN ('a')` as a filter. That would keep every row, as `filter_drop` does.
+
+### The other direction
+
+Each key of an `ORDER BY` is turned around: in a window, in an aggregate such as
+`string_agg(x, ',' ORDER BY y)`, and at the end of a query where the order can be seen in the result.
+A key without a direction becomes `DESC`. `NULL`s stay where they were, so only the direction
+changes. (If you set `default_null_order` to a value that depends on the direction, they move with a key
+that does not say `NULLS FIRST` or `NULLS LAST`.) It is not tried where the order surely does not matter, such
+as for `count(*)` over a whole partition.
 
 ## What is left out as pointless
 

@@ -63,10 +63,12 @@ just those cases kills the mutant and does not see the fault. The other four mut
 fault itself, on every sample. The second value of the parameter in `candela.sql` was added
 after the mutants were made, to show this.
 
-Two operators came later, another column (`column_swap`) and another text (`text`), and both are off
-by default. They bring back none of the four that are missed. In savage-labs both columns of
-the join are wrong, and a mutant changes only one: `r.sleep_id -> r.id`. For agentflow and
-claude-sql `column_swap` gives the faulty rows too, but other mutants do that already.
+Three operators came later, another column (`column_swap`), another text (`text`) and the
+other direction of an ORDER BY (`order_reverse`), and all are off by default. They bring
+back none of the four that are missed. In savage-labs both columns of the join are wrong,
+and a mutant changes only one: `r.sleep_id -> r.id`. For agentflow and claude-sql
+`column_swap` gives the faulty rows too, but other mutants do that already. `text` and
+`order_reverse` give the faulty rows for none of the ten.
 
 ## Changes to the queries
 

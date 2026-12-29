@@ -133,6 +133,18 @@ CASES = [
     ("asof_reverse", "ASOF < -> >",
      "SELECT a.x, b.x FROM a ASOF JOIN b ON a.x * 0 = b.x * 0 AND a.x < b.x",
      [(1, 2), (2, 4), (2, 4), (3, 4)], [(3, 2)]),
+    ("order_reverse", "ORDER BY key 1: ASC -> DESC", "SELECT x FROM a ORDER BY x LIMIT 1",
+     [(1,)], [(3,)]),
+    ("order_reverse", "ORDER BY key 1: DESC -> ASC", "SELECT x FROM a ORDER BY x DESC LIMIT 2",
+     [(2,), (3,)], [(1,), (2,)]),
+    ("order_reverse", "ORDER BY key 2: ASC -> DESC",
+     "SELECT DISTINCT ON (p) p, q FROM (VALUES (1, 1), (1, 2)) t(p, q) ORDER BY p, q",
+     [(1, 1)], [(1, 2)]),
+    ("order_reverse", "ORDER BY key 1: ASC -> DESC", "SELECT x, rank() OVER (ORDER BY x) FROM a",
+     [(1, 1), (2, 2), (2, 2), (3, 4)], [(1, 4), (2, 2), (2, 2), (3, 1)]),
+    ("order_reverse", "ORDER BY key 1: DESC -> ASC",
+     "SELECT string_agg(z, ',' ORDER BY x DESC NULLS FIRST) FROM b", [("four,two",)],
+     [("two,four",)]),
     ("constant", "1 -> 2", "SELECT x FROM a WHERE x > 1", [(2,), (2,), (3,)], [(3,)]),
     ("constant", "2 -> 1", "SELECT x FROM a WHERE 2 > x", [(1,)], []),
     ("constant", "2 -> 1", "SELECT x FROM a WHERE x >= 2",
@@ -204,6 +216,7 @@ REFUSALS = [
     ("column_swap", "SELECT x, count(*) FROM a GROUP BY x"),  # invalid
     ("column_swap", "SELECT v.c FROM (SELECT x * 2 AS c, 1 / 2 AS d FROM b) v"),  # what type?
     ("column_swap", "SELECT list_transform([1], lambda x: x + 1) FROM a"),
+    ("order_reverse", "SELECT count(*) FROM (SELECT x FROM a ORDER BY x)"),
     ("text", "SELECT x FROM b WHERE z <> 'two' AND z NOT IN ('four')"),  # filter_drop
     ("text", "SELECT x FROM b WHERE z LIKE '%o%' AND regexp_matches(z, 'o')"),
     ("text", "SELECT date_trunc('month', DATE '2020-01-01'), strftime(DATE '2020-01-01', '%Y')"),
@@ -752,6 +765,7 @@ def test_no_rule_reads_the_rows(con):
         ("null_as_value", "SELECT x = y FROM a"),
         ("column_swap", "SELECT x FROM a"),
         ("text", "SELECT 'one'"),
+        ("order_reverse", "SELECT x FROM a ORDER BY x"),
     ],
 )
 def test_a_noisy_operator_is_off_until_asked_for(con, operator, sql):

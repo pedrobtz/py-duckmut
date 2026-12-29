@@ -1654,7 +1654,7 @@ def test_a_folder_is_refused_before_any_test_runs(pytester, workers):
         (
             ["--duckmut", "--duckmut-with=ranking", "--duckmut-with=rank"],
             "no 'rank'; off by default are distinct_add, group_drop, ranking, frame_mode,"
-            " null_as_value, column_swap, text",
+            " null_as_value, column_swap, text, order_reverse",
         ),
         (["--duckmut", "--duckmut-fail-under=101"], "invalid percentage value"),
         (["--duckmut", "--duckmut-timeout=0"], "invalid seconds value"),

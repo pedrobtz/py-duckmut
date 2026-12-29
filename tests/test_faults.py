@@ -112,8 +112,8 @@ def test_a_default_mutant_is_the_fault_or_it_is_a_known_miss(name):
 
 
 @pytest.mark.parametrize("name", CAUGHT)
-def test_what_another_column_or_text_does_for_the_fault(name):
-    off = {*NAMES} - {"column_swap", "text"}
+def test_what_the_later_operators_do_for_the_fault(name):
+    off = {*NAMES} - {"column_swap", "text", "order_reverse"}
     where_wrong, always = reproducing(*parts_of(name), off=off)
     assert where_wrong == always == SWAPS.get(name, [])
 
