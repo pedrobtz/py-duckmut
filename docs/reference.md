@@ -18,8 +18,10 @@ Without `--duckmut` or `--duckmut-record` the plugin does nothing and leaves Duc
 | `--duckmut` | Run the tests, then change the queries and report what the tests noticed. |
 | `--duckmut-record` | Instead of `--duckmut`: run the tests once and only count the changes. With `--duckmut-json`, list them. |
 | `--duckmut-only NAME` | Judge only the view of this name, or the one change of this name (the code in brackets). If there is neither, judge the queries that contain this text. It does not take the name of a file. Can be given more than once. |
+| `--duckmut-since REF` | Judge only the queries and views that [changed](#only-what-changed) since the last commit that `HEAD` shares with `REF`, such as `origin/main`. |
+| `--duckmut-accept` | Add the changes that survive to `duckmut-accepted.json`, so that [later runs leave them out](#accepted-changes). |
 | `--duckmut-timeout SECONDS` | Stop DuckDB if a test takes this much longer with a change than without. The default is 10. It cannot stop Python code: if a change makes a loop in your test or program endless, the run hangs. |
-| `--duckmut-fail-under PERCENT` | Fail if the score is lower, or if nothing could be judged. |
+| `--duckmut-fail-under PERCENT` | Fail if the score is lower, or if nothing could be judged. It does not fail if there was nothing to judge because of `--duckmut-since` or because all is accepted. |
 | `--duckmut-json FILE` | Also write the result to a file. |
 
 The other options of pytest work as always. For example, `pytest --duckmut tests/test_orders.py`
@@ -31,7 +33,7 @@ The exit status is that of your suite. Only `--duckmut-fail-under` adds a reason
 ## The score
 
 The score is the share of judged changes that a test noticed: killed, query error and timeout,
-divided by those and the survivors. Invalid, equivalent and not judged changes do not count.
+divided by those and the survivors. Invalid, equivalent, accepted and not judged changes do not count.
 
 ## Not judged
 
@@ -48,6 +50,64 @@ them read the changed one. If not, the change is "not judged". The most common r
   of the query.
 - **A fixture, setUp or tearDown failed.**
 - **None of its tests can be used**, because they fail with nothing changed.
+
+## Accepted changes
+
+Some changes survive although your tests are good, and come back in every run. When you have read
+one, accept it by its name, the code in brackets:
+
+```sh
+pytest --duckmut --duckmut-only b92f7b345427 --duckmut-accept
+```
+
+This adds it to `duckmut-accepted.json` in pytest's
+[root directory](https://docs.pytest.org/en/stable/reference/customize.html), if it survives in that run. Without
+`--duckmut-only` it adds all survivors of the run.
+
+```json
+{
+  "accepted": [
+    {
+      "name": "b92f7b345427",
+      "change": "LEFT JOIN -> INNER JOIN",
+      "query": "SELECT c.name, sum(o.amount) AS total FROM customers AS c...",
+      "file": "totals.sql",
+      "reason": "Each customer has an order: the import refuses others."
+    }
+  ]
+}
+```
+
+- Commit the file. Write the `reason` by hand; duckmut keeps it, and any other key that you add.
+- Each run with `--duckmut` reads the file. It does not run the changes that are in it, counts them as
+  "accepted" and leaves them out of the score.
+- To judge a change again, delete its entry.
+- If a query changes, its changes get new names and are judged again. The report then lists the
+  old entries as out of date, and you can delete them: duckmut never removes one. It can only know
+  this if the whole suite runs, so not with a path, `-k`, `--duckmut-only` or
+  `--duckmut-since`.
+
+## Only what changed
+
+`--duckmut-since REF` asks git for the files that changed since the last commit that `HEAD` and `REF`
+have in common, as a pull request shows them. Changes that are not committed and new files that
+git does not ignore count too. A query or view is judged if one of these files changed:
+
+- its `.sql` file, or a file that has its whole text;
+- the file of a test that reads it, a `conftest.py` for that test, or a file with one of its fixtures;
+- a Python file of the repository whose code ran it or created the view: all that were on the
+  call stack at that moment.
+
+duckmut may not know where the text of a query was written, such as when Python code puts it together.
+Then it is judged if any file changed, except `.md` and `.rst` files. The report says how many
+these are.
+
+All tests that read such a query judge it, also those that did not change. The whole suite still runs
+once. A changed table, data file or view does not count as a change of the queries that read it.
+
+Git must know enough of the history. In GitHub Actions, `actions/checkout` gets only the last commit
+unless you set `fetch-depth: 0`. If the common commit is missing, the run stops with an error
+before the tests.
 
 ## Your tests run many times
 
@@ -91,6 +151,7 @@ changes its meaning, the changelog says so.
 | `score` | The score in percent, or `null` if no change was judged. |
 | `counts` | The number of changes by verdict. A verdict that did not occur is not there. |
 | `left_out` | The tests that were left out, each with the reason. |
+| `out_of_date` | The names in `duckmut-accepted.json` that fit no change any more, as far as this run can know. |
 
 An entry of `recorded` has `view` (its name, or `null` for a query), `sql`, `file` (the `.sql` file,
 or `null`), `tests`, `mutants` and `not_used` (tests that could not be used for this query, with
@@ -102,8 +163,8 @@ the reason). A mutant is one change:
 | `family`, `operator` | The kind of change, as in [the list](changes.md). |
 | `change` | The change in words, such as `LEFT JOIN -> INNER JOIN`. |
 | `line` | The line in `file`, or in the query if there is no file; `null` if it is not known. |
-| `verdict` | `killed`, `query error`, `timeout`, `survived`, `invalid`, `equivalent` or `not judged`. Not there if `--duckmut-only` left the change out. |
-| `reason` | Why it was not judged. |
+| `verdict` | `killed`, `query error`, `timeout`, `survived`, `invalid`, `equivalent`, `accepted` or `not judged`. Not there if `--duckmut-only` or `--duckmut-since` left the change out. |
+| `reason` | Why it was not judged, or the reason in `duckmut-accepted.json`. |
 | `sql` | The changed query, if it survived. |
 
 There are only `recorded`, `not_mutated` and `lost`, and no verdicts, with `--duckmut-record`,

@@ -30,6 +30,7 @@ from pytest_duckmut.tree import ROOT, get, means_cte, parse, tables, unparse, wa
 
 if TYPE_CHECKING:
     from pytest_duckmut.change import Change
+    from pytest_duckmut.since import Origins
 
 RUNS_NOW = ("execute", "executemany")
 QUERIES = (*RUNS_NOW, "sql", "query", "from_query")
@@ -350,6 +351,7 @@ class Recorded:
     mutants: dict[str, Mutant] = field(default_factory=dict)
     file: str | None = None  # the .sql file that has its text
     lines: dict[str, int] = field(default_factory=dict)  # by mutant; in `file`, or in its text
+    texts: dict[str, None] = field(default_factory=dict)  # of the statements that read it
 
     @property
     def title(self) -> str:
@@ -365,6 +367,7 @@ class Recorder:
         self.raised: BaseException | None = None  # by a test's body
         self.broken: list[BaseException] = []  # raised by fixtures
         self.change: Change | None = None
+        self.origins: Origins | None = None  # with --duckmut-since
         self.listing = False  # or done with it, so that nothing more is recorded
         self.creating: dict[str, None] = {}  # each text that creates a view or macro
         self.seen: dict[Seen, None] = {}
@@ -446,7 +449,11 @@ class Recorder:
                 return run, functools.partial(self.set_threads, call, done)
             return run, done
         if self.replaced:
-            return None, functools.partial(self.done, self.note(call))
+            seen = self.note(call)
+            if self.origins:
+                whole = [call.text] if isinstance(call.text, str) else []
+                self.origins.note([*whole, *(each.text for each in seen)])
+            return None, functools.partial(self.done, seen)
         return None, lambda error: None
 
     def look_at_text(
@@ -645,7 +652,7 @@ class Recorder:
             return
         key = view, self.passing.without(normal)
         recorded = self.recorded.setdefault(key, Recorded(view, sql, normal))
-        recorded.tests[seen.test] = None
+        recorded.tests[seen.test] = recorded.texts[seen.text] = None
         for mutant in found:
             recorded.mutants.setdefault(mutant.name, mutant)
 

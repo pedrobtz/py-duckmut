@@ -116,6 +116,12 @@ with `--duckmut` or `--duckmut-record`.
   controller joins it, lists the mutants and deals them out in pieces. Each piece runs the
   original before and after its mutants, and `Judge.join` gives the verdicts, also without
   workers. It uses a channel of its own and one private name of xdist, `_active_nodes`.
+- `choice.py`: which changes a run judges, after `--duckmut-only`, `--duckmut-since` and the accepted
+  ones. With pytest-xdist only the controller chooses, and sends the choice to the workers.
+- `accepted.py`: `duckmut-accepted.json`. People write in it, so what is there stays.
+- `since.py`: what git says changed, and the files that a query belongs to. `Origins` notes the call
+  stack of each query, only with `--duckmut-since`. If it is not known where a text comes
+  from, the query is judged.
 - `report.py`: the text and the JSON.
 - A mutant survives only if each test that read it passed, and is known to have read
   the change. In any doubt it is "not judged", with the reason.
