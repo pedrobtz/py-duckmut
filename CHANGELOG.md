@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A changed join is left out if a later `INNER JOIN` condition or the `WHERE` always drops the
+  rows that it adds or loses, because it compares one of their missing columns, which are
+  `NULL`. It is kept if the query could fail with the other join, or if that is not certain.
 - `--duckmut` and `--duckmut-record` work with `pytest-xdist`. The changes are shared among
   the workers, with the same verdicts as without them. A worker that dies leaves the change
   that it was trying as not judged.

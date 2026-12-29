@@ -4,6 +4,7 @@ import subprocess
 import sys
 from functools import partial
 
+import duckdb
 import pytest
 from conftest import CORPUS
 
@@ -226,6 +227,10 @@ THREE = f"{A_OR_B} UNION SELECT 1"
 UP = "SELECT c.id, p.n FROM child c LEFT JOIN parent p"
 INNER_UP = "SELECT c.id, p.id FROM child c JOIN parent p"
 TO_LEFT, TO_RIGHT = "INNER JOIN -> LEFT JOIN", "INNER JOIN -> RIGHT JOIN"
+TO_FULL = "INNER JOIN -> FULL JOIN"
+JOINED = "a JOIN b ON a.x = b.x"
+A_B = f"SELECT a.x, b.z FROM {JOINED}"
+TWICE = [(2, "two"), (2, "two")]
 TO_ROWS, DENSE = "RANGE -> ROWS", "rank() -> dense_rank()"
 BY_ID = "SELECT id, sum(1) OVER (ORDER BY id) FROM parent"
 AROUND = "SELECT first_value(x) OVER (ORDER BY x ROWS BETWEEN 1 PRECEDING AND 3 FOLLOWING) FROM a"
@@ -267,6 +272,20 @@ REFUSED = {
         (TO_LEFT, f"{INNER_UP} ON c.up = p.id WHERE p.n IS NULL", [(8, 2)]),
     "INNER to LEFT before another join":
         (TO_LEFT, f"{INNER_UP} ON c.up = p.id SEMI JOIN a ON a.x = p.id AND a.y = 10", [(7, 1)]),
+    "a WHERE drops the added rows": (TO_LEFT, f"{A_B} WHERE b.z = 'two'", TWICE),
+    "a WHERE on the other side": (TO_RIGHT, f"{A_B} WHERE a.x > 0", TWICE),
+    "a WHERE on both sides": (TO_FULL, f"{A_B} WHERE a.x > 0 AND b.x > 0", TWICE),
+    "a foreign key for one side and a WHERE for the other":
+        (TO_FULL, f"{INNER_UP} ON c.up = p.id WHERE c.id < 9", [(7, 1), (8, 2)]),
+    "a WHERE that drops what a LEFT JOIN adds": (TO_INNER, f"{A_LEFT_B} WHERE b.x IS NOT NULL", TWICE),
+    "a LEFT JOIN on the way":
+        (TO_LEFT, f"{A_B} LEFT JOIN parent p ON p.n = a.y WHERE b.x = 2", TWICE),
+    "a comma on the way": (TO_LEFT, f"{A_B}, parent p WHERE p.id = b.x", TWICE),
+    "an IN": (TO_LEFT, f"{A_B} WHERE b.z IN ('two', 'six')", TWICE),
+    "a BOOLEAN column":
+        (TO_LEFT, "SELECT a.x FROM a JOIN flags f ON a.x = f.x WHERE f.yes", [(1,)]),
+    "beside conditions that let NULL through":
+        (TO_LEFT, f"{A_B} WHERE (a.y IS NULL OR NOT a.y = 1) AND b.x = 2", TWICE),
     "ORDER BY a key": (TO_ROWS, BY_ID, [(1, 1), (2, 2), (3, 3)]),
     "ORDER BY and PARTITION BY the keys of a GROUP BY":
         (TO_ROWS, "SELECT x, sum(count(*)) OVER (PARTITION BY y ORDER BY x) FROM a GROUP BY x, y",
@@ -362,6 +381,41 @@ KEPT = {
     "INNER to LEFT where an earlier join drops parents":
         (TO_LEFT, "SELECT c.id, p.id FROM child c JOIN (parent p SEMI JOIN a ON a.y = p.n) "
          "ON c.up = p.id", [(7, 1)], [(7, 1), (8, N)]),
+    "a WHERE that says nothing of the added rows":
+        (TO_LEFT, f"{A_B} WHERE a.x < 3", TWICE, [(1, N), *TWICE]),
+    "a WHERE for one of FULL's two sides":
+        (TO_FULL, f"{A_B} WHERE b.x > 0", TWICE, [*TWICE, (N, "four")]),
+    "a WHERE for the side that is not missing":
+        (TO_RIGHT, f"{A_B} WHERE b.x > 0", TWICE, [*TWICE, (N, "four")]),
+    "IS NULL": (TO_LEFT, f"{A_B} WHERE b.x IS NULL", [], [(1, N), (3, N)]),
+    "IS NOT DISTINCT FROM": (TO_LEFT, f"{A_B} WHERE b.x IS NOT DISTINCT FROM NULLIF(a.y, a.y)",
+         [], [(1, N), (3, N)]),
+    "IS DISTINCT FROM": (TO_LEFT, f"{A_B} WHERE b.x IS DISTINCT FROM 2", [], [(1, N), (3, N)]),
+    "an OR with the other side":
+        (TO_LEFT, f"{A_B} WHERE b.x = 2 OR a.x = 1", TWICE, [(1, N), *TWICE]),
+    "a NOT": (TO_LEFT, f"{A_B} WHERE NOT (b.x = 2 AND a.x = 2)", [], [(1, N), (3, N)]),
+    "a COALESCE": (TO_LEFT, f"{A_B} WHERE coalesce(b.x, 2) = 2", TWICE, [(1, N), *TWICE, (3, N)]),
+    "a CASE": (TO_LEFT, f"{A_B} WHERE CASE WHEN b.x = 2 THEN a.x = 2 ELSE true END",
+         TWICE, [(1, N), *TWICE, (3, N)]),
+    "a macro": (TO_LEFT, f"{A_B} WHERE two(b.x) = 2", TWICE, [(1, N), *TWICE, (3, N)]),
+    "a + that takes NULL for an empty list":
+        (TO_LEFT, "SELECT a.x FROM a JOIN flags f ON a.x = f.x WHERE f.list + [1] = [1]",
+         [(1,)], [(1,), (2,), (2,), (3,)]),
+    "a name of the select list":
+        (TO_LEFT, "SELECT coalesce(b.x, 2) AS two FROM a JOIN b ON a.x = b.x WHERE two = 2",
+         [(2,), (2,)], [(2,)] * 4),
+    "the ON of a later LEFT JOIN":
+        (TO_LEFT, f"{A_B} LEFT JOIN parent p ON p.id = b.x", TWICE, [(1, N), *TWICE, (3, N)]),
+    "the ON of a later FULL JOIN":
+        (TO_LEFT, f"{A_B} FULL JOIN parent p ON p.id = b.x AND p.id = 2",
+         [*TWICE, (N, N), (N, N)], [(1, N), *TWICE, (3, N), (N, N), (N, N)]),
+    "the ON of a later ANTI JOIN":
+        (TO_LEFT, f"{A_B} ANTI JOIN parent p ON p.id = b.x", [], [(1, N), (3, N)]),
+    "a later POSITIONAL JOIN":
+        (TO_RIGHT, "SELECT b.z, p.id FROM b JOIN a ON a.x = b.x POSITIONAL JOIN parent p "
+         "WHERE b.x = 2", [("two", 1), ("two", 2)], [("two", 2), ("two", 3)]),
+    "a sample of the joined rows":
+        (TO_LEFT, f"{A_B} WHERE b.x = 2 USING SAMPLE reservoir(2 ROWS) REPEATABLE (2)", TWICE, []),
     "ORDER BY a key after a join":
         (TO_ROWS, "SELECT sum(1) OVER (ORDER BY p.id) FROM parent p JOIN child c ON c.id > p.id",
          [(2,), (2,), (4,), (4,), (6,), (6,)], [(1,), (2,), (3,), (4,), (5,), (6,)]),
@@ -416,6 +470,9 @@ def with_change(found, change):
 @pytest.fixture
 def family(con):
     con.execute(FAMILY + FAMILY_ROWS)
+    con.execute("CREATE TABLE flags (x INTEGER, yes BOOLEAN, list INTEGER[])")
+    con.execute("INSERT INTO flags VALUES (1, true, []), (4, false, [4])")
+    con.execute("CREATE MACRO two(i) AS coalesce(i, 2)")
     return con
 
 
@@ -431,6 +488,100 @@ def test_a_rule_keeps_the_near_twin(family, change, sql, before, after):
     (mutant,) = with_change(mutants(family, sql, off=()), change)
     assert rows(family, sql) == sorted(before, key=repr)
     assert rows(family, mutant.sql) == sorted(after, key=repr)
+
+
+# Change, a join, and a later join that always drops the rows which that change adds.
+LATER_ON = [
+    (TO_LEFT, f"{A_B} JOIN parent p ON p.id = b.x"),
+    (TO_LEFT, f"SELECT a.x, b.z FROM parent p JOIN ({JOINED}) ON p.id = b.x"),
+    (TO_LEFT, f"{A_B} JOIN parent p ON p.id BETWEEN b.x AND 2"),
+    (TO_LEFT, f"{A_B} LEFT JOIN flags f ON f.x = a.x JOIN parent p ON p.id = b.x"),
+    (TO_FULL, f"{A_B} JOIN parent p ON p.id = b.x WHERE a.y <> 0"),
+    (TO_FULL, f"{A_B} JOIN parent p ON p.id = b.x AND p.id = a.x"),
+]
+
+
+def of_first_join(found, change):
+    """The mutant that changes the join which the others are made on."""
+    return [m for m in with_change(found, change) if is_deepest(m, found)]
+
+
+def is_deepest(mutant, found):
+    return len(mutant.path) == max(len(m.path) for m in found if m.operator == "join_type")
+
+
+@pytest.mark.parametrize(("change", "sql"), LATER_ON)
+def test_a_later_join_drops_the_added_rows(family, change, sql):
+    found = everything(family, sql)
+    (mutant,) = of_first_join(found, change)
+    assert rows(family, sql) == rows(family, mutant.sql) == TWICE
+    assert mutant.name not in {m.name for m in mutants(family, sql, off=())}
+
+
+S_F = "SELECT s.k FROM s JOIN f ON s.k = f.k"
+# The rows that INNER to LEFT adds are dropped, but only with them DuckDB meets a value that
+# it cannot cast or add. On the right: what is changed to have none of it, so it is refused.
+RAISES = [
+    (f"{S_F} JOIN p ON p.b = f.k AND p.a = s.words", "s.words", "s.k"),
+    (f"{S_F} JOIN p ON p.b = f.k AND p.noon = s.day", "p.noon = s.day", "p.a = s.k"),
+    (f"{S_F} JOIN p ON p.b = f.k AND p.a <> s.big + s.k", "s.big + s.k", "s.big"),
+]
+
+
+@pytest.mark.parametrize(("sql", "part", "harmless"), RAISES)
+def test_a_join_that_makes_the_query_fail_is_kept(con, sql, part, harmless):
+    con.execute("SET threads = 1")
+    con.execute("CREATE TABLE s (k INTEGER, words VARCHAR, day DATE, big INTEGER)")
+    con.execute("INSERT INTO s VALUES (1, '1', '2020-01-01', 5)")
+    con.execute("INSERT INTO s VALUES (2, 'two', '5881580-07-10', 2147483647)")
+    con.execute("CREATE TABLE f (k INTEGER); INSERT INTO f VALUES (1), (3)")
+    con.execute("CREATE TABLE p (a INTEGER, b INTEGER, noon TIMESTAMP)")
+    con.execute(f"INSERT INTO p VALUES ({2 if 'big' in sql else 1}, 1, '2020-01-01')")
+    (mutant,) = of_first_join(mutants(con, sql), TO_LEFT)
+    assert rows(con, sql) == [(1,)]
+    with pytest.raises(duckdb.Error, match=r"Conversion|Out of Range"):
+        con.execute(mutant.sql).fetchall()
+    fine = sql.replace(part, harmless)
+    (same,) = of_first_join(everything(con, fine), TO_LEFT)
+    assert same.name not in {m.name for m in mutants(con, fine)}
+
+
+# No data tells these from the original, but the rule does not claim to know.
+IN_DOUBT = {
+    "a type that is not known": f"{A_B} JOIN (SELECT x + 0 AS x FROM a) c ON c.x = a.x WHERE b.x = 2",
+    "text in the join's own ON": "SELECT a.x FROM a JOIN b ON a.x = b.z WHERE b.x = 2",
+    "a parameter on the way": f"{A_B} WHERE b.x = 2 AND a.x = ?",
+    "a function beside it": f"{A_B} WHERE b.x = 2 AND abs(a.x) = 2",
+    "a volatile function beside it": f"{A_B} WHERE b.x = 2 AND random() < 2",
+    "a subquery beside it": f"{A_B} WHERE b.x = 2 AND a.x IN (SELECT id FROM parent)",
+    "a LATERAL subquery": f"{A_B}, LATERAL (SELECT a.x + 1 AS i) l WHERE b.x = 2",
+    "a table function": f"{A_B}, unnest([a.x]) u(i) WHERE b.x = 2",
+    "USING": "SELECT a.y FROM a JOIN b USING (x) WHERE b.z = 'two'",
+    "a later USING": f"{A_B} JOIN (SELECT 20 AS y) c USING (y) WHERE b.x = 2",
+    "NATURAL": "SELECT a.y FROM a NATURAL JOIN b WHERE b.z = 'two'",
+    "a later SEMI JOIN": f"{A_B} SEMI JOIN parent p ON p.id = a.x WHERE b.x = 2",
+    "a later ASOF JOIN": f"{A_B} ASOF JOIN parent p ON a.x >= p.id WHERE b.x = 2",
+    "a later RIGHT JOIN": f"{A_B} RIGHT JOIN parent p ON p.id = a.x WHERE b.x = 2",
+    "a POSITIONAL JOIN after the drop":
+        f"{A_B} JOIN parent p ON p.id = b.x POSITIONAL JOIN flags f",
+    "to the right of a LEFT JOIN":
+        f"SELECT p.id FROM parent p LEFT JOIN ({JOINED}) ON p.id = a.x WHERE b.x = 2",
+    "a filter in the query around it": f"SELECT * FROM (SELECT b.x FROM {JOINED}) WHERE x = 2",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("sql", IN_DOUBT.values(), ids=IN_DOUBT.keys())
+def test_a_join_is_kept_in_doubt(family, sql):
+    assert of_first_join(mutants(family, sql), TO_LEFT)
+
+
+def test_a_parameter_can_be_the_key_of_the_join_itself(family):
+    sql = f"WITH a AS (SELECT unnest(?) AS x) {A_B} WHERE b.x = 2"
+    (mutant,) = with_change(everything(family, sql), TO_LEFT)
+    for text in (sql, mutant.sql):
+        assert family.execute(text, [[1, 2, 2]]).fetchall() == TWICE
+    assert with_change(mutants(family, sql), TO_LEFT) == []
+    assert with_change(mutants(family, sql.replace("unnest(?)", "abs(?)")), TO_LEFT)
 
 
 # Each reads a column named like a NOT NULL one that is not it, or is no longer.

@@ -10,7 +10,7 @@ import pytest
 
 from layer_a.queries import LATER, every_mutant
 from layer_a.run import RESULTS
-from layer_a.wowperf import FOLDER, differs
+from layer_a.wowperf import FOLDER, changes, differs
 from pytest_duckmut.mutate import OFF_BY_DEFAULT, mutants
 
 pytestmark = pytest.mark.skipif(duckdb.__version__ < "2", reason="Layer A needs DuckDB 2.x")
@@ -99,3 +99,32 @@ def test_stage_4s_sample():
     left = Counter(x["maintainer"] for x in labels if x["operator"] not in OFF_BY_DEFAULT)
     assert left == {"hole": 35, "equivalent": 8, "neither": 1}
     assert left["equivalent"] / left.total() < 1 / 4
+
+
+@cache
+def wowperf():
+    """The verdict of each judged mutant of the sample's queries, and those a rule refuses.
+
+    The other judged queries were not stored: 168 of the 240 mutants can be made again.
+    """
+    lines = (FOLDER / "verdicts.jsonl").read_text("utf-8").splitlines()
+    verdicts = {row["mutant"]: row["verdict"] for row in map(json.loads, lines)}
+    found, kept = {}, set()
+    with duckdb.connect() as con:
+        con.execute((FOLDER / "schema.sql").read_text("utf-8"))
+        for sql in {change["original"] for change in changes().values()}:
+            found |= {m.name: m for m in mutants(con, sql, off=(), rules=False)}
+            kept |= {m.name for m in mutants(con, sql, off=())}
+    return {name: verdicts[name] for name in found if name in verdicts}, {*found} - kept
+
+
+def test_the_rules_on_stage_4s_sample():
+    verdicts, refused = wowperf()
+    assert Counter(verdicts.values()) == {"survived": 117, "killed": 50, "invalid": 1}
+    assert {verdicts[name] for name in refused if name in verdicts} == {"survived"}
+    labels = json.loads((FOLDER / "labels.json").read_text("utf-8"))
+    assert {x["id"] for x in labels} <= {*verdicts}
+    now = {x["number"]: x["maintainer"] for x in labels if x["id"] in refused}
+    # Of the other joins that are equivalent, 1 and 9 compare values whose types only the
+    # caller knows, 13 is dropped by another SELECT, and 41 by the project's own code.
+    assert now == {7: "equivalent", 18: "equivalent"}

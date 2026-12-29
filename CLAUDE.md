@@ -51,6 +51,9 @@ so on 3.10 those tests are skipped.
 
 - `rules.py`: refuses a mutant that no data can tell from the original. It must
   be certain; in doubt the mutant is kept.
+- `joins.py`: the rule for joins whose added rows the same `SELECT` drops. That a condition
+  is never true for `NULL` is not enough: a cast that fails on an added row makes only the
+  mutant raise, so the types must be known too.
 - `columns.py`: finds the table a column comes from and its declared constraints,
   for the rules. What it does not understand may be `NULL`.
 - `OFF_BY_DEFAULT`: operators that are sound but mostly noise.

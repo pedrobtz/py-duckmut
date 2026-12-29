@@ -43,6 +43,7 @@ class Schema:
         self.tables: dict[Table, Columns] = {}
         self.foreign_keys: dict[Table, list[ForeignKey]] = {}
         self.keys: dict[Table, list[frozenset[str]]] = {}  # columns with no value twice
+        self.kinds: dict[Table, dict[str, str]] = {}  # each column's type
         # `=` can give NULL for a value of these types that is not NULL itself, such as
         # the JSON 'null' or a UNION that holds a NULL.
         unsure = set()
@@ -52,6 +53,7 @@ class Schema:
             " lower(column_name), data_type FROM duckdb_columns() WHERE NOT internal"
         ):
             self.tables.setdefault(tuple(table), {})[column] = False
+            self.kinds.setdefault(tuple(table), {})[column] = kind
             if kind.startswith(("JSON", "VARIANT", "UNION")):
                 unsure.add((*table, column))
             if kind.startswith(KEY_TYPES) and "[" not in kind:
@@ -83,6 +85,7 @@ class Schema:
         new.tables = {t: columns for t, columns in self.tables.items() if t[2] in names}
         new.foreign_keys = {t: keys for t, keys in self.foreign_keys.items() if t[2] in names}
         new.keys = {t: keys for t, keys in self.keys.items() if t[2] in names}
+        new.kinds = {t: kinds for t, kinds in self.kinds.items() if t[2] in names}
         new.searched = (home or self.searched[0], self.searched[1])
         return new
 
@@ -116,6 +119,28 @@ class Resolver:
         if node["class"] == "CONSTANT":
             return node["literal"]["kind"] != "NULL_LITERAL"
         return node["class"] == "COLUMN_REF" and self.resolve(path).never_null
+
+    def kind(self, path: Path_) -> str | None:
+        """The declared type of the column reference at `path`, if it is a table's or view's."""
+        found = self.resolve(path)
+        if found.source is None or get(self.tree, found.source)["column_name_alias"]:
+            return None
+        table = self.table(found.source)
+        return self.schema.kinds[table].get(found.column) if table else None
+
+    def item(self, path: Path_) -> dict | None:
+        """What the CTE or subquery that the column reference at `path` reads selects for it."""
+        found = self.resolve(path)
+        if found.source is None:
+            return None
+        node, query = get(self.tree, found.source), None
+        if node["type"] == "SUBQUERY":
+            query = node["subquery"]["node"]
+        elif node["type"] == "BASE_TABLE" and (cte := self.cte(found.source)):
+            query = None if get(self.tree, cte)["aliases"] else get(self.tree, cte)["query_node"]
+        if not query or query["type"] != "SELECT_NODE" or node["column_name_alias"]:
+            return None
+        return next((i for i in query["select_list"] if i["alias"].lower() == found.column), None)
 
     def resolve(self, path: Path_) -> Found:
         """What the column reference at `path` means."""

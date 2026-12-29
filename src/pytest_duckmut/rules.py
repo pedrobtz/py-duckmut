@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from operator import eq, ge, gt, le, lt, ne
 
 from pytest_duckmut.columns import UNKNOWN, Found, Resolver, Schema
+from pytest_duckmut.joins import Unmatched
 from pytest_duckmut.tree import (
     Path_,
     bare,
@@ -79,12 +80,19 @@ class Rules:
         return (inside and not old["setop_all"]) or ignores_duplicates(self.tree, path)
 
     def matches_cannot_show(self, path: Path_, old: dict, new: dict) -> bool:
-        """Two kinds of join that differ only for a row without a match, if all have one."""
+        """Two kinds of join that differ only for a row without a match.
+
+        They are the same if each row has one, or if the rest of the query drops the others.
+        """
         kinds = old["join_type"], new["join_type"]
         if not {*kinds} <= {"INNER", "LEFT", "RIGHT", "FULL"}:
             return False
         differ = [side for side, keep in KEEPS.items() if len({k in keep for k in kinds}) == 2]
-        return all(self.always_matches(path, old, side) for side in differ)
+        return all(
+            self.always_matches(path, old, side)
+            or Unmatched(self.tree, self.resolver, path, OTHER[side]).are_dropped()
+            for side in differ
+        )
 
     def always_matches(self, path: Path_, join: dict, side: str) -> bool:
         """Whether a foreign key gives each row on this side a match on the other."""
