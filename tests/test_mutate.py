@@ -602,6 +602,39 @@ def test_fixtures_of_every_scope_are_new_for_each_mutant(mutate):
     assert_killed(found)
 
 
+@pytest.mark.parametrize("asks", ["def con(tmp_path):", "def con(tmp_path_factory):"])
+def test_reruns_leave_no_files_in_the_temporary_folder(mutate, pytester, asks):
+    """A database for each test of each mutant would fill the disk."""
+    base = pytester.path / "base"
+    found = mutate(
+        f"""
+        import duckdb
+        import pytest
+
+        @pytest.fixture
+        {asks}
+            folder = {"tmp_path" if "factory" not in asks else 'tmp_path_factory.mktemp("own")'}
+            assert not list(folder.iterdir())
+            with duckdb.connect(str(folder / "my.duckdb")) as con:
+                con.execute("CREATE TABLE t AS SELECT range AS x FROM range(4)")
+                yield con
+
+        def test_weak(con):
+            assert con.execute("SELECT x FROM t WHERE x > 1").fetchall()
+
+        def test_strong(con):
+            assert len(con.execute("SELECT x FROM t WHERE x > 2").fetchall()) == 1
+        """,
+        f"--basetemp={base}",
+        passed=2,
+    )
+    verdicts = [m["verdict"] for e in found.json["recorded"] for m in e["mutants"]]
+    assert {"killed", "survived"} <= set(verdicts)
+    assert len([path for path in base.iterdir() if not path.is_symlink()]) > len(verdicts)
+    # The suite's own two are kept, as pytest does.
+    assert len(list(base.rglob("my.duckdb"))) == 2
+
+
 def test_what_a_change_leaves_behind_does_not_count(mutate):
     found = mutate("""
         import duckdb
