@@ -85,6 +85,11 @@ with `--duckmut` or `--duckmut-record`.
 
 - `record.py`: during a test it only notes each query's text and the catalog as
   that connection sees it. Views are resolved and mutants listed after the last test.
+- `Recorder.reads` finds the `SELECT` in a statement that writes, and says with `known` whether
+  that is all it reads. If not, or for text given to a relation's method, no change of a view
+  that the text names may survive.
+- `names.py`: which views and macros a text names, and `uses_session`: DuckDB puts the values of
+  variables, settings and the clock in a plan, so then no mutant is equivalent by plan.
 - `calls.py`: the wrapper around each of DuckDB's functions. It calls the original
   from a line that has the caller's variables, for `SELECT * FROM df`. Every name in
   it is odd on purpose, since DuckDB can take a Python variable for a table.
@@ -103,6 +108,8 @@ with `--duckmut` or `--duckmut-record`.
 - `judge.py`: reruns the tests. Before and after a query's mutants, its tests run with
   the original put in place of itself, so that a verdict is about the change and not
   about how it was made. Every fixture is torn down after each mutant.
+- A mutant that DuckDB refuses is invalid only where the original did bind: a test may first meet
+  a missing table. A test that skips or xfails with a change is no proof either way.
 - `threads.py`: one DuckDB thread while tests are judged, also when they run with nothing
   changed. The suite's own run and `--duckmut-record` keep the suite's setting.
 - `workers.py`: the same with `pytest-xdist`. Workers send what they recorded, the

@@ -561,6 +561,232 @@ def test_a_test_that_only_reads_the_view_unseen_counts_too(mutate):
     assert "::test_unseen" in found.text.partition("Not judged")[2]
 
 
+def with_weak(body, before=""):
+    """A suite with a test that reads `v` and checks little, and one with this body."""
+    return f"""
+import duckdb
+{before}
+
+def test_weak(con):
+    assert con.execute("SELECT x FROM v").fetchall()
+
+def test_other(con):
+    con.execute("CREATE TABLE n AS SELECT 8 AS x")
+    {body}
+"""
+
+
+@pytest.mark.parametrize(
+    ("statement", "rows"),
+    [
+        ("WITH s AS (SELECT * FROM v) INSERT INTO n SELECT x FROM s", [2, 3, 8]),
+        ("WITH s AS (FROM v), r(y) AS (SELECT x FROM s) INSERT INTO n FROM r", [2, 3, 8]),
+        ("WITH s AS (SELECT count(*) AS x FROM v) UPDATE n SET x = s.x FROM s", [2]),
+        ("WITH s AS (FROM v) DELETE FROM n WHERE x - 6 IN (SELECT count(*) FROM s)", []),
+        ("INSERT INTO n (SELECT x FROM v)", [2, 3, 8]),
+        ("INSERT INTO n (SELECT x FROM v) UNION ALL SELECT 7", [2, 3, 7, 8]),
+        ("INSERT INTO n VALUES ((SELECT count(*) FROM v))", [2, 8]),
+        ("UPDATE n SET x = (SELECT count(*) FROM v)", [2]),
+        ("INSERT INTO n SELECT x + len('é; from') - 7 FROM v -- from", [2, 3, 8]),
+    ],
+)
+def test_a_statement_that_writes_reads_the_change(mutate, statement, rows):
+    rows = [(x,) for x in rows]
+    body = f"""con.execute({statement!r})
+    assert sorted(con.execute("FROM n").fetchall()) == {rows}"""
+    assert_killed(mutate(with_weak(body)))
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "con.execute('UPDATE n SET x = (SELECT count(*) FROM v) FROM t WHERE t.x = 1')",
+        "con.execute('UPDATE n SET x = (SELECT count(*) FROM v) + 1')",
+        "con.execute('WITH s AS (FROM v) MERGE INTO n USING s ON n.x = s.x WHEN MATCHED THEN DELETE')",
+        "con.execute('WITH s AS (PIVOT v ON x USING count(*)) SELECT * FROM s').fetchall()",
+        "con.execute('SET VARIABLE n = (SELECT count(*) FROM v) + 1')",
+        "con.table('t').project('(SELECT count(*) FROM v)').fetchall()",
+        "con.table('t').select(duckdb.SQLExpression('x IN (FROM v)')).fetchall()",
+        "con.table('t').filter('x IN (FROM w)').fetchall()",
+        "con.table('t').aggregate('max(x) + (SELECT count(*) FROM v)').fetchall()",
+        "con.table('t').order('x IN (FROM v)').fetchall()",
+        "con.table('t').join(con.table('n'), condition='n.x IN (FROM v)').fetchall()",
+        "con.table('t').query('r', 'SELECT * FROM r SEMI JOIN v USING (x)').fetchall()",
+        "con.table_function('query', ['FROM v']).fetchall()",
+    ],
+)
+def test_what_is_read_in_part_or_by_a_relation_lets_no_change_survive(mutate, body):
+    found = mutate(with_weak(body))
+    assert found.verdicts(view="main.v") == dict.fromkeys(OF_V, "not judged")
+    assert "::test_other" in found.text.partition("Not judged")[2]
+
+
+def test_a_relation_of_a_macro_that_reads_the_view(mutate):
+    found = mutate(
+        with_weak("""con.execute("CREATE MACRO m() AS (SELECT count(*) FROM v)")
+    assert con.table("t").project("m()").fetchall()[0] == (2,)""")
+    )
+    assert found.reasons(view="main.v") == {"it may also read the view through a macro"}
+
+
+def test_a_relation_that_reads_no_view_changes_no_verdict(mutate):
+    found = mutate("""
+        def test_it(con):
+            assert con.execute("SELECT x FROM v").fetchall()
+            v = con.table("t").project("x AS v, y").filter("v > 2")
+            assert v.order("v").fetchall() == [(3, 30)]
+            con.execute("SET VARIABLE v = 5")
+    """)
+    assert found.verdicts(view="main.v") == dict.fromkeys(OF_V, "survived")
+
+
+def test_a_relation_that_only_a_mutant_reads_is_watched_too(mutate):
+    found = mutate("""
+        def test_it(con):
+            if (1,) in con.execute("SELECT x FROM v").fetchall():
+                con.table("t").filter("x IN (FROM v)")
+    """)
+    assert found.verdicts(view="main.v") == {
+        **dict.fromkeys(OF_V, "not judged"),
+        "1 -> 2": "survived",
+    }
+
+
+@pytest.mark.parametrize("name", ["daily_sales", "daily-sales", 'a "b" c', "it's", "sales$1"])
+@pytest.mark.parametrize(
+    ("statements", "expected"),
+    [
+        (["PIVOT {name} ON x USING count(*)"], "not judged"),
+        (['CREATE VIEW "o-ver" AS FROM {name}', 'PIVOT "o-ver" ON x'], "not judged"),
+        (['CREATE MACRO "m-1"() AS TABLE FROM {name}', 'FROM "m-1"()'], "not judged"),
+        (["FROM query_table({name_as_text})"], "not judged"),
+        (["COPY t TO {text}"], "survived"),
+    ],
+    ids=["pivot", "view", "macro", "query_table", "text"],
+)
+def test_a_name_in_quotes_is_found_like_a_plain_one(mutate, name, statements, expected):
+    quoted = '"' + name.replace('"', '""') + '"'
+    text, name_as_text = ("'" + each.replace("'", "''") + "'" for each in (name, quoted))
+    statements = [s.format(name=quoted, text=text, name_as_text=name_as_text) for s in statements]
+    view = f"CREATE VIEW {quoted} AS SELECT x FROM t WHERE x > 1"
+    found = mutate(f"""
+        def test_weak(con):
+            con.execute({view!r})
+            assert con.execute({f"SELECT x FROM {quoted}"!r}).fetchall()
+
+        def test_unseen(con):
+            for statement in {[view, *statements]!r}:
+                con.execute(statement)
+    """)
+    assert set(found.verdicts(view=f"main.{name}").values()) == {expected}
+
+
+# --- skipped and expected to fail ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("mark", "body"),
+    [
+        ("", "if not rows: pytest.skip('no rows')"),
+        ("", "if not rows: pytest.xfail('known')"),
+        ("@pytest.mark.xfail(strict=False)", "assert rows"),
+        ("", "with subtests.test('part'):\n        if not rows: pytest.skip('no rows')"),
+    ],
+    ids=["skip", "xfail", "marked", "subtest"],
+)
+def test_a_change_that_skips_a_test_does_not_survive(mutate, mark, body):
+    if "subtests" in body:
+        pytest.importorskip("_pytest.subtests", reason="this pytest has no subtests")
+    found = mutate(
+        f"""
+import pytest
+
+{mark}
+def test_it(con{", subtests" if "subtests" in body else ""}):
+    rows = con.execute("SELECT x FROM t WHERE x > 2").fetchall()
+    {body}
+""",
+        **{"xpassed" if mark else "passed": 1},
+    )
+    verdicts = found.verdicts(sql="SELECT x FROM t WHERE x > 2")
+    assert verdicts.pop("2 -> 3") == "not judged"
+    assert set(verdicts.values()) == {"survived"}
+    assert "a test skips or fails as expected" in found.text
+
+
+def test_a_failed_test_outranks_a_skipped_one(mutate):
+    found = mutate("""
+        import pytest
+
+        QUERY = "SELECT x FROM t WHERE x > 2"
+
+        def test_skips(con):
+            if not con.execute(QUERY).fetchall():
+                pytest.skip("no rows")
+
+        def test_strong(con):
+            assert con.execute(QUERY).fetchall() == [(3,)]
+    """)
+    assert set(found.verdicts(sql="SELECT x FROM t WHERE x > 2").values()) == {"killed"}
+
+
+# --- the original does not always bind ------------------------------------------------------
+
+
+def test_a_query_that_first_meets_no_table(mutate):
+    found = mutate("""
+        import duckdb
+        import pytest
+
+        QUERY = "SELECT avg(DATE '2020-01-01'), max(a) FROM late WHERE a > 1"
+
+        def test_retry():
+            con = duckdb.connect()
+            with pytest.raises(duckdb.CatalogException):
+                con.execute(QUERY)
+            con.execute("CREATE TABLE late AS FROM range(4) r(a)")
+            assert con.execute(QUERY).fetchone()[1] == 3
+    """)
+    verdicts = found.verdicts(sql="SELECT avg(DATE '2020-01-01'), max(a) FROM late WHERE a > 1")
+    assert verdicts["avg() -> sum()"] == "invalid"
+    assert verdicts["max() -> min()"] == verdicts["> -> ="] == "killed"
+    assert verdicts["> -> >="] == "survived"
+
+
+def test_a_variable_of_python_that_is_first_not_there(mutate):
+    """DuckDB gives no plan here, so only running a change can tell that it is invalid."""
+    found = mutate("""
+        import duckdb
+        import pytest
+
+        QUERY = "SELECT avg(DATE '2020-01-01'), max(a) FROM late WHERE a > 1"
+
+        def test_retry():
+            con = duckdb.connect()
+            with pytest.raises(duckdb.CatalogException):
+                con.execute(QUERY)
+            late = con.sql("FROM range(4) r(a)")
+            assert con.execute(QUERY).fetchone()[1] == 3
+    """)
+    verdicts = found.verdicts(sql="SELECT avg(DATE '2020-01-01'), max(a) FROM late WHERE a > 1")
+    assert verdicts["avg() -> sum()"] == "invalid"
+    assert verdicts["max() -> min()"] == verdicts["> -> ="] == "killed"
+    assert verdicts["> -> >="] == "survived"
+
+
+def test_a_value_of_the_session_drops_no_change(mutate):
+    found = mutate("""
+        def test_it(con):
+            con.execute("SET VARIABLE level = 5")
+            con.execute("CREATE MACRO level() AS getvariable('level')")
+            con.execute("CREATE VIEW high AS SELECT x FROM t WHERE level() >= 3")
+            assert con.execute("SELECT x FROM high WHERE x < 9 AND 9 > x").fetchall()
+            assert con.execute("SELECT y FROM t WHERE getvariable('level') >= 3").fetchall()
+    """)
+    assert "equivalent" not in found.json["counts"]
+    assert found.verdicts(view="main.high")[">= -> >"] == "survived"
+
+
 def test_a_result_kept_between_tests_is_not_judged(mutate):
     found = mutate("""
         import functools

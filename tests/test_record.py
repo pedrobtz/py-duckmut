@@ -10,7 +10,7 @@ import duckdb
 import pytest
 
 from pytest_duckmut.mutate import mutants
-from pytest_duckmut.record import Passing
+from pytest_duckmut.record import Passing, Recorder
 
 pytest_plugins = ["pytester"]
 
@@ -32,7 +32,8 @@ METHODS = ("execute", "executemany", "sql", "query", "from_query", "table", "vie
 
 def methods():
     found = [vars(duckdb.DuckDBPyConnection)[name] for name in METHODS]
-    return [*found, *(vars(duckdb)[name] for name in METHODS)]
+    found += [vars(duckdb.DuckDBPyRelation)[name] for name in ("query", "filter", "project")]
+    return [*found, *(vars(duckdb)[name] for name in (*METHODS, "filter"))]
 
 
 class Report:
@@ -558,6 +559,13 @@ def test_a_name_means_the_view_that_duckdb_reads(record):
             con.execute("SET search_path = 'main,p'")
             assert rows(con, "single") == [("single",)]
 
+        def test_schema_of_another_database(con):
+            con.execute("ATTACH ':memory:' AS far")
+            con.execute("CREATE SCHEMA far.r")
+            con.execute("USE far.r")
+            con.execute("CREATE VIEW v AS SELECT 'far' AS x")
+            assert rows(con, "far.v") == [("far",)]
+
         def test_other_database(con):
             con.execute("ATTACH ':memory:' AS other")
             con.execute("CREATE SCHEMA other.q")
@@ -575,6 +583,7 @@ def test_a_name_means_the_view_that_duckdb_reads(record):
         "s.over": ["test_schema"],
         "p.v": ["test_search_path"],
         "p.single": ["test_search_path"],
+        "r.v": ["test_schema_of_another_database"],
         "q.v": ["test_other_database"],
         "q.u": ["test_other_database"],
         "main.a AS (b": ["test_odd_names"],
@@ -631,6 +640,53 @@ def test_each_reason_is_in_the_report(record):
             "*1  a SELECT that DuckDB does not serialise, such as a PIVOT",
         ]
     )
+
+
+FROM_V = "SELECT * FROM v"
+
+
+@pytest.mark.parametrize(
+    ("sql", "names", "known"),
+    [
+        (FROM_V, {"v"}, True),
+        (f"INSERT INTO n {FROM_V}", {"v"}, True),
+        (f"INSERT INTO n (a) ({FROM_V})", {"v"}, True),
+        (f'/* from */ CREATE TABLE "with" AS (({FROM_V}))', {"v"}, True),
+        (f"INSERT INTO n ({FROM_V}) UNION ALL FROM u", {"u", "v"}, True),
+        (f"WITH s AS ({FROM_V}) INSERT INTO n SELECT * FROM s, u", {"u", "v"}, True),
+        (f"WITH s AS ({FROM_V}) DELETE FROM u WHERE a IN (FROM s)", {"u", "v"}, True),
+        ("COPY u FROM 'from v.csv'", {"from v.csv"}, True),
+        ("INSERT INTO n VALUES (' from v', $$ from v $$, E'\\' from v')", set(), False),
+        (f"WITH s AS ({FROM_V}) INSERT INTO n WITH r AS (FROM s) FROM r", set(), False),
+        (f"UPDATE n SET a = ({FROM_V}) FROM u", {"u"}, False),
+        ("UPDATE n SET a = (TABLE v) FROM u", {"u"}, False),
+        ("WITH s AS (PIVOT v ON a) SELECT * FROM u", {"u"}, False),
+        ("MERGE INTO n USING v ON n.a = v.a WHEN MATCHED THEN DELETE", set(), False),
+        ("CREATE VIEW w AS FROM v", set(), True),
+    ],
+)
+def test_what_a_statement_reads_is_known_or_said_not_to_be(sql, names, known):
+    recorder = Recorder(Passing(lambda: None))
+    recorder.connection.extract_statements(sql)  # or it would be no statement at all
+    found = recorder.reads(sql)
+    assert ({name for (name,) in found.names}, found.known) == (names, known)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO n VALUES " + ", ".join(["(1, 'a gift from Ana with love')"] * 300),
+        "INSERT INTO n VALUES " + ", ".join(["((SELECT 1), 'a')"] * 300),
+        "INSERT INTO n " + " UNION ALL ".join(["SELECT 1"] * 300) + " RETURNING *",
+    ],
+    ids=["text", "subqueries", "union"],
+)
+def test_a_long_statement_is_parsed_a_few_times_only(sql):
+    recorder = Recorder(Passing(lambda: None))
+    execute, calls = recorder.own.execute, []
+    recorder.own.execute = lambda *given: calls.append(given) or execute(*given)
+    assert not recorder.reads(sql).known
+    assert len(calls) <= 11
 
 
 def test_a_failure_to_record_does_not_reach_the_test(pytester, monkeypatch):

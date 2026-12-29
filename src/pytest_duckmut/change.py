@@ -9,6 +9,7 @@ each time it is read, could still be read after the view was gone.
 
 from __future__ import annotations
 
+import re
 import threading
 import weakref
 from collections.abc import Callable
@@ -23,7 +24,9 @@ import duckdb
 from pytest_duckmut.columns import Table
 from pytest_duckmut.files import Files
 from pytest_duckmut.mutate import Mutant, classify, optimised_plan
+from pytest_duckmut.names import FROM_STRING, Names, uses_session
 from pytest_duckmut.record import (
+    NOT_CHANGED,
     QUERIES,
     RUNS_NOW,
     SELECTS,
@@ -38,8 +41,9 @@ from pytest_duckmut.record import (
     unrecorded,
     write_out,
 )
-from pytest_duckmut.tree import get, parse, unparse
+from pytest_duckmut.tree import ROOT, get, parse, unparse
 
+BRACKETS = re.compile(r"[(\s]*")
 NOT_BOUND = (duckdb.BinderException, duckdb.CatalogException, duckdb.ParserException)
 
 
@@ -52,6 +56,7 @@ class Check:
         self.found: dict[str, set[str]] = {m.name: set() for m in mutants}
         self.failed = False
         self.may_not_bind = False  # whether only running a mutant can tell if it is invalid
+        self.unbound = False  # whether the original just did not bind, by what DuckDB says
 
     def run(
         self,
@@ -67,6 +72,9 @@ class Check:
                 self.may_not_bind = True
                 self.without_files(original, text_of, files())
                 return
+            if plan is None:
+                self.unbound = True
+                return
             if plan in self.plans:
                 return
             self.plans.add(plan)
@@ -75,6 +83,14 @@ class Check:
                 self.found[name].add(verdict)
         except (ValueError, RuntimeError, duckdb.Error):  # such as a query on a Python variable
             self.failed = self.may_not_bind = True
+
+    def ran(self, bound: bool) -> None:
+        """After the call: one that ran although it does not bind, as on a Python variable,
+        cannot be checked. One that DuckDB refused, as before its table is made, says nothing.
+        """
+        if self.unbound and bound:
+            self.failed = self.may_not_bind = True
+        self.unbound = False
 
     def without_files(self, original: str, text_of: Callable[[str], str], files: Files) -> None:
         """Find those with the original's plan when empty tables take the place of files."""
@@ -85,8 +101,10 @@ class Check:
             if plan in self.plans:
                 return
             self.plans.add(plan)
+            certain = not uses_session(files.con, original)
             for mutant in self.mutants:
-                same = optimised_plan(files.con, files.text(text_of(mutant.sql))) == plan
+                text = files.text(text_of(mutant.sql))
+                same = certain and optimised_plan(files.con, text) == plan
                 self.found[mutant.name].add("equivalent" if same else "run")
         finally:
             files.close()
@@ -115,13 +133,17 @@ class Change:
         self.key = recorder.passing.without(entry.normal)
         self.rewritten: dict[tuple[int, str], str | None] = {}
         self.bodies: dict[tuple[int, Table], tuple[dict, View] | None] = {}
-        self.not_bound = False  # whether DuckDB refused it, in any test
+        self.names = Names(readers)
+        # The changed calls that DuckDB refused and those that bound, by test and number.
+        self.refused: set[tuple[str, int]] = set()
+        self.bound: set[tuple[str, int]] = set()
         self.begin()
 
     def begin(self) -> None:
         """Forget what the last test did."""
         self.applied = self.timed_out = False
         self.missed = ""  # why the test may have read the original
+        self.calls = 0
         self.connections: list[weakref.ref] = []
         self.over = threading.Event()
         self.watcher: threading.Thread | None = None
@@ -135,16 +157,34 @@ class Change:
                 self.connections.append(weakref.ref(call.connection))
                 if isinstance(call.text, str):
                     run = self.changed(call)
+                    if self.readers and call.name in QUERIES:
+                        for statement in self.recorder.statements(call.text):
+                            missed = missed or self.unseen(statement.text, statement.unread)
         except Exception as error:
             missed = unrecorded(error)
-        self.applied = self.applied or run is not None
-        return run, partial(self.done, run is not None, missed)
+        number = None
+        if run:
+            self.applied, self.calls = True, self.calls + 1
+            number = self.recorder.test, self.calls
+        return run, partial(self.done, number, missed)
 
-    def done(self, applied: bool, missed: str, error: Exception | None) -> None:
+    def done(self, number: tuple[str, int] | None, missed: str, error: Exception | None) -> None:
+        refused = isinstance(error, NOT_BOUND)
         if error is None:
             self.missed = self.missed or missed
-        elif applied and isinstance(error, NOT_BOUND):
-            self.not_bound = True
+        if number:
+            (self.refused if refused else self.bound).add(number)
+        if self.check:
+            self.check.ran(bound=not refused)
+
+    def see(self, text: str, unread: str) -> None:
+        """What a relation's method was given, which reads the original."""
+        self.missed = self.missed or self.unseen(text, unread)
+
+    def unseen(self, text: str, unread: str) -> str:
+        """Why a text may read the original of the view, or a view that reads it."""
+        unread = NOT_CHANGED if FROM_STRING.search(text) else unread
+        return unread if unread and self.names.within(text) else ""
 
     def changed(self, call: Call) -> Callable | None:
         """What to call instead, if anything."""
@@ -154,7 +194,7 @@ class Change:
         new: list[str | None] = [None] * len(statements)
         if self.entry.view is None:
             last = statements[-1] if statements and not relation else None
-            if last and last.kind in SELECTS and last.start is not None:
+            if last and last.kind in SELECTS and last.start == 0:
                 normal = self.recorder.without_layout(last.text)
                 if self.recorder.passing.without(normal) == self.key:
                     new[-1] = self.moved(self.sql, normal)
@@ -211,14 +251,7 @@ class Change:
     def with_view(self, statement: Parsed, catalog: Catalog, call: Call) -> str | None:
         key = id(catalog), statement.text
         if key not in self.rewritten:
-            before, text = statement.text[: statement.start], statement.text[statement.start :]
-            tree = parse(self.recorder.own, text)
-            new = None
-            if self.write_out(tree, catalog):
-                new = unparse(self.recorder.own, tree)
-                if text[:4].lower() == "from":  # as in DELETE FROM t WHERE x IN (FROM v)
-                    new = new.removeprefix("SELECT * ")
-            self.rewritten[key] = new and before + new
+            self.rewritten[key] = self.written_out(statement, catalog)
         if self.check:
             for place, view in catalog.views.items():
                 if self.is_changed(view):
@@ -226,6 +259,24 @@ class Change:
                     normal = text_of(self.entry.normal)
                     self.check.run(self.asking(call), normal, text_of, self.files(call))
         return self.rewritten[key]
+
+    def written_out(self, statement: Parsed, catalog: Catalog) -> str | None:
+        own, ctes = self.recorder.own, statement.text[: statement.ctes]
+        before = statement.text[statement.ctes : statement.start]
+        text = statement.text[statement.start :]
+        tree = parse(own, ctes + text)
+        if not self.write_out(tree, catalog):
+            return None
+        if ctes:  # a WITH before an INSERT, UPDATE or DELETE stays there
+            alone, select = parse(own, f"{ctes} SELECT 1"), get(tree, ROOT)
+            get(alone, ROOT)["cte_map"] = select["cte_map"]
+            select["cte_map"] = {"map": []}
+            before = unparse(own, alone).removesuffix("SELECT 1") + before
+        new = unparse(own, tree)
+        if text[:4].lower() == "from":  # as in DELETE FROM t WHERE x IN (FROM v)
+            new = new.removeprefix("SELECT * ")
+        brackets = BRACKETS.match(text)[0].count("(")  # as in VALUES ((SELECT ...))
+        return before + "(" * brackets + new + ")" * brackets
 
     def is_changed(self, view: View) -> bool:
         if view.name != self.entry.view:

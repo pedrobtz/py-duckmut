@@ -23,6 +23,7 @@ from typing import Any
 import duckdb
 
 from pytest_duckmut.columns import Schema
+from pytest_duckmut.names import uses_session
 from pytest_duckmut.rules import Rules
 from pytest_duckmut.tree import (
     ROOT,
@@ -487,13 +488,24 @@ def with_names_kept(con: duckdb.DuckDBPyConnection, tree: dict, new: dict, path:
             continue
         item = path[: i + 2]
         original = get(tree, item)
-        if original["alias"] or original["class"] in ("COLUMN_REF", "STAR"):
+        if original["alias"] or original["class"] in ("COLUMN_REF", "STAR") or expands(original):
             continue
         only = parse(con, "SELECT 1")
         only = replaced(only, (*ROOT, "select_list"), [original])
         name = unparse(con, only).removeprefix("SELECT ")
         new = replaced(new, (*item, "alias"), name)
     return new
+
+
+def expands(node: Any) -> bool:
+    """Whether COLUMNS(...) makes several columns of an item, each with its own name."""
+    if isinstance(node, list):
+        return any(map(expands, node))
+    if not isinstance(node, dict) or node.get("type") == "OPERATOR_UNPACK":  # *COLUMNS(...)
+        return False
+    if node.get("class") == "STAR" and node["columns"]:
+        return True
+    return any(expands(child) for key, child in node.items() if key != "subquery")
 
 
 def names_argument(tree: dict, path: Path_, node: dict) -> bool:
@@ -596,17 +608,21 @@ def optimised_plan(con: duckdb.DuckDBPyConnection, sql: str) -> str | None:
 
 
 def classify(con: duckdb.DuckDBPyConnection, sql: str, found: list[Mutant]) -> dict[str, str]:
-    """Each mutant's name with `invalid`, `equivalent` (trivially) or `run`."""
+    """Each mutant's name with `invalid`, `equivalent` (trivially) or `run`.
+
+    A plan with a value of the session says nothing of other values, so then none is equivalent.
+    """
     original = optimised_plan(con, unparse(con, parse(con, sql)))
     if original is None:
         raise ValueError("the original query does not bind; load its schema first")
     verdicts = {}
+    same = "run" if uses_session(con, sql) else "equivalent"
     for mutant in found:
         plan = optimised_plan(con, mutant.sql)
         if plan is None:
             verdicts[mutant.name] = "invalid"
         else:
-            verdicts[mutant.name] = "equivalent" if plan == original else "run"
+            verdicts[mutant.name] = same if plan == original else "run"
     return verdicts
 
 

@@ -160,9 +160,12 @@ class Rules:
     def end_cannot_show(self, path: Path_) -> bool:
         """The end of a frame for first_value(), or its start for last_value().
 
-        If the frame has the current row in any case, it is never empty.
+        If the frame has the current row in any case, it is never empty. In a RANGE the
+        number is added to a value, which can fail.
         """
         window = window_of(self.tree, path)
+        if window["end" if "end_expr" in path else "start"].endswith("_RANGE"):
+            return False
         around = not window["start"].startswith("EXPR_FOLLOWING") and not window["end"].startswith(
             "EXPR_PRECEDING"
         )
