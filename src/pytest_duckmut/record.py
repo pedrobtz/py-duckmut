@@ -370,6 +370,9 @@ class Seen:
     unread: str = ""  # why it may read more than `names`, if it may
 
 
+Runs = Counter[str]  # how often something ran, by the name of the reader
+
+
 def used_by(reader: Reader) -> Iterable[str]:
     return reader.tests if isinstance(reader, Setup) else [reader]
 
@@ -381,7 +384,8 @@ class Recorded:
     view: str | None
     sql: str
     normal: str  # without its layout
-    tests: dict[str, None] = field(default_factory=dict)  # a set that keeps its order
+    # Where each test ran it, in its own body and in the fixtures that it used.
+    tests: dict[str, Runs] = field(default_factory=dict)
     mutants: dict[str, Mutant] = field(default_factory=dict)
     file: str | None = None  # the .sql file that has its text
     lines: dict[str, int] = field(default_factory=dict)  # by mutant; in `file`, or in its text
@@ -408,7 +412,7 @@ class Recorder:
         self.test_files: set[str] = set()  # those that pytest collected
         self.listing = False  # or done with it, so that nothing more is recorded
         self.creating: dict[str, None] = {}  # each text that creates a view or macro
-        self.seen: dict[Seen, None] = {}
+        self.seen: dict[Seen, Runs] = {}
         self.ran: dict[tuple[Reader, str], str] = {}  # by test and text, as Seen.unread
         self.not_mutated: Counter[tuple[str, str]] = Counter()  # by reason and text
         self.recorded: dict[tuple[str | None, str], Recorded] = {}
@@ -567,7 +571,8 @@ class Recorder:
             if each.reason:
                 self.not_mutated[each.reason, each.text] += 1
             if each.names or not each.reason:
-                self.seen[each] = None
+                name = each.test.name if isinstance(each.test, Setup) else each.test
+                self.seen.setdefault(each, Counter())[name] += 1
 
     def script(self, statements: tuple[Parsed, ...], catalog: Catalog | None) -> list[Seen]:
         """One Seen for each statement of a string."""
@@ -686,24 +691,24 @@ class Recorder:
         So the order is the same with pytest-xdist, where each worker sets up its own.
         """
         place = {test: i for i, test in enumerate(tests)}
-        seen: dict[Seen, None] = {}
+        seen: dict[Seen, Runs] = {}
         ran: dict[tuple[str, str], str] = {}
-        for each in self.seen:
+        for each, runs in self.seen.items():
             for test in used_by(each.test):
-                seen[replace(each, test=test)] = None
+                one = replace(each, test=test)
+                seen[one] = seen.get(one, Counter()) | runs
         for (reader, text), unread in self.ran.items():
             for test in used_by(reader):
                 ran[test, text] = ran.get((test, text)) or unread
         last = len(place)
-        self.seen = dict.fromkeys(sorted(seen, key=lambda one: place.get(one.test, last)))
+        self.seen = dict(sorted(seen.items(), key=lambda entry: place.get(entry[0].test, last)))
         self.ran = dict(sorted(ran.items(), key=lambda entry: place.get(entry[0][0], last)))
 
     def finish(self) -> None:
         """List the mutants of all that was seen."""
         self.listing = True
-        for seen in list(self.seen):
-            if not seen.reason:
-                self.add(None, seen.text, seen)
+        for seen, runs in self.seen.items():
+            found = [] if seen.reason else [self.add(None, seen.text, seen)]
             views: dict[Table, None] = {}
             left = [(name, None) for name in seen.names]
             while left:
@@ -713,26 +718,30 @@ class Recorder:
                     left += [(n, key[:2]) for n in self.names(seen.catalog.views[key].sql)]
             for key in views:
                 view = seen.catalog.views[key]
-                self.add(view.name, view.sql, seen, key[:2])
+                found.append(self.add(view.name, view.sql, seen, key[:2]))
+            # Once, also if two views with one name and text are read.
+            for recorded in {id(each): each for each in found if each}.values():
+                recorded.tests.setdefault(seen.test, Counter()).update(runs)
 
     def add(
         self, view: str | None, sql: str, seen: Seen, home: tuple[str, str] | None = None
-    ) -> None:
+    ) -> Recorded | None:
         try:
             names = {name[-1].lower() for name in self.names(sql)}
             schema = seen.catalog.schema.part(names, home) if seen.catalog else None
             normal, found = self.mutants(sql, schema)
         except ValueError:
             self.not_mutated[NOT_SERIALISED, sql] += 1
-            return
+            return None
         except Exception as error:
             self.not_mutated[unrecorded(error), sql] += 1
-            return
+            return None
         key = view, self.passing.without(normal)
         recorded = self.recorded.setdefault(key, Recorded(view, sql, normal))
-        recorded.tests[seen.test] = recorded.texts[seen.text] = None
+        recorded.texts[seen.text] = None
         for mutant in found:
             recorded.mutants.setdefault(mutant.name, mutant)
+        return recorded
 
     def mutants(self, sql: str, schema: Schema | None) -> tuple[str, list[Mutant]]:
         """The query without its layout, and its mutants. Without a schema no table is known."""

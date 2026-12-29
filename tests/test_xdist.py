@@ -112,6 +112,20 @@ def found(shared):
 def rows(request):
     return request.getfixturevalue("found")
 
+@pytest.fixture(scope="module")
+def later():
+    return duckdb.connect().execute("SELECT x FROM range(6) r(x) WHERE x > 3").fetchall()
+
+@pytest.fixture(scope="module")
+def load(request):
+    return lambda name: request.getfixturevalue(name)
+
+def test_later_weak(load):
+    assert load("later")
+
+def test_later(load):
+    assert load("later") == [(4,), (5,)]
+
 @pytest.fixture(params=[2, 3])
 def of_view(shared, request):
     return shared.execute("SELECT x FROM v WHERE x > ?", [request.param]).fetchall()
@@ -161,12 +175,23 @@ def kept():
 def test_kept(con):
     assert kept() == [(0,)]
     con.execute("SELECT count(*) FROM t WHERE y > 2").fetchall()
+
+def twice(con):
+    return con.execute("SELECT x FROM range(4) r(x) WHERE x < 2").fetchall()
+
+@functools.cache
+def kept_too():
+    return twice(duckdb.connect())
+
+def test_kept_beside_another():
+    assert twice(duckdb.connect())
+    assert kept_too() == [(0,), (1,)]
 """
 
 
 def test_verdicts_are_the_same_with_no_worker_one_and_four(mutate):
     none, one, four = (
-        everything(mutate(SUITE, *options, failed=1, passed=17))
+        everything(mutate(SUITE, *options, failed=1, passed=20))
         for options in ([], ["-n1"], ["-n4"])
     )
     verdicts = {m["verdict"] for e in none["recorded"] for m in e["mutants"]}
@@ -182,6 +207,11 @@ def test_verdicts_are_the_same_with_no_worker_one_and_four(mutate):
         "test_rows",
     ]
     assert "killed" in {m["verdict"] for m in entry["mutants"]}
+    (later,) = [e for e in none["recorded"] if "range(6) r(x)" in e["sql"]]
+    assert [t.rpartition("::")[2] for t in later["tests"]] == ["test_later_weak", "test_later"]
+    assert "survived" not in {m["verdict"] for m in later["mutants"]}
+    (kept,) = [e for e in none["recorded"] if "range(4) r(x)" in e["sql"]]
+    assert {m["verdict"] for m in kept["mutants"]} == {"not judged"}
     lines = {m["line"] for e in none["recorded"] if e["view"] == "main.f" for m in e["mutants"]}
     assert lines == {3}
     assert one == none
@@ -223,7 +253,7 @@ def test_each_way_to_spread_the_tests(mutate, dist):
 
 def test_record_lists_the_same(mutate):
     found = [
-        everything(mutate(SUITE, *options, mode=("--duckmut-record",), failed=1, passed=17))
+        everything(mutate(SUITE, *options, mode=("--duckmut-record",), failed=1, passed=20))
         for options in ([], ["-n3"])
     ]
     assert found[0]["recorded"] == found[1]["recorded"]
@@ -599,7 +629,7 @@ def test_a_database_that_another_process_has_open_is_not_a_verdict(mutate, worke
 
 def test_reruns_leave_no_files_in_any_workers_folder(mutate, pytester):
     base = pytester.path / "base"
-    found = mutate(SUITE, "-n3", f"--basetemp={base}", failed=1, passed=17)
+    found = mutate(SUITE, "-n3", f"--basetemp={base}", failed=1, passed=20)
     assert sum(found.json["counts"].values()) > 60
     # One for each test of the suite's own run that asks for it.
     assert len(list(base.rglob("my.duckdb"))) == 10
