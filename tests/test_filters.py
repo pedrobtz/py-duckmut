@@ -55,6 +55,35 @@ def test_a_mutant_with_the_same_plan_is_equivalent(con):
     assert verdict(con, "SELECT x FROM a WHERE x > 1", "> -> >=") == ["run"]
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        "getvariable('n') + 0",
+        "'n'.getvariable()",
+        "over()",
+        "(SELECT n FROM seen)",
+        "current_setting('threads')",
+        "len(current_schema())",
+        "year(current_date)",
+        "year(now())",
+        "epoch(localtimestamp)",
+    ],
+)
+def test_a_value_of_the_session_makes_no_mutant_equivalent(con, value):
+    con.execute("SET VARIABLE n = 5")
+    con.execute("CREATE MACRO \"o-n\"() AS getvariable('n')")
+    con.execute('CREATE MACRO over() AS "o-n"()')
+    con.execute("CREATE VIEW seen AS SELECT over() AS n")
+    sql = f"SELECT x FROM a WHERE {value} >= 1"
+    assert set(verdict(con, sql, ">= -> >")) == {"run"}
+
+
+def test_a_name_like_one_of_the_session_does_not_count(con):
+    con.execute("CREATE MACRO other() AS getvariable('n')")
+    sql = "SELECT x AS now FROM a WHERE x > 1 AND 1 < x AND 'now()' <> 'getvariable()'"
+    assert verdict(con, sql, "drop condition 2 of 3") == ["equivalent"]
+
+
 def test_no_dropped_mutant_gives_different_rows(con):
     for sql in CORPUS:
         found = every_mutant(con, sql)

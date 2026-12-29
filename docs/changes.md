@@ -51,7 +51,9 @@ Some changes cannot matter, whatever the data. duckmut leaves out those that it 
   foreign key. For example, `LEFT JOIN` to `INNER JOIN` is not tried if a foreign key gives each
   row a match. These are not in the report.
 - By DuckDB's query plan: if it is the same for both queries, the change is counted as
-  one that DuckDB "runs just as it runs the original".
+  one that DuckDB "runs just as it runs the original". The plan has the values of variables,
+  settings and the clock in it, so duckmut does not do this for a query that uses
+  `getvariable()`, `current_setting()`, `current_date`, `now()` or the like, also through a view or macro.
 
 It never looks at the rows in your tables for this, because then weak test data would hide a change.
 What it cannot prove stays in the list of survivors, so some of those are equivalent too.
@@ -69,9 +71,12 @@ What it cannot prove stays in the list of survivors, so some of those are equiva
 The report counts most of these under "Not mutated, by reason":
 
 - Statements that are not a `SELECT`, such as `INSERT` or `CREATE TABLE AS`. If one reads a view,
-  the view is changed.
+  the view is changed. It is not where DuckDB cannot write that part as JSON, such as in
+  `MERGE`, `INSERT ... RETURNING` or a subquery in the `SET` of an `UPDATE ... FROM`. Then a change of
+  the view does not count as survived.
 - A `SELECT` that DuckDB cannot write as JSON, such as a `PIVOT`.
-- Queries built with the methods of a relation, such as `con.table("t").filter("x > 2")`.
+- Queries built with the methods of a relation, such as `con.table("t").filter("x > 2")`. If the
+  text given to such a method reads a view, a change of the view does not count as survived.
 - Queries that run outside the body of a test: in a fixture, `setUp` or `tearDown`. A view is changed
   wherever it was created. The queries of an `async` test method of `unittest` count as outside, too.
 - A `SELECT` that is not the last in a string with several statements, because nobody gets its rows.
@@ -80,6 +85,8 @@ These are not seen at all, so the report does not mention them:
 
 - Queries in another process, such as a script that a test starts, or the `duckdb` command.
 - The query inside a macro. The query that calls it is changed as usual.
+- What `EXECUTE` runs, if a fixture prepared the statement. If it reads a view, that is not
+  changed, and a change of the view can count as survived although this test would notice it.
 
 ## Limits
 

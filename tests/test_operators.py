@@ -755,6 +755,30 @@ def test_mutants_keep_the_column_names(con, sql):
         assert [column[0] for column in changed] == names, mutant
 
 
+@pytest.mark.parametrize(
+    "item",
+    [
+        "coalesce(COLUMNS(*), 0)",
+        "sum(COLUMNS('x|y')) + 1",
+        "sum(COLUMNS(*)) OVER (PARTITION BY x, y ORDER BY x)",
+        "x + (SELECT max(COLUMNS('x')) FROM b)",
+        'max(coalesce(COLUMNS(*), 1)) AS "m_\\0"',
+    ],
+)
+def test_a_mutant_keeps_the_names_that_columns_gives(con, item):
+    test_mutants_keep_the_column_names(con, f"SELECT {item} FROM a")
+
+
+def test_a_bound_in_a_range_is_kept(con):
+    """It is added to a value, and `day - 2` may be too low for the type where `day - 1` is not."""
+    frame = "SELECT first_value(x) OVER (ORDER BY x {} BETWEEN 1 PRECEDING AND 3 FOLLOWING) FROM a"
+    ends = {
+        kind: len([m for m in mutants(con, frame.format(kind)) if "3 ->" in m.change])
+        for kind in ("ROWS", "GROUPS", "RANGE")
+    }
+    assert ends == {"ROWS": 0, "GROUPS": 0, "RANGE": 2}
+
+
 def test_a_sampled_table_is_no_obstacle(con):
     sql = "SELECT x IS NULL FROM a TABLESAMPLE 1 ROWS"
     assert [m.operator for m in mutants(con, sql)] == ["is_null"]

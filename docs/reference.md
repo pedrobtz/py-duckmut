@@ -40,8 +40,10 @@ them read the changed one. If not, the change is "not judged". The most common r
 
 - **It did not run the query again.** The text of the query differs from run to run, or the result
   is kept between tests.
-- **It may also read the view in a way that duckmut cannot change**, such as through a macro or
-  in a `PIVOT`.
+- **It may also read the view in a way that duckmut cannot change**, such as through a macro,
+  in a `PIVOT` or in the text given to a relation's `filter()`.
+- **It skips or fails as expected because of the change**, with `pytest.skip()`, `pytest.xfail()` or the
+  mark `xfail`. It noticed something, but your suite would still pass.
 - **It fails when duckmut only writes the same query in another way.** For example, the test checks the text
   of the query.
 - **A fixture, setUp or tearDown failed.**
@@ -54,6 +56,8 @@ them read the changed one. If not, the change is "not judged". The most common r
 - duckmut writes nothing to your database. But your tests do what they always do, once per change: a
   test that adds rows to a fixed database file adds them each time. Use pytest's `tmp_path`
   or a database in memory.
+- If a test calls `pytest.exit()` because of a change, the whole run ends there. The changes that
+  were not tried yet are not judged.
 - After the first run, DuckDB gets one thread. Then rows without an `ORDER BY` come in the same
   order each time, and the same suite gets the same result. A test that needs more
   threads is left out.

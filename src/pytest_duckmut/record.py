@@ -15,6 +15,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, NamedTuple
@@ -37,6 +38,13 @@ RELATIONS = (
     "read_parquet", "from_parquet", "from_df", "from_arrow", "query_df",
 )  # fmt: skip
 CURSORS = ("cursor", "duplicate")  # another connection to the same database
+# Those that take SQL text and read what it names: a relation's methods, functions of the
+# module that do the same with a data frame, and two of RELATIONS.
+READ_TEXT = (
+    "query", "filter", "project", "select", "aggregate", "order", "sort", "join",
+    "with_columns", "update",
+)  # fmt: skip
+ALSO_READ_TEXT = ("query_df", "table_function")
 
 # The first argument's name, where it is a query or the name of a table.
 FIRST = ("query", "table_name", "view_name")
@@ -57,6 +65,10 @@ KEEP_NAMES = {"SELECT", "INSERT", "UPDATE", "DELETE", "MERGE_INTO", "EXPLAIN"}
 
 # Where the SELECT of a CREATE TABLE AS or an INSERT can start; creating a view reads nothing.
 STARTS = re.compile(r"\b(?:with|select|from)\b", re.I)
+START_WORDS = ("with", "select", "from")
+MOST_STARTS = 10  # to try, or a long statement takes quadratic time
+READ_WORDS = (*START_WORDS, "pivot", "unpivot", "summarize", "describe", "show")
+WRITES = ("insert", "update", "delete", "merge")  # what can come after a WITH
 COMMENTS = r"(?:\s|--[^\n]*(?:\n|$)|/\*.*?\*/)*"
 CREATE = r"\bcreate\s+(?:or\s+replace\s+)?(?:temp(?:orary)?\s+)?"
 READS_NOTHING = re.compile(rf"{COMMENTS}{CREATE}(?:view|macro|function)\b", re.I | re.S)
@@ -168,6 +180,7 @@ class Catalog:
         if len(where) == 1:
             searched = [s for s in searched if s[1] == where[0]]
             searched += [(database, where[0]) for database, _ in self.searched[1:]]
+            searched += [s for s in self.searched if s[0] == where[0]]
             searched.append((where[0], "main"))
         elif where:
             searched = [(where[0], where[1])]
@@ -218,11 +231,58 @@ def write_out(
     return found
 
 
+class Reading(NamedTuple):
+    """What a statement reads, as far as DuckDB's JSON tells."""
+
+    names: tuple[Name, ...] = ()  # the tables and views, as it names them
+    start: int | None = None  # where its SELECT starts, if DuckDB serialises it
+    ctes: int = 0  # where a WITH ends that comes before an INSERT, UPDATE or DELETE
+    known: bool = False  # whether it reads nothing but `names`
+
+
 class Parsed(NamedTuple):
     kind: str
     text: str
-    names: tuple[Name, ...]  # the tables and views it reads, as it names them
-    start: int | None  # where its SELECT starts, if DuckDB serialises it
+    names: tuple[Name, ...]
+    start: int | None
+    ctes: int
+    known: bool
+
+    @property
+    def unread(self) -> str:
+        """Why it may read more than `names`, if it may."""
+        no_rows = self.kind in NO_ROWS and not reads_rows(self.text)
+        return "" if self.known or no_rows else NOT_CHANGED
+
+
+def outline(text: str) -> list[tuple[int, str, int]]:
+    """The place of each token in UTF-8, the token if it is a keyword or a bracket, and the
+    number of brackets around it."""
+    data, depth, found = text.encode(), 0, []
+    ends = [*duckdb.tokenize(text), (len(data), None)]
+    for (at, kind), (end, _) in pairwise(ends):
+        word = ""
+        if kind == duckdb.token_type.keyword or data[at : at + 1] in (b"(", b")"):
+            word = data[at:end].split()[0].decode().lower()
+        depth -= word == ")"
+        found.append((at, word, depth))
+        depth += word == "("
+    return found
+
+
+def reads_rows(text: str | list[tuple[int, str, int]]) -> bool:
+    """Whether SQL text, or a part of its outline, may have a query in it."""
+    words = [word for _, word, _ in (outline(text) if isinstance(text, str) else text)]
+    return any(word in READ_WORDS for word in words) or ("(", "table") in pairwise(words)
+
+
+def sql_in(given: Any) -> Iterator[str]:
+    """The texts among the arguments of a relation's method."""
+    if isinstance(given, str | duckdb.Expression):
+        yield str(given)
+    elif isinstance(given, list | tuple | dict):
+        for each in given.values() if isinstance(given, dict) else given:
+            yield from sql_in(each)
 
 
 def in_turn(statements: tuple[Parsed, ...]) -> Iterator[tuple[Parsed, bool]]:
@@ -305,7 +365,7 @@ class Recorder:
         self.not_mutated: Counter[tuple[str, str]] = Counter()  # by reason and text
         self.recorded: dict[tuple[str | None, str], Recorded] = {}
         self.parsed: dict[str, tuple[Parsed, ...]] = {}
-        self.read: dict[str, tuple[tuple[Name, ...], int | None]] = {}
+        self.read: dict[str, Reading] = {}
         self.normal: dict[str, str] = {}
         self.listed: dict[tuple[str, str], tuple[str, list[Mutant]]] = {}
         self.catalogs: dict[str, Catalog] = {}
@@ -320,14 +380,17 @@ class Recorder:
     # --- DuckDB's methods ---------------------------------------------------------------
 
     def start(self) -> None:
-        connection = duckdb.DuckDBPyConnection
+        connection, relation = duckdb.DuckDBPyConnection, duckdb.DuckDBPyRelation
         self.sql, self.execute = connection.sql, connection.execute
         self.cursor = connection.cursor
-        for owner in (connection, duckdb):
-            for name in (*QUERIES, *RELATIONS, *CURSORS):
+        names = (*QUERIES, *RELATIONS, *CURSORS)
+        for owner in (connection, duckdb, relation):
+            for name in dict.fromkeys((*names, *READ_TEXT)):
                 original = vars(owner).get(name)
                 if original:
                     look = functools.partial(self.look, original, name, owner is duckdb)
+                    if owner is relation or name not in names:
+                        look = self.look_at_text
                     wrapper = _duckmut_wrapper(original, look)
                     setattr(owner, name, wrapper)
                     self.replaced.append((owner, name, original, wrapper))
@@ -362,6 +425,8 @@ class Recorder:
     ) -> tuple[Callable | None, Callable[[Exception | None], None]]:
         """What a wrapper asks. Must not raise, or change anything a test can see."""
         call = Call(original, name, of_module, args, kwargs)
+        if name in ALSO_READ_TEXT:
+            self.look_at_text(args, kwargs)[1](None)
         if self.replaced:
             self.threads.look(call)
         if name in CURSORS:
@@ -376,6 +441,23 @@ class Recorder:
         if self.replaced:
             return None, functools.partial(self.done, self.note(call))
         return None, lambda error: None
+
+    def look_at_text(
+        self, args: tuple, kwargs: dict
+    ) -> tuple[None, Callable[[Exception | None], None]]:
+        """The same for READ_TEXT: what such a text reads is never changed."""
+        text = " ".join(sql_in((*args, kwargs))) if self.test is not None else ""
+
+        def done(error: Exception | None) -> None:
+            if error or not text:
+                return
+            unread = NOT_CHANGED if reads_rows(text) else ""
+            if self.change:
+                self.change.see(text, unread)
+            elif self.replaced and not self.listing:
+                self.ran[self.test, text] = self.ran.get((self.test, text)) or unread
+
+        return None, done
 
     def set_threads(self, call: Call, done: Callable, error: Exception | None) -> None:
         """After a call that may have set the number: a relation runs without another call."""
@@ -438,9 +520,7 @@ class Recorder:
             reason = None if statement.kind in SELECTS else NOT_SELECT
             if not reason and statement is not statements[-1]:
                 reason, names = NOT_LAST, ()  # nobody gets its rows
-            clear = statement.start is not None or statement.kind in NO_ROWS
-            unread = "" if clear or READS_NOTHING.match(statement.text) else NOT_CHANGED
-            seen.append(Seen(statement.text, reason, self.test, names, known, unread))
+            seen.append(Seen(statement.text, reason, self.test, names, known, statement.unread))
         return seen
 
     def statements(self, text: str) -> tuple[Parsed, ...]:
@@ -452,24 +532,47 @@ class Recorder:
                 )
             return self.parsed[text]
 
-    def reads(self, text: str) -> tuple[tuple[Name, ...], int | None]:
-        """The tables and views that a statement reads, as far as DuckDB's JSON tells.
-
-        Its get_table_names() would bind the query, which on the test's connection can
+    def reads(self, text: str) -> Reading:
+        """DuckDB's get_table_names() would bind the query, which on the test's connection can
         abort a transaction and on ours fails without the test's macros.
         """
         if text not in self.read:
-            self.read[text] = (), None
-            starts = () if READS_NOTHING.match(text) else STARTS.finditer(text)
-            for start in (0, *(m.start() for m in starts)):
-                with suppress(ValueError):
-                    names = tuple(dict.fromkeys(tables(parse(self.own, text[start:]))))
-                    self.read[text] = names, start
-                    break
+            self.read[text] = self.reading(text)
         return self.read[text]
 
+    def reading(self, text: str) -> Reading:
+        def names(sql: str) -> tuple[Name, ...]:
+            return tuple(dict.fromkeys(tables(parse(self.own, sql))))
+
+        if READS_NOTHING.match(text):
+            return Reading(known=True)
+        with suppress(ValueError):
+            return Reading(names(text), 0, known=True)
+        tokens = outline(text)
+        outer = [i for i, (_, word, depth) in enumerate(tokens) if word and not depth]
+        first = 0  # the token after the WITH
+        if outer and tokens[outer[0]][1] == "with":
+            first = next((i for i in outer if tokens[i][1] in WRITES), 0)
+        starts = []
+        for i in outer:
+            inside = i
+            while tokens[inside][1] == "(" and inside + 1 < len(tokens):
+                inside += 1
+            if i >= first and tokens[inside][1] in START_WORDS:
+                starts.append(i)
+        data = text.encode()
+        ctes = data[: tokens[first][0]].decode() if first else ""
+        for i in starts[:MOST_STARTS]:
+            before, rest = (part.decode() for part in (data[: tokens[i][0]], data[tokens[i][0] :]))
+            with suppress(ValueError):
+                known = not reads_rows(tokens[first:i])
+                return Reading(names(ctes + rest), len(before), len(ctes), known)
+            if ctes and tokens[i][1] == "with":  # what comes later can name what this makes
+                break
+        return Reading()
+
     def names(self, text: str) -> tuple[Name, ...]:
-        return self.reads(text)[0]
+        return self.reads(text).names
 
     def without_layout(self, sql: str) -> str:
         if sql not in self.normal:

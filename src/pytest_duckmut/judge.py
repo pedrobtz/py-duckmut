@@ -37,6 +37,8 @@ FAILS_AGAIN = "it does not pass a second time with nothing changed, on one DuckD
 REWRITTEN = "it fails when duckmut only writes the same query in another way"
 NOT_AGAIN = "it did not run the query again, such as when a result is kept between tests"
 FIXTURE = "a fixture, setUp or tearDown failed"
+# The suite stays green if a test marked xfail fails, so that is not a kill either.
+SKIPS = "a test skips or fails as expected (xfail) because of the change, so the suite still passes"
 LEFT_BEHIND = "its tests no longer pass with nothing changed, so a change left something behind"
 NO_TESTS = "none of its tests can be used"
 LOCKED = "another process had its database file open"
@@ -213,9 +215,11 @@ class Judge:
         # All of its mutants, since one that cannot be checked decides for the others too.
         everything = next(all_ for r, all_ in self.chosen if r is recorded)
         check = Check([recorded.mutants[name] for name in everything])
-        odd = self.control(tests, put(recorded.normal, check))
+        original = put(recorded.normal, check)
+        odd = self.control(tests, original)
         if odd:  # perhaps the check, on the test's connection, is to blame
-            odd = self.control(tests, put(recorded.normal))
+            original = put(recorded.normal)
+            odd = self.control(tests, original)
         unsure = {test: outcome.reason for test, outcome in odd.items()}
         tests = [test for test in tests if test not in odd or odd[test].verdict == PASSED]
         if reads:
@@ -232,7 +236,8 @@ class Judge:
                 found[mutant.name] = Outcome(NOT_JUDGED, reasons[0])
             else:
                 trying(mutant.name)
-                found[mutant.name] = self.try_(tests, put(mutant.sql), check.may_not_bind)
+                change = put(mutant.sql)
+                found[mutant.name] = self.try_(tests, change, check.may_not_bind, original.bound)
         trying(None)
         tried = any(outcome.verdict not in (INVALID, EQUIVALENT) for outcome in found.values())
         after = self.control(tests, put(recorded.normal)) if tests and tried else {}
@@ -246,14 +251,17 @@ class Judge:
         """
         outcomes = self.rerun(tests, original)
         return {
-            test: outcome if outcome.reason else Outcome(NOT_JUDGED, REWRITTEN)
+            test: outcome if outcome.reason not in ("", SKIPS) else Outcome(NOT_JUDGED, REWRITTEN)
             for test, outcome in outcomes.items()
             if outcome != Outcome(PASSED)
         }
 
-    def try_(self, tests: list[str], change: Change, may_not_bind: bool) -> Outcome:
+    def try_(
+        self, tests: list[str], change: Change, may_not_bind: bool, bound: set[tuple[str, int]]
+    ) -> Outcome:
+        """`bound` are the calls that DuckDB did not refuse with the original in place."""
         outcomes = self.rerun(tests, change, stop=True).values()
-        if may_not_bind and change.not_bound:
+        if may_not_bind and change.refused & bound:
             return Outcome(INVALID)
         found = {outcome.verdict: outcome for outcome in outcomes if outcome.verdict != PASSED}
         for verdict in (KILLED, ERROR, TIMEOUT, NOT_JUDGED):
@@ -355,6 +363,8 @@ class Judge:
                 return Outcome(verdict, FIXTURE if verdict == NOT_JUDGED else "")
         if change is None:
             return Outcome(NOT_JUDGED if self.skipped else PASSED)
+        if self.skipped:
+            return Outcome(NOT_JUDGED, SKIPS)
         if change.applied:
             return Outcome(PASSED, change.missed)
         return Outcome(NOT_JUDGED, change.missed or NOT_AGAIN)

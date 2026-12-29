@@ -10,51 +10,54 @@ import re
 
 import duckdb
 
+from pytest_duckmut.names import FROM_STRING, Names, closure
 from pytest_duckmut.record import CREATE, NAME, NOT_CHANGED, Recorder, split_name
 
-WORD = re.compile(r"\w+")
-NOT_NAMES = re.compile(r"'(?:[^']|'')*'|--[^\n]*|/\*.*?\*/", re.S)  # strings and comments
-MACRO = re.compile(
-    rf"{CREATE}(?:macro|function)\s+(?:if\s+not\s+exists\s+)?({NAME}(?:\.{NAME})*)", re.I
+MADE = re.compile(
+    rf"{CREATE}(view|macro|function)\s+(?:if\s+not\s+exists\s+)?({NAME}(?:\.{NAME})*)", re.I
 )
-FROM_STRING = re.compile(r"\bquery(?:_table)?\s*\(", re.I)  # these take a query or a name
 
 MACROS = "it may also read the view through a macro"
-
-
-def words(text: str) -> set[str]:
-    return set(WORD.findall(NOT_NAMES.sub(" ", text.lower())))
 
 
 class Reads:
     """What reads one view, by the text of all that the suite ran."""
 
     def __init__(self, recorder: Recorder, view: str) -> None:
+        views = [(k[-1], v.sql) for c in recorder.catalogs.values() for k, v in c.views.items()]
+        made = self.made(recorder)
+        every = Names({name for *_, name, _ in views + made} | {view.partition(".")[2].lower()})
         texts: dict[str, set[str]] = {}
         names: dict[str, set[str]] = {}
-        for catalog in recorder.catalogs.values():
-            for (*_, name), found in catalog.views.items():
-                read, start = recorder.reads(found.sql)
-                texts.setdefault(name, set()).update(words(found.sql))
-                known = {n[-1].lower() for n in read}
-                names.setdefault(name, set()).update(words(found.sql) if start is None else known)
+        for name, sql in dict.fromkeys(views):
+            named, reading = every.within(sql), recorder.reads(sql)
+            texts.setdefault(name, set()).update(named)
+            known = {n[-1].lower() for n in reading.names}
+            names.setdefault(name, set()).update(known if reading.known else named)
+        macros = [(name, every.within(sql)) for is_view, name, sql in made if not is_view]
+        in_catalogs = set(names)
+        for is_view, name, sql in made:
+            if is_view and name not in in_catalogs:  # as when only a PIVOT reads it
+                for used in (texts, names):
+                    used.setdefault(name, set()).update(every.within(sql))
         # The view, and the views that read it.
         self.readers = closure({view.partition(".")[2].lower()}, names)
-        macros = {name: used for name, used in self.macros(recorder) if used & self.readers}
-        hidden = closure(set(macros), {**texts, **dict(self.macros(recorder))}) if macros else set()
+        hidden = {name for name, used in macros if used & self.readers}
+        if hidden:
+            hidden = closure(hidden, {**texts, **dict(macros)})
         self.unread: dict[str, str] = {}  # why, by test
         for (test, text), unread in recorder.ran.items():
-            named = words(text)
+            named = every.within(text)
             if FROM_STRING.search(text):
-                named, unread = set(WORD.findall(text.lower())), NOT_CHANGED
+                unread = NOT_CHANGED
             if named & hidden:
                 self.unread[test] = MACROS
             elif unread and named & self.readers:
                 self.unread.setdefault(test, unread)
 
     @staticmethod
-    def macros(recorder: Recorder) -> list[tuple[str, set[str]]]:
-        """Each macro that the suite made, and the words in it."""
+    def made(recorder: Recorder) -> list[tuple[bool, str, str]]:
+        """Each view and macro that the suite made: if it is a view, its name and the statement."""
         found = []
         for text in recorder.creating:
             try:
@@ -62,14 +65,6 @@ class Reads:
             except duckdb.Error:
                 continue
             for sql in (s.query for s in statements):
-                found += [(split_name(m[1])[-1].lower(), words(sql)) for m in MACRO.finditer(sql)]
+                for m in MADE.finditer(sql):
+                    found.append((m[1].lower() == "view", split_name(m[2])[-1].lower(), sql))
         return found
-
-
-def closure(names: set[str], uses: dict[str, set[str]]) -> set[str]:
-    """The names, and all that use one of them, also through others."""
-    found, more = set(), names
-    while more:
-        found |= more
-        more = {name for name, used in uses.items() if used & more} - found
-    return found
