@@ -13,7 +13,7 @@ import re
 import threading
 import weakref
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Iterable
 from contextlib import suppress
 from dataclasses import replace
 from functools import partial
@@ -57,7 +57,6 @@ class Check:
         self.plans: set[str | None] = set()
         self.found: dict[str, set[str]] = {m.name: set() for m in mutants}
         self.failed = False
-        self.may_not_bind = False  # whether only running a mutant can tell if it is invalid
         self.unbound = False  # whether the original just did not bind, by what DuckDB says
 
     def run(
@@ -71,7 +70,6 @@ class Check:
             try:
                 plan = optimised_plan(con, original)
             except RuntimeError:  # it may read a file, whose plan DuckDB does not write out
-                self.may_not_bind = True
                 self.without_files(original, text_of, files())
                 return
             if plan is None:
@@ -84,14 +82,14 @@ class Check:
             for name, verdict in classify(con, original, here).items():
                 self.found[name].add(verdict)
         except (ValueError, RuntimeError, duckdb.Error):  # such as a query on a Python variable
-            self.failed = self.may_not_bind = True
+            self.failed = True
 
     def ran(self, bound: bool) -> None:
         """After the call: one that ran although it does not bind, as on a Python variable,
         cannot be checked. One that DuckDB refused, as before its table is made, says nothing.
         """
         if self.unbound and bound:
-            self.failed = self.may_not_bind = True
+            self.failed = True
         self.unbound = False
 
     def without_files(self, original: str, text_of: Callable[[str], str], files: Files) -> None:
@@ -140,13 +138,15 @@ class Change:
         self.applied: set[Reader] = set()
         self.missed: dict[Reader, str] = {}
         self.calls: Counter[str] = Counter()
-        # How many changed statements each gave to DuckDB, and how many of those it ran.
-        self.given: Counter[Reader] = Counter()
+        # How many changed statements of each DuckDB did not refuse, and how many had no error.
+        self.taken: Counter[Reader] = Counter()
         self.ran: Counter[Reader] = Counter()
         self.connections: list[Callable[[], Any]] = []
         # The changed calls that DuckDB refused and those that bound, by reader and number.
         self.refused: set[tuple[str, int]] = set()
         self.bound: set[tuple[str, int]] = set()
+        self.original: Change | None = None  # the run with the original in its place
+        self.unfit: set[Reader] = set()  # where DuckDB refused only the change
         self.begin()
 
     def begin(self) -> None:
@@ -175,7 +175,6 @@ class Change:
         number, reader = None, self.recorder.reader
         if run:
             self.applied.add(reader)
-            self.given[reader] += times
             name = reader if isinstance(reader, str) else reader.name
             self.calls[name] += 1
             number = name, self.calls[name]
@@ -191,12 +190,17 @@ class Change:
         error: Exception | None,
     ) -> None:
         refused = isinstance(error, NOT_BOUND)
+        if not refused:
+            self.taken[reader] += times
         if error is None:
             self.ran[reader] += times
             if missed:
                 self.missed.setdefault(reader, missed)
         if number:
             (self.refused if refused else self.bound).add(number)
+            if refused and self.original and number not in self.original.refused:
+                self.unfit.add(reader)
+                error._duckmut_unfit = True  # pytest raises a fixture's error again for each test
         if self.check:
             self.check.ran(bound=not refused)
 
@@ -209,10 +213,21 @@ class Change:
         the two. A change can end a loop sooner, so it only has to run in each place.
         """
         readers: dict[str, Reader] = {test: test} | {each.name: each for each in setups}
-        original = self.sql == self.entry.normal
         return all(
-            self.ran[readers.get(name)] >= times if original else self.given[readers.get(name)]
+            self.taken[readers.get(name)] if self.original else self.ran[readers.get(name)] >= times
             for name, times in self.entry.tests[test].items()
+        )
+
+    def does_not_fit(
+        self, readers: Collection[Reader], errors: Iterable[BaseException | None]
+    ) -> bool:
+        """Whether DuckDB refused the change to one of these, but not the original.
+
+        As where a table of one test does not have the column that the change reads. Then what
+        the test says is not about its rows, also if it expects an error.
+        """
+        return not self.unfit.isdisjoint(readers) or any(
+            hasattr(error, "_duckmut_unfit") for error in errors
         )
 
     def see(self, text: str, unread: str) -> None:

@@ -1,0 +1,1002 @@
+{"project": "sydney-bus-reliability", "mutant": "0061000bb093", "operator": "column_swap", "change": "n_observed -> observed_headway_n", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "00e2982fd3ec", "operator": "column_swap", "change": "call_status -> final_status", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "023da6811f4d", "operator": "column_swap", "change": "route.route_short_name -> route.route_long_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "024e93c6b230", "operator": "text", "change": "'r_bus' -> 'r_bus_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "029cf7444a4d", "operator": "column_swap", "change": "ex.valid_from -> ex.exception_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "034feaf6583c", "operator": "column_swap", "change": "trip.valid_from -> trip.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "03cb10401633", "operator": "column_swap", "change": "call.stop_id -> call.trip_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "04a4de05e5bd", "operator": "column_swap", "change": "trip.status -> trip.final_status", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "06424c046749", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "068f4c3fa35a", "operator": "column_swap", "change": "call.direction_id -> call.stop_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "0778943afb6a", "operator": "column_swap", "change": "valid_from -> service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "07a5f71badd2", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "07ae8c5d0113", "operator": "column_swap", "change": "service_id -> exception_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "080db661e875", "operator": "column_swap", "change": "stop_time.timepoint -> stop_time.trip_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "09272ec37255", "operator": "column_swap", "change": "ex.valid_from -> ex.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "099cbbca8cfd", "operator": "text", "change": "'7083' -> '7083_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0a488cd65404", "operator": "column_swap", "change": "first_stop.route_id -> first_stop.direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0a9c574a4999", "operator": "text", "change": "'public_holiday' -> 'public_holiday_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "0adaea1f024c", "operator": "column_swap", "change": "call.route_id -> call.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0b1efb6ba4c6", "operator": "column_swap", "change": "mart.n_on_time -> mart.n_on_time_timepoint", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0bdc08f9904d", "operator": "text", "change": "'k1' -> 'k1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0c600af3739d", "operator": "text", "change": "'night' -> 'night_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0cc0b0e61428", "operator": "column_swap", "change": "walk_population_800m_call_weighted_mean -> walk_population_800m_call_weighted_median", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "0cd087e76acc", "operator": "text", "change": "'cancelled' -> 'cancelled_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0cf9cd94166c", "operator": "column_swap", "change": "call.scheduled_arrival_utc -> call.scheduled_departure_utc", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "0d54f9e3c7b1", "operator": "column_swap", "change": "stop_id -> trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0d578f1ade1d", "operator": "column_swap", "change": "route_id -> route_long_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0df261a9c327", "operator": "column_swap", "change": "service_hour -> departure_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0f09927a677a", "operator": "column_swap", "change": "agency_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0f14c3417348", "operator": "column_swap", "change": "call.trip_id -> call.stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0f6e91fd50b2", "operator": "text", "change": "'CANCELED' -> 'CANCELED_duckmut'", "verdict": "timeout"}
+{"project": "sydney-bus-reliability", "mutant": "0fc300bc1b66", "operator": "column_swap", "change": "current.stop_lon -> current.stop_lat", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "10ae8c2aadf3", "operator": "column_swap", "change": "trip_id -> service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "11018e9c4e0d", "operator": "column_swap", "change": "trip.direction_id -> trip.route_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "120f65c04205", "operator": "column_swap", "change": "call.is_first_stop -> call.is_last_stop", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "128be0bf8758", "operator": "column_swap", "change": "call.is_timetabled -> call.is_reliable", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "12bb0a1a2162", "operator": "column_swap", "change": "trip.trip_id -> trip.route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "12d7a347eac1", "operator": "text", "change": "'2' -> '2_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "13c5a9a162dc", "operator": "column_swap", "change": "mart.n_no_prediction -> mart.n_on_time", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "14a4264a04cd", "operator": "column_swap", "change": "call.is_boarding -> call.is_judged", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "15d8ab90739c", "operator": "column_swap", "change": "call.stop_sequence -> call.trip_start_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "178b7eb0de6c", "operator": "column_swap", "change": "built.stop_lon -> built.distance_to_nearest_centre_m", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "17abd457c914", "operator": "column_swap", "change": "direction_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "18dae7f824ab", "operator": "column_swap", "change": "excess_wait_s -> observed_headway_sq_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "198cd6ea458e", "operator": "column_swap", "change": "route_id -> route_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "1a5b2e86d07c", "operator": "text", "change": "'am_peak' -> 'am_peak_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "1b6f865f94ac", "operator": "column_swap", "change": "mart.scheduled_headway_sum_s -> mart.scheduled_headway_sq_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "1c2daff33cac", "operator": "text", "change": "'unknown' -> 'unknown_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "1c7b9797cf92", "operator": "text", "change": "'k1' -> 'k1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "1c98c12020d2", "operator": "column_swap", "change": "trip.start_service_hour -> trip.last_stop_sequence", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "1ce5732212c3", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "1d4a97e70540", "operator": "column_swap", "change": "built.stop_lat -> built.distance_to_nearest_centre_m", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "1df241013d35", "operator": "column_swap", "change": "areas.sa2_code -> areas.sa2_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "1ece4e94fee4", "operator": "column_swap", "change": "valid_from -> service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "20bdad50dd7f", "operator": "text", "change": "'7084' -> '7084_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "212953f178b9", "operator": "text", "change": "'SKIPPED' -> 'SKIPPED_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "21723f6f7bee", "operator": "column_swap", "change": "geography.sa2_code -> geography.sa2_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "21ed7ccdf898", "operator": "text", "change": "'r_bus' -> 'r_bus_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "2366e240f17c", "operator": "column_swap", "change": "stop_time.valid_from -> stop_time.departure_time", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "23921517e72b", "operator": "column_swap", "change": "scheduled_headway_n -> observed_headway_n", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "23b1049e4d43", "operator": "text", "change": "'1' -> '1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "23db90b62429", "operator": "text", "change": "'no_prediction' -> 'no_prediction_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "242dd8df785b", "operator": "text", "change": "'pm_peak' -> 'pm_peak_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "26e29b296384", "operator": "column_swap", "change": "call.scheduled_departure_utc -> call.scheduled_arrival_utc", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "2765d3ebc793", "operator": "column_swap", "change": "call.departure_s -> call.trip_start_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "27f05522d1ed", "operator": "text", "change": "'700' -> '700_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "288a5080db86", "operator": "column_swap", "change": "n_skipped -> n_observed", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "28ca1e4a5e85", "operator": "column_swap", "change": "trip.status -> trip.final_status", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "28ef324eb9c1", "operator": "column_swap", "change": "stop_time.arrival_time -> stop_time.departure_time", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "291fdfadda6e", "operator": "column_swap", "change": "service_id -> exception_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "298e199c02c4", "operator": "column_swap", "change": "route_long_name -> route_short_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "29a245865b4a", "operator": "column_swap", "change": "valid_from -> service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "2a18cb183e2d", "operator": "column_swap", "change": "call.delay_s -> call.departure_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "2a8ea95eec53", "operator": "column_swap", "change": "walk_population_800m -> walk_population_400m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "2ac8664b4e9b", "operator": "text", "change": "'r_bus' -> 'r_bus_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "2c24f8d5b42f", "operator": "column_swap", "change": "call.departure_s -> call.trip_start_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "2de2632dda86", "operator": "column_swap", "change": "routing_status -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "2e265fdf7c20", "operator": "column_swap", "change": "trip.status -> trip.final_status", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "2e2be9d461f3", "operator": "column_swap", "change": "routing_status -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "303988cbf8b3", "operator": "column_swap", "change": "sa2_code -> sa2_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "30ec5b16ee2d", "operator": "column_swap", "change": "stop_id -> trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3136a2911ba7", "operator": "column_swap", "change": "valid_from -> agency_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "31fc1ca01609", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "31fec27c6291", "operator": "column_swap", "change": "trip.status -> trip.final_status", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "323d51af544b", "operator": "column_swap", "change": "agency_id -> route_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "3241f2891bbd", "operator": "column_swap", "change": "per_trip.n_judged -> per_trip.n_skipped", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "332aad25502c", "operator": "text", "change": "'evening' -> 'evening_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3336da816207", "operator": "column_swap", "change": "day.trip_valid_from -> day.day_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "33a62002350a", "operator": "column_swap", "change": "delay_s -> departure_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3483dbaef213", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "349ea3dcc69f", "operator": "column_swap", "change": "call.is_judged -> call.is_boarding", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "34c31c5989be", "operator": "text", "change": "'irsd_score' -> 'irsd_score_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "358fa0ba02f4", "operator": "column_swap", "change": "day.trip_valid_from -> day.stop_time_valid_from", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "35ee773125cc", "operator": "column_swap", "change": "mart.n_judged -> mart.n_judged_timepoint", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "368071794cf3", "operator": "column_swap", "change": "exclusion_type -> reason", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "36977c02918b", "operator": "column_swap", "change": "seed.reason -> seed.exclusion_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "36d476bd78d8", "operator": "column_swap", "change": "call_status -> final_status", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "37aacc99e48a", "operator": "column_swap", "change": "n_routes -> n_departures", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3835ceaa3e36", "operator": "column_swap", "change": "observed.observed_headway_n -> observed.n_bunched", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3854073bea61", "operator": "column_swap", "change": "trip.route_id -> trip.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "38dd3ab8cba2", "operator": "column_swap", "change": "stop_time.valid_from -> stop_time.arrival_time", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "39055749c8b5", "operator": "text", "change": "'public_holiday' -> 'public_holiday_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "393067b282e9", "operator": "column_swap", "change": "fact.trip_id -> fact.route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3948d837e54d", "operator": "column_swap", "change": "ex.date -> ex.exception_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "39f15672feff", "operator": "column_swap", "change": "route_type -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3a97ced5098e", "operator": "column_swap", "change": "trip_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3ac7d0ef81e8", "operator": "column_swap", "change": "on_time_share -> sd1_on_time_share", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3ae40929349c", "operator": "column_swap", "change": "n_departures -> n_routes", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3b64250dfa1a", "operator": "text", "change": "'s1' -> 's1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3dc2116b1406", "operator": "text", "change": "'walk_population_800m' -> 'walk_population_800m_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "3ec1586f9230", "operator": "column_swap", "change": "first_stop.period -> first_stop.direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3ed142ba9c1e", "operator": "column_swap", "change": "trip.direction_id -> trip.route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3f47a04f8578", "operator": "column_swap", "change": "trip.service_id -> trip.route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3f6c626531c9", "operator": "text", "change": "'irsd_score' -> 'irsd_score_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "3f8c326a2259", "operator": "column_swap", "change": "stop_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3f999f06118e", "operator": "column_swap", "change": "stop_time.trip_id -> stop_time.stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "40d50d0e1f85", "operator": "column_swap", "change": "irsd_state_decile_max -> irsd_state_decile_min", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "40f36994a82f", "operator": "text", "change": "'s3' -> 's3_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "415cf5b1952d", "operator": "column_swap", "change": "call.call_status -> call.final_status", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "41bc648e8b80", "operator": "text", "change": "'irsd_score' -> 'irsd_score_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "422a3d1d7732", "operator": "column_swap", "change": "trip.trip_id -> trip.route_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "42b3f28938d6", "operator": "column_swap", "change": "headway.direction_id -> headway.stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "43704468ea4c", "operator": "column_swap", "change": "exception_type -> service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "439235548cd5", "operator": "text", "change": "'incomplete' -> 'incomplete_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "45a6d390adea", "operator": "column_swap", "change": "walk_population_400m -> walk_population_800m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "45d9e2c48bbf", "operator": "column_swap", "change": "cal.saturday -> cal.thursday", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "4614feb3686d", "operator": "column_swap", "change": "call_status -> final_status", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "463cc39a8316", "operator": "column_swap", "change": "route_id -> route_long_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4706c24e1cf5", "operator": "column_swap", "change": "irsd_score_call_weighted_median -> irsd_score_call_weighted_mean", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "470e3f2252a2", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "476a6b42116c", "operator": "column_swap", "change": "call.departure_s -> call.delay_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "48bf5ca28adf", "operator": "column_swap", "change": "period -> sa2_code", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "48eb996d642c", "operator": "column_swap", "change": "sa2_code -> sa2_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "490dcd5d9a39", "operator": "column_swap", "change": "geography.distance_to_nearest_centre_m -> geography.irsd_score", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "497962aedff5", "operator": "column_swap", "change": "built.stop_id -> built.sa2_code", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4a9db7a7e097", "operator": "text", "change": "'cancelled' -> 'cancelled_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4ae301b80511", "operator": "column_swap", "change": "call.is_first_stop -> call.is_last_stop", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "4ae42f96bd5b", "operator": "text", "change": "'distance_to_nearest_centre_m' -> 'distance_to_nearest_centre_m_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "4cb8f6f7cac1", "operator": "column_swap", "change": "observed_headway_sq_s -> observed_headway_sum_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4d2a20e5a43c", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4de16f435932", "operator": "column_swap", "change": "trip_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4dfe63e9d92d", "operator": "column_swap", "change": "call.is_judged -> call.is_boarding", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4e7a87bde524", "operator": "text", "change": "'CANCELED' -> 'CANCELED_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4f26ecc6235a", "operator": "text", "change": "'cancelled' -> 'cancelled_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4f4154903dc6", "operator": "column_swap", "change": "mart.scheduled_headway_sq_s -> mart.scheduled_headway_sum_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4f9a2a041062", "operator": "column_swap", "change": "cal.thursday -> cal.tuesday", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "4fee821eb54e", "operator": "column_swap", "change": "n_judged -> n_judged_timepoint", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "4ffad307addb", "operator": "text", "change": "'cancelled' -> 'cancelled_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "500eca816567", "operator": "column_swap", "change": "seed.exclusion_type -> seed.reason", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5024f1854028", "operator": "column_swap", "change": "fact.trip_id -> fact.route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "507da2be6c2b", "operator": "column_swap", "change": "valid_from -> service_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "50ca68a2d610", "operator": "column_swap", "change": "day.stop_time_valid_from -> day.trip_valid_from", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "5170855210ac", "operator": "column_swap", "change": "stop.stop_id -> stop.trip_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "518aa0ab8d16", "operator": "text", "change": "'walk_population_800m' -> 'walk_population_800m_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "520d34ee321b", "operator": "text", "change": "'s1' -> 's1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5294111f63ee", "operator": "column_swap", "change": "headway.stop_id -> headway.route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "52f959428bba", "operator": "column_swap", "change": "cal.service_id -> cal.friday", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "53a6de61934f", "operator": "column_swap", "change": "network_distance_m -> straight_line_distance_m", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "53d850d9fb46", "operator": "column_swap", "change": "n_unknown_trips -> n_trips", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "53e1fa01287c", "operator": "column_swap", "change": "irsd_score_call_weighted_mean -> irsd_score_call_weighted_median", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "54a59ababe93", "operator": "column_swap", "change": "route_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "55f410485283", "operator": "column_swap", "change": "trip.route_id -> trip.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5693d99df26e", "operator": "column_swap", "change": "call.scheduled_departure_utc -> call.scheduled_arrival_utc", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "5767f328f65f", "operator": "column_swap", "change": "stop.final_predicted_arrival_utc -> stop.final_predicted_departure_utc", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "57718aeb97b8", "operator": "column_swap", "change": "call.service_hour -> call.departure_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5778baeb0ea3", "operator": "text", "change": "'CANCELED' -> 'CANCELED_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "57fe994167d2", "operator": "column_swap", "change": "route_id -> route_short_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "580f651b8248", "operator": "column_swap", "change": "scheduled_departure_utc -> scheduled_arrival_utc", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "581b6070849f", "operator": "column_swap", "change": "trips.n_incomplete -> trips.n_trips", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "584ca91636bb", "operator": "column_swap", "change": "call.arrival_s -> call.departure_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "58a700d187c8", "operator": "column_swap", "change": "stop_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "59fca9016aa0", "operator": "column_swap", "change": "cal.friday -> cal.thursday", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "5a03726abced", "operator": "column_swap", "change": "call.is_judged -> call.is_boarding", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5abd203922f7", "operator": "column_swap", "change": "trip.trip_id -> trip.route_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "5b2ff01f6f28", "operator": "column_swap", "change": "n_calls -> n_calls_null_seifa", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5b31c76f83c0", "operator": "column_swap", "change": "call.delay_s -> call.departure_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5bf5102b4fbe", "operator": "column_swap", "change": "n_late -> n_absent", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5c74d92f33ba", "operator": "column_swap", "change": "n_cancelled -> n_incomplete", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "5cd86124f678", "operator": "column_swap", "change": "built.stop_lon -> built.stop_lat", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "5f70a2e4eb66", "operator": "column_swap", "change": "trip.trip_id -> trip.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "605216150dfd", "operator": "column_swap", "change": "frequency_band -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "60bc3b40f69a", "operator": "column_swap", "change": "route_id -> route_short_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "611e1ef4d689", "operator": "column_swap", "change": "route_id -> route_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "61e4a3a3f1f9", "operator": "text", "change": "'absent' -> 'absent_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "6300dd3ce162", "operator": "column_swap", "change": "stop.schedule_relationship -> stop.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6366bb73a122", "operator": "column_swap", "change": "stop_time.valid_from -> stop_time.arrival_time", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "63a0e1400c0a", "operator": "column_swap", "change": "call.is_judged -> call.is_boarding", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "63c97eecd113", "operator": "column_swap", "change": "call.departure_s -> call.trip_start_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "63f64af0657a", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "645a5a745372", "operator": "text", "change": "'ran' -> 'ran_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6465c112336c", "operator": "column_swap", "change": "call.stop_sequence -> call.trip_start_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "65326b593730", "operator": "column_swap", "change": "period -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6561ac44cd22", "operator": "column_swap", "change": "n_cancelled -> n_bunched", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "65687a62071f", "operator": "column_swap", "change": "route_id -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "65d86b2f8a8d", "operator": "text", "change": "'s1' -> 's1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "66389a10ea3b", "operator": "text", "change": "'observed' -> 'observed_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "676069ed0f81", "operator": "text", "change": "'Spring holidays' -> 'Spring holidays_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6862b02746ee", "operator": "text", "change": "'SCHEDULED' -> 'SCHEDULED_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "686673d367cb", "operator": "text", "change": "'<=10' -> '<=10_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6890841d88ac", "operator": "column_swap", "change": "trip_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "68e35b88f69a", "operator": "text", "change": "'712' -> '712_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "68efc15e8ce4", "operator": "column_swap", "change": "catchment.walk_population_800m -> catchment.walk_population_400m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "690bec682ef1", "operator": "text", "change": "'k1' -> 'k1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6926813ff5bd", "operator": "column_swap", "change": "call.stop_sequence -> call.trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "697e740781c6", "operator": "column_swap", "change": "call.departure_s -> call.trip_start_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "69827018b2f6", "operator": "text", "change": "'routed' -> 'routed_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "69cd62c1efbf", "operator": "column_swap", "change": "catchment.walk_population_800m -> catchment.walk_population_400m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "69fac4fbcf75", "operator": "column_swap", "change": "stop.stop_id -> stop.trip_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "6a8736977810", "operator": "text", "change": "'routed' -> 'routed_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6b33be9d942a", "operator": "column_swap", "change": "current.stop_lat -> current.stop_lon", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "6b401da32035", "operator": "text", "change": "'distance_to_nearest_centre_m' -> 'distance_to_nearest_centre_m_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "6bc255e1acc9", "operator": "column_swap", "change": "day.stop_time_valid_from -> day.day_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6cbd18682a06", "operator": "column_swap", "change": "call.is_first_stop -> call.is_last_stop", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6d0e23356742", "operator": "column_swap", "change": "trip.direction_id -> trip.route_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "6d646eb99756", "operator": "text", "change": "'observed' -> 'observed_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6d7bc2e99615", "operator": "text", "change": "'observed' -> 'observed_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6da78ca14ea0", "operator": "column_swap", "change": "route_id -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6de4e17d0f1a", "operator": "column_swap", "change": "stop_time.pickup_type -> stop_time.departure_time", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6e1aa65aaae4", "operator": "column_swap", "change": "stop_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6e212399998a", "operator": "column_swap", "change": "call.departure_s -> call.trip_start_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "6f3fa651ad00", "operator": "column_swap", "change": "trip.start_service_hour -> trip.last_judged_stop_sequence", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "6ffb4561a213", "operator": "column_swap", "change": "trip_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "7100fbccda9a", "operator": "text", "change": "'kn' -> 'kn_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "712da4d35759", "operator": "column_swap", "change": "stop.last_update_at_utc -> stop.final_predicted_departure_utc", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "716b54b1f6cb", "operator": "column_swap", "change": "call.route_id -> call.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "732aeb155bf1", "operator": "text", "change": "'incomplete' -> 'incomplete_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "73b4c1376e8e", "operator": "column_swap", "change": "straight_line_distance_m -> network_distance_m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "742249ecb232", "operator": "column_swap", "change": "n_on_time -> n_on_time_timepoint", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "748c02499c2f", "operator": "column_swap", "change": "active.service_id -> active.valid_from", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "7666e9d97f0b", "operator": "text", "change": "'s1' -> 's1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "767dbb83b521", "operator": "text", "change": "'am_peak' -> 'am_peak_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "76e21312027e", "operator": "text", "change": "'inter_peak' -> 'inter_peak_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "77bf9041cded", "operator": "text", "change": "'routed' -> 'routed_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "782cad74018e", "operator": "column_swap", "change": "n_judged -> n_judged_timepoint", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "7852b7440ee8", "operator": "column_swap", "change": "trips.n_cancelled -> trips.n_ran", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "78c28e8869f8", "operator": "column_swap", "change": "irsd_state_decile_min -> irsd_state_decile_max", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "78c495d49d45", "operator": "text", "change": "'k4' -> 'k4_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "79ae29459e93", "operator": "text", "change": "'r_bus' -> 'r_bus_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "79c7d7c22711", "operator": "column_swap", "change": "cal.start_date -> cal.saturday", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "79d384ce262b", "operator": "column_swap", "change": "call.trip_id -> call.route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "7a0127845b6d", "operator": "text", "change": "'distance_to_nearest_centre_m' -> 'distance_to_nearest_centre_m_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "7a507387ba12", "operator": "column_swap", "change": "route_short_name -> route_long_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "7a952f33a3ba", "operator": "column_swap", "change": "exclusion_type -> reason", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "7aba0cdf83e0", "operator": "column_swap", "change": "irsd_quintile_3_call_share -> irsd_quintile_1_call_share", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "7d9afa3026b2", "operator": "column_swap", "change": "direction_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "7e7ee980decc", "operator": "column_swap", "change": "cal.valid_from -> cal.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "7fb5f7b79b1b", "operator": "column_swap", "change": "n_calls_null_seifa -> n_calls", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "7fc67102aa57", "operator": "column_swap", "change": "exception_type -> service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "80347feadaa5", "operator": "column_swap", "change": "trip.final_status -> trip.trip_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "80460ffda98a", "operator": "column_swap", "change": "calls.is_last_stop -> calls.is_first_stop", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8110d6f75cda", "operator": "column_swap", "change": "areas.gccsa_name -> areas.sa2_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "81461395b065", "operator": "column_swap", "change": "active.valid_from -> active.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "822827aff2d1", "operator": "column_swap", "change": "built.stop_id -> built.sa2_code", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "823ffc0daf75", "operator": "text", "change": "'public_holiday' -> 'public_holiday_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "835a751a8378", "operator": "text", "change": "'kn' -> 'kn_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "83bca681e9b4", "operator": "column_swap", "change": "n_calls -> n_days", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "846388cbc43e", "operator": "column_swap", "change": "trip.trip_id -> trip.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "849f9eac9ca8", "operator": "text", "change": "'am_peak' -> 'am_peak_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "84b0e5f91eef", "operator": "column_swap", "change": "valid_from -> service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "84eebaed7e7f", "operator": "column_swap", "change": "cal.monday -> cal.sunday", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "85d65e967e86", "operator": "column_swap", "change": "day.stop_time_valid_from -> day.trip_valid_from", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "8618e4a0c24f", "operator": "column_swap", "change": "route_long_name -> route_short_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "870a6d980d7f", "operator": "column_swap", "change": "n_boarding_calls -> n_scheduled_calls", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "87669e90d56a", "operator": "column_swap", "change": "geography.irsd_score -> geography.stop_lon", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "88235d821833", "operator": "column_swap", "change": "day_type -> sa2_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8864d4fd2aea", "operator": "text", "change": "'distance_to_nearest_centre_m' -> 'distance_to_nearest_centre_m_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "889265ce480c", "operator": "column_swap", "change": "observed.n_bunched -> observed.observed_headway_n", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "88b473f3d22b", "operator": "column_swap", "change": "n_early -> n_observed", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "88c9c868b9aa", "operator": "column_swap", "change": "trip_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8949def1dfd0", "operator": "column_swap", "change": "first_stop.direction_id -> first_stop.route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8a67b238aacb", "operator": "column_swap", "change": "headway.basis -> headway.stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8b43602868a6", "operator": "text", "change": "'term_weekday' -> 'term_weekday_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8b91613c728a", "operator": "text", "change": "'am_peak' -> 'am_peak_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8e48b724d6a8", "operator": "column_swap", "change": "stop_time_valid_from -> trip_valid_from", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8e4e134ad283", "operator": "column_swap", "change": "day.day_type -> day.stop_time_valid_from", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8e909c7c1e74", "operator": "column_swap", "change": "cal.valid_from -> cal.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8f3bc82c6660", "operator": "column_swap", "change": "stop.trip_id -> stop.stop_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "8f4fd9baf0cb", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8f5120699cf0", "operator": "text", "change": "'sunday' -> 'sunday_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "905924ff057f", "operator": "column_swap", "change": "n_bunched -> n_cancelled", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "908e901eec66", "operator": "column_swap", "change": "straight_population_800m -> walk_population_800m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "90c05f3d34a3", "operator": "text", "change": "'absent' -> 'absent_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "90c13563a84d", "operator": "column_swap", "change": "trip.trip_id -> trip.route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "90c1eebf35b3", "operator": "column_swap", "change": "call.is_boarding -> call.is_timetabled", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "90ce8c7e37e8", "operator": "column_swap", "change": "delay_s -> departure_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "922105bd1a93", "operator": "column_swap", "change": "call.is_first_stop -> call.is_last_stop", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "92fb88f2a18f", "operator": "column_swap", "change": "exclusion_type -> reason", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "94940d0e1d90", "operator": "column_swap", "change": "call.departure_s -> call.trip_start_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "96cd3544796a", "operator": "column_swap", "change": "call.delay_s -> call.departure_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "9718a08d4822", "operator": "column_swap", "change": "route_id -> route_long_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "98b0580089a8", "operator": "column_swap", "change": "headway.route_id -> headway.stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "98dc12aeaf56", "operator": "column_swap", "change": "built.stop_id -> built.sa2_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "98e22008b397", "operator": "column_swap", "change": "day.trip_valid_from -> day.stop_time_valid_from", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "99599b52f197", "operator": "column_swap", "change": "trip_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "9a396b22522c", "operator": "text", "change": "'term_weekday' -> 'term_weekday_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "9a3a84a7c10a", "operator": "column_swap", "change": "observed_headway_sum_s -> observed_headway_sq_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "9b3c03627ab9", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "9b43b8f19d55", "operator": "text", "change": "'walk_population_800m' -> 'walk_population_800m_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "9c7cb838c843", "operator": "text", "change": "'incomplete' -> 'incomplete_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "9cc301bdcb6f", "operator": "column_swap", "change": "trip.trip_id -> trip.route_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "9ce05dd699a1", "operator": "column_swap", "change": "stop_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "9f6c0d3a7ce2", "operator": "column_swap", "change": "n_late -> n_absent", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "9f70b11c53a5", "operator": "column_swap", "change": "call.is_last_stop -> call.is_first_stop", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a00950c541cf", "operator": "column_swap", "change": "cal.tuesday -> cal.thursday", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "a0c4682dcc93", "operator": "text", "change": "'saturday' -> 'saturday_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "a0e2609b844b", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a0e45664da4a", "operator": "text", "change": "'observed' -> 'observed_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a170786d27d0", "operator": "column_swap", "change": "trip.trip_id -> trip.route_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "a3194cc4c5f6", "operator": "column_swap", "change": "day_type -> stop_time_valid_from", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a3988fd85c60", "operator": "column_swap", "change": "route_id -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a3a8d9b95516", "operator": "text", "change": "'inter_peak' -> 'inter_peak_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a3b4d30d7785", "operator": "text", "change": "'1' -> '1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a3de50cdfb0a", "operator": "column_swap", "change": "call.arrival_s -> call.departure_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "a3f44e4c19e8", "operator": "text", "change": "'k3' -> 'k3_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a467070af665", "operator": "column_swap", "change": "call.is_boarding -> call.is_timetabled", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a50c96599f53", "operator": "text", "change": "'ran' -> 'ran_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a534c0c1b032", "operator": "column_swap", "change": "scheduled_headway_n -> observed_headway_n", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a60ee9ab7afe", "operator": "column_swap", "change": "trip.final_status -> trip.trip_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "a65d861f18cf", "operator": "column_swap", "change": "sa2_name -> gccsa_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "a702f9ee1371", "operator": "column_swap", "change": "call.is_judged -> call.is_boarding", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "a7a6d50c603e", "operator": "column_swap", "change": "call.is_boarding -> call.is_timetabled", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a7bb632f196a", "operator": "text", "change": "'scheduled' -> 'scheduled_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a8e45e797809", "operator": "column_swap", "change": "mart.direction_id -> mart.stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a93406219955", "operator": "column_swap", "change": "day_type -> stop_time_valid_from", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ab0dfe209bf8", "operator": "column_swap", "change": "per_trip.n_judged -> per_trip.n_skipped", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "abae49533c6e", "operator": "column_swap", "change": "observed_headway_n -> scheduled_headway_n", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "abb6cebd4bc9", "operator": "text", "change": "'k3' -> 'k3_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "acdd67be98a8", "operator": "column_swap", "change": "mart.scheduled_headway_n -> mart.observed_headway_n", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "adfe67ec176d", "operator": "column_swap", "change": "ex.exception_type -> ex.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ae80d1304210", "operator": "column_swap", "change": "unjudged_tail_s -> first_stop_delay_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ae8c48174f5a", "operator": "column_swap", "change": "n_scheduled_calls -> scheduled_headway_n", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "aea3b371ba50", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "af4da98c48b6", "operator": "column_swap", "change": "trip_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "afa0de84bdb8", "operator": "text", "change": "'>30' -> '>30_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "b00d3ec94cfc", "operator": "column_swap", "change": "trip.trip_id -> trip.direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b05dca9c0bc4", "operator": "column_swap", "change": "call.direction_id -> call.stop_id", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "b0b03d02dc12", "operator": "column_swap", "change": "n_on_time -> n_on_time_timepoint", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "b1a81cab1755", "operator": "column_swap", "change": "stop_time.departure_time -> stop_time.arrival_time", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "b1f17cb3506b", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b2f34acc5707", "operator": "column_swap", "change": "stop_time.departure_time -> stop_time.arrival_time", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "b47b2e49b14c", "operator": "column_swap", "change": "gccsa_name -> sa2_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "b4d26f21aefc", "operator": "column_swap", "change": "route_type -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b52f866e0325", "operator": "column_swap", "change": "period -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b69c2be337b0", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b6d1b4591249", "operator": "column_swap", "change": "stop_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b6ef6b9bd52b", "operator": "column_swap", "change": "trip.final_status -> trip.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b6fa95a1283c", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b717172c82bf", "operator": "column_swap", "change": "mart.route_id -> mart.stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b739dcdbe4cc", "operator": "column_swap", "change": "stop_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b73d67048380", "operator": "column_swap", "change": "exclusion_type -> reason", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b7e0e1400c17", "operator": "column_swap", "change": "call.is_first_stop -> call.is_last_stop", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b86afaec2922", "operator": "column_swap", "change": "is_boarding -> is_timetabled", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b92155eaf949", "operator": "text", "change": "'k5' -> 'k5_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b9ca7034d563", "operator": "text", "change": "'walk_population_800m' -> 'walk_population_800m_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "bae5e8b3ce33", "operator": "column_swap", "change": "sa2_code -> sa2_name", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "bb96bf782692", "operator": "column_swap", "change": "n_absent -> n_late", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "bba6115b150c", "operator": "column_swap", "change": "ex.service_id -> ex.exception_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "bbd4cc2df0f0", "operator": "column_swap", "change": "stop_time.trip_id -> stop_time.timepoint", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "bc40bb5a85e1", "operator": "column_swap", "change": "network_distance_m -> straight_line_distance_m", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "bc9203ba988a", "operator": "column_swap", "change": "call.call_status -> call.final_status", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "bc9a987031ef", "operator": "column_swap", "change": "first_stop_delay_s -> first_judged_stop_sequence", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "bdd731ea454c", "operator": "column_swap", "change": "trip.valid_from -> trip.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "be8cf51c6c4f", "operator": "text", "change": "'skipped' -> 'skipped_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "bf4163b495af", "operator": "column_swap", "change": "n_ran -> n_days", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "bf4c07eab80c", "operator": "column_swap", "change": "stop.lost_tracking -> stop.is_reliable", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "bfa652e7ba84", "operator": "column_swap", "change": "stop_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c147ea607689", "operator": "text", "change": "'holiday_weekday' -> 'holiday_weekday_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "c22f0de512dc", "operator": "column_swap", "change": "mart.observed_headway_n -> mart.scheduled_headway_n", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "c374262916a5", "operator": "text", "change": "'observed' -> 'observed_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c3fc6246aab1", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c50cd8a620a3", "operator": "column_swap", "change": "call.is_judged -> call.is_boarding", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "c522404785de", "operator": "text", "change": "'s1' -> 's1_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "c5240a3d445f", "operator": "column_swap", "change": "trip.route_id -> trip.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c66b76022622", "operator": "column_swap", "change": "stop.final_predicted_departure_utc -> stop.final_predicted_arrival_utc", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c7395865213a", "operator": "column_swap", "change": "call.is_judged -> call.is_boarding", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "c7786d82a751", "operator": "text", "change": "'absent' -> 'absent_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c9215811c377", "operator": "text", "change": "'s2' -> 's2_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c97a50c556c2", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c9897d1856c4", "operator": "column_swap", "change": "trips.n_first_stop_on_time -> trips.n_unknown_trips", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c9df0918f51b", "operator": "column_swap", "change": "period -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ca450f2167a1", "operator": "text", "change": "'kn' -> 'kn_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ca7e88274ed5", "operator": "column_swap", "change": "period -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "caa81378274a", "operator": "column_swap", "change": "mart.n_scheduled_calls -> mart.scheduled_headway_n", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "cbe33d2355f1", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "cbea5666de77", "operator": "column_swap", "change": "trip_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "cc7b2c6fb79a", "operator": "text", "change": "'skipped' -> 'skipped_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "ccb36bd936da", "operator": "column_swap", "change": "period -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "cd3d56e758f4", "operator": "column_swap", "change": "mart.observed_headway_sum_s -> mart.observed_headway_sq_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "cd45894462fb", "operator": "column_swap", "change": "trips.n_first_stop_judged -> trips.n_first_stop_on_time", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "cdb806ec0a82", "operator": "text", "change": "'scheduled' -> 'scheduled_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "cf81e102d849", "operator": "text", "change": "'term_weekday' -> 'term_weekday_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "cfce78193cc0", "operator": "column_swap", "change": "stop.is_reliable -> stop.lost_tracking", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d05d7d5c6ebe", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d11b5213a1b8", "operator": "column_swap", "change": "straight_line_distance_m -> network_distance_m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d130903c6212", "operator": "column_swap", "change": "ex.valid_from -> ex.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d21578d922d9", "operator": "column_swap", "change": "direction_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d3713a085b90", "operator": "column_swap", "change": "trip.final_status -> trip.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d3b84af91355", "operator": "column_swap", "change": "built.stop_lat -> built.distance_to_nearest_centre_m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d410a4e21355", "operator": "column_swap", "change": "valid_from -> arrival_time", "verdict": "query error"}
+{"project": "sydney-bus-reliability", "mutant": "d4536d3d0416", "operator": "column_swap", "change": "call.route_id -> call.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d5fed6225282", "operator": "column_swap", "change": "irsd_quintile_1_call_share -> irsd_quintile_2_call_share", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d63166f61024", "operator": "column_swap", "change": "call.call_status -> call.final_status", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "d69a31c58a70", "operator": "column_swap", "change": "moved_m -> stop_lat", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d6d483a52868", "operator": "column_swap", "change": "reason -> exclusion_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d724c4b278be", "operator": "column_swap", "change": "call.stop_sequence -> call.trip_start_s", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "d727e019b6af", "operator": "column_swap", "change": "trip_valid_from -> stop_time_valid_from", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d949c11a4563", "operator": "column_swap", "change": "n_incomplete -> n_cancelled", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "d9655b039fc9", "operator": "column_swap", "change": "calls.pickup_type -> calls.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "da53a0f884ac", "operator": "column_swap", "change": "n_no_prediction -> n_on_time", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "db6033322722", "operator": "text", "change": "'s2' -> 's2_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "dbb02befcf08", "operator": "column_swap", "change": "stop_sequence -> trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "dc9b3f197377", "operator": "column_swap", "change": "trips.n_trips -> trips.n_unknown_trips", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "dde0689536ba", "operator": "column_swap", "change": "trip.first_stop_delay_s -> trip.first_judged_stop_sequence", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "de943f4e90a7", "operator": "column_swap", "change": "ever_canceled -> had_vehicle", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "dfbc50906a19", "operator": "column_swap", "change": "stop_id -> sa2_code", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e0515f1d1b8f", "operator": "text", "change": "'observed' -> 'observed_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e1827c44838c", "operator": "column_swap", "change": "n_early -> n_observed", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e22ebbdbf902", "operator": "column_swap", "change": "call.route_id -> call.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e245383e5e7b", "operator": "column_swap", "change": "call.is_boarding -> call.is_judged", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e33ead7595d5", "operator": "text", "change": "'CANCELED' -> 'CANCELED_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "e40bcefbdef4", "operator": "column_swap", "change": "n_judged -> n_judged_timepoint", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e4fa50a847c6", "operator": "column_swap", "change": "call.stop_id -> call.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e5404f65a20b", "operator": "column_swap", "change": "cal.sunday -> cal.saturday", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "e58bed4f28fc", "operator": "column_swap", "change": "mart.observed_headway_sq_s -> mart.observed_headway_sum_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e5a0dd824d49", "operator": "column_swap", "change": "n_on_time -> n_on_time_timepoint", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "e661afd1d9e9", "operator": "column_swap", "change": "built.stop_lat -> built.stop_lon", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "e69d3e1c2363", "operator": "column_swap", "change": "route_id -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e6daa704428d", "operator": "text", "change": "'no_prediction' -> 'no_prediction_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e722b3c14383", "operator": "column_swap", "change": "trip.first_stop_delay_s -> trip.first_judged_stop_sequence", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e79a8dd4ab59", "operator": "column_swap", "change": "sd1_on_time_share -> on_time_share", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e81599d7c36a", "operator": "column_swap", "change": "scheduled_headway_sum_s -> scheduled_headway_sq_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e89a5b0e27ca", "operator": "column_swap", "change": "stop_time.trip_id -> stop_time.stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e8c99b0a0062", "operator": "column_swap", "change": "reported -> is_timetabled", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e8fc85849a20", "operator": "text", "change": "'irsd_score' -> 'irsd_score_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "e93d4372201c", "operator": "column_swap", "change": "catchment.walk_population_400m -> catchment.walk_population_800m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e957c262e95f", "operator": "column_swap", "change": "stop_id -> route_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "e9ff93473fe9", "operator": "text", "change": "'unknown' -> 'unknown_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ea42ac2b5433", "operator": "column_swap", "change": "routing_status -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ea8d59687e53", "operator": "text", "change": "'am_peak' -> 'am_peak_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "eaee0f1e40a2", "operator": "column_swap", "change": "trip_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "eb4a6bb858c5", "operator": "column_swap", "change": "built.stop_lon -> built.distance_to_nearest_centre_m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "eb92aa3c576e", "operator": "column_swap", "change": "cal.valid_from -> cal.friday", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ec2ae03233ea", "operator": "column_swap", "change": "is_judged -> is_boarding", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "ec775466a429", "operator": "text", "change": "'s1' -> 's1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ec936eeadbae", "operator": "column_swap", "change": "call.is_judged -> call.is_boarding", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "ecaa98ea22aa", "operator": "column_swap", "change": "call.stop_sequence -> call.trip_start_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ecd51f44f6c3", "operator": "column_swap", "change": "n_trips -> n_unknown_trips", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ee5a2d4f7728", "operator": "column_swap", "change": "n_days -> n_calls", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ee657c5ffd48", "operator": "column_swap", "change": "period -> direction_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ef2ddd2ee193", "operator": "column_swap", "change": "route_short_name -> route_long_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "efbcea011fa3", "operator": "column_swap", "change": "call.is_boarding -> call.is_timetabled", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "f002687907e7", "operator": "column_swap", "change": "stop_time.stop_id -> stop_time.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f0679a1f62e7", "operator": "text", "change": "'skipped' -> 'skipped_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "f082ae25a09f", "operator": "text", "change": "'s2' -> 's2_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f0b154e4693d", "operator": "text", "change": "'1' -> '1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f110fc5799d3", "operator": "column_swap", "change": "cal.wednesday -> cal.tuesday", "verdict": "timeout"}
+{"project": "sydney-bus-reliability", "mutant": "f209da7f0061", "operator": "text", "change": "'no_prediction' -> 'no_prediction_duckmut'", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "f22b81ebf52a", "operator": "column_swap", "change": "day.trip_valid_from -> day.day_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f349bee0318f", "operator": "column_swap", "change": "call.direction_id -> call.stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f34db5b4b484", "operator": "column_swap", "change": "mart.n_absent -> mart.n_late", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "f4b402f35603", "operator": "column_swap", "change": "status -> final_status", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f56fb7b392e4", "operator": "text", "change": "'k3' -> 'k3_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f5894453cfc8", "operator": "column_swap", "change": "basis -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f5f3edae1099", "operator": "column_swap", "change": "trip.service_id -> trip.trip_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f635d1ad1000", "operator": "column_swap", "change": "scheduled_headway_sq_s -> scheduled_headway_sum_s", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f724f18caf01", "operator": "column_swap", "change": "areas.sa2_name -> areas.gccsa_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "f76a5d0821bc", "operator": "column_swap", "change": "catchment.straight_population_800m -> catchment.walk_population_800m", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "f7b6d38f31c6", "operator": "column_swap", "change": "sa2_code -> sa2_name", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "f7c59406fa9c", "operator": "column_swap", "change": "sd7_rate -> sd1_on_time_share", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "fba9933e975f", "operator": "column_swap", "change": "cal.end_date -> cal.wednesday", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "fc0381c3ea0e", "operator": "column_swap", "change": "route_id -> route_type", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "fc093ea1f89b", "operator": "column_swap", "change": "trip.route_id -> trip.service_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "fdcc1c77a908", "operator": "column_swap", "change": "direction_id -> stop_id", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "fdf2a3c77e6f", "operator": "text", "change": "'k1' -> 'k1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "fe098723593b", "operator": "text", "change": "'s1' -> 's1_duckmut'", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "0ce341af0a42", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "170f2c56e1d9", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "1c5cc445abc0", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "2178ab5e59f8", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "2e1cef57cc39", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "3141eb4abd49", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "33b16e0e1d8e", "operator": "order_reverse", "change": "ORDER BY key 1: DESC -> ASC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "4fa71e397637", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "56e1b94a0864", "operator": "order_reverse", "change": "ORDER BY key 1: DESC -> ASC", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "574165415a78", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "5b7f9d3a6444", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5da715db35fc", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "5f9dffeabbda", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "606118b4ec33", "operator": "order_reverse", "change": "ORDER BY key 1: DESC -> ASC", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "6f1d902a3ec2", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "7024c38d4395", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "7498f8c8be7c", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "8b95e4868c95", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "977b6c16c5e8", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a85f01eb3330", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "a92e76368c82", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b0475797f039", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "b6cbf9611134", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "b7cc96c95e48", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "ba93bf011178", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "c28ed3aabb99", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "cbf9a740bbf0", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "sydney-bus-reliability", "mutant": "d28535d36523", "operator": "order_reverse", "change": "ORDER BY key 1: DESC -> ASC", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "e6042c069d3f", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "f067de49f1c7", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "sydney-bus-reliability", "mutant": "fb1d7a33dc3e", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "00bf7854a39b", "operator": "column_swap", "change": "h.ts -> h.ability_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "01be4db027b3", "operator": "column_swap", "change": "d.hits -> d.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "02be9506caee", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "02d8844dc65f", "operator": "text", "change": "'own' -> 'own_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "03cb712811b7", "operator": "column_swap", "change": "t.target_id -> t.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "04197df7698a", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "04fdf16d7fcb", "operator": "column_swap", "change": "t.absorbed -> t.mitigated", "verdict": "killed"}
+{"project": "wowperf", "mutant": "055169137fc2", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "05a713ffe2dc", "operator": "column_swap", "change": "f.report_code -> f.side", "verdict": "killed"}
+{"project": "wowperf", "mutant": "06cade5728a4", "operator": "column_swap", "change": "side -> phase_name", "verdict": "killed"}
+{"project": "wowperf", "mutant": "09b2993ea3d8", "operator": "column_swap", "change": "f.fight_id -> f.difficulty", "verdict": "killed"}
+{"project": "wowperf", "mutant": "0ab0511cefa0", "operator": "column_swap", "change": "p.role -> p.report_code", "verdict": "killed"}
+{"project": "wowperf", "mutant": "0ab618940a82", "operator": "column_swap", "change": "d.ts -> d.at_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "0b076b98d963", "operator": "column_swap", "change": "kind -> side", "verdict": "killed"}
+{"project": "wowperf", "mutant": "0b815595264f", "operator": "column_swap", "change": "w.fight_id -> w.phase_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "108dc5fa0d46", "operator": "column_swap", "change": "target_id -> fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "10de5dc8115e", "operator": "column_swap", "change": "k.guild_id -> k.duration_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "111ec6b1e417", "operator": "column_swap", "change": "x.fight_id -> x.actor_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "11dbcff0350b", "operator": "column_swap", "change": "t.target_id -> t.source_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "122d2b9a0be1", "operator": "column_swap", "change": "w.fight_id -> w.phase_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "123b134bd078", "operator": "text", "change": "'held' -> 'held_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "125a03a07816", "operator": "column_swap", "change": "d.fight_id -> d.hits", "verdict": "killed"}
+{"project": "wowperf", "mutant": "127c95dfbd61", "operator": "column_swap", "change": "side -> wipe_call_suicide", "verdict": "killed"}
+{"project": "wowperf", "mutant": "13331f0f2f3a", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "135f5124df36", "operator": "column_swap", "change": "p.ts -> p.damage", "verdict": "killed"}
+{"project": "wowperf", "mutant": "139733c43b48", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "15321c618308", "operator": "column_swap", "change": "p.fight_id -> p.actor_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "163b3b2804ed", "operator": "column_swap", "change": "r.reach_ms -> r.since_phase_ms", "verdict": "survived"}
+{"project": "wowperf", "mutant": "16a68f622e16", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "17994544dfd7", "operator": "text", "change": "'cast' -> 'cast_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "19144d405068", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "191adda97ba9", "operator": "column_swap", "change": "x.report_code -> x.grp", "verdict": "killed"}
+{"project": "wowperf", "mutant": "1930ddac7c8f", "operator": "column_swap", "change": "d.window_damage -> d.took_ms", "verdict": "survived"}
+{"project": "wowperf", "mutant": "1b580614b731", "operator": "column_swap", "change": "f.fight_id -> f.difficulty", "verdict": "killed"}
+{"project": "wowperf", "mutant": "1b98dbfa894b", "operator": "column_swap", "change": "c.fight_id -> c.target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "1beb0f9b9024", "operator": "text", "change": "'consumable' -> 'consumable_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "1c1a1bf9b5db", "operator": "column_swap", "change": "c.report_code -> c.event_type", "verdict": "killed"}
+{"project": "wowperf", "mutant": "1ce071dc475b", "operator": "column_swap", "change": "l.fight_id -> l.actor_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "1d1ac6b925d4", "operator": "column_swap", "change": "f.report_code -> f.partition_source", "verdict": "survived"}
+{"project": "wowperf", "mutant": "1f6690375099", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "21a0901a5c1c", "operator": "column_swap", "change": "w.end_ms -> w.start_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "22a7bfce083b", "operator": "column_swap", "change": "side -> wipe_call_suicide", "verdict": "killed"}
+{"project": "wowperf", "mutant": "22c01b4c65ed", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "230b177ea229", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "24aef3fefbcf", "operator": "column_swap", "change": "t.seq -> t.source_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "24d8cdc30fa8", "operator": "column_swap", "change": "f.start_ms -> f.report_start_ms", "verdict": "survived"}
+{"project": "wowperf", "mutant": "2579a17c5411", "operator": "column_swap", "change": "k.encounter_id -> k.difficulty", "verdict": "killed"}
+{"project": "wowperf", "mutant": "25be61165739", "operator": "column_swap", "change": "d.in_phase_ms -> d.at_ms", "verdict": "survived"}
+{"project": "wowperf", "mutant": "25d98a763c02", "operator": "column_swap", "change": "f.report_code -> f.wipe_call_suicide", "verdict": "killed"}
+{"project": "wowperf", "mutant": "267220b30765", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2991f9c8a5ab", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "29a0e0e0b8ed", "operator": "column_swap", "change": "r.report_code -> r.phase_name", "verdict": "killed"}
+{"project": "wowperf", "mutant": "29d092e5dfee", "operator": "column_swap", "change": "w.phase_id -> w.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2a2d8e6477f6", "operator": "column_swap", "change": "fight_id -> phase_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "2a3089667905", "operator": "column_swap", "change": "pl.actor_id -> pl.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2b213cb9c8e5", "operator": "column_swap", "change": "f.fight_id -> f.difficulty", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2be478fe29ec", "operator": "column_swap", "change": "d.actor_id -> d.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2c11f6ad609e", "operator": "column_swap", "change": "d.before_loss -> d.is_loss", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2c80788e2cc8", "operator": "column_swap", "change": "d.fight_id -> d.hits", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2cb665b24455", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2cf6709508b1", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2d167b84e859", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2d1cab7e990d", "operator": "column_swap", "change": "l.is_loss -> l.before_loss", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2dad41cade94", "operator": "column_swap", "change": "t.fight_id -> t.owner_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2e8be82d1777", "operator": "column_swap", "change": "p.report_code -> p.side", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2f755d4cfa58", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2feababccf32", "operator": "column_swap", "change": "report_code -> side", "verdict": "killed"}
+{"project": "wowperf", "mutant": "306d69bc9160", "operator": "column_swap", "change": "difficulty -> fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "31b30975d799", "operator": "column_swap", "change": "h.fight_id -> h.actor_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "31ebef2ba146", "operator": "column_swap", "change": "p.fight_id -> p.actor_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "322f2923623f", "operator": "column_swap", "change": "d.fight_id -> d.target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "32a491c6b826", "operator": "column_swap", "change": "o.fight_id -> o.encounter_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "32fe70735aa2", "operator": "column_swap", "change": "c.ability_id -> c.max_hit_points", "verdict": "killed"}
+{"project": "wowperf", "mutant": "330d358a28a4", "operator": "text", "change": "'unjudged' -> 'unjudged_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "339b4c7a743f", "operator": "text", "change": "'end' -> 'end_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "3413f2ffb4b3", "operator": "column_swap", "change": "w.fight_id -> w.phase_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "34c617fa601f", "operator": "column_swap", "change": "w.difficulty -> w.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "34c9d4784b8a", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "355ee464ac15", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "36995a5fd058", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "37d1ce0ee546", "operator": "column_swap", "change": "d.actor_id -> d.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3803c2dab433", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "384615112ba2", "operator": "column_swap", "change": "g.fight_id -> g.target_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "385d69d087a4", "operator": "column_swap", "change": "h.start_ms -> h.damage", "verdict": "survived"}
+{"project": "wowperf", "mutant": "3985e9e1d0f8", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "3a21e34d92a7", "operator": "column_swap", "change": "r.reach_ms -> r.since_phase_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3a453da2121e", "operator": "column_swap", "change": "f.report_code -> f.wipe_call_suicide", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3a8cc42951ed", "operator": "column_swap", "change": "w.seq -> w.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3a8d8fc2bab7", "operator": "text", "change": "'Boss' -> 'Boss_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "3afe7b2c9efa", "operator": "column_swap", "change": "t.x -> t.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3b639d5f6371", "operator": "text", "change": "'ready' -> 'ready_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3bb8e6303eb6", "operator": "text", "change": "'Boss' -> 'Boss_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "3d3de52851e0", "operator": "column_swap", "change": "p.role -> p.report_code", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3de8fa0173fa", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3eee5b5cc4cb", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3fc5254343ae", "operator": "column_swap", "change": "kill_start_ms -> board_start_ms", "verdict": "survived"}
+{"project": "wowperf", "mutant": "400519da3672", "operator": "column_swap", "change": "server -> side", "verdict": "killed"}
+{"project": "wowperf", "mutant": "40600b5b449c", "operator": "column_swap", "change": "t.report_code -> t.buffs", "verdict": "killed"}
+{"project": "wowperf", "mutant": "40dfeb63e539", "operator": "column_swap", "change": "p.actor_id -> p.fight_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "43730ba9da32", "operator": "column_swap", "change": "a.report_code -> a.actor_type", "verdict": "survived"}
+{"project": "wowperf", "mutant": "445c0ad0b2b2", "operator": "column_swap", "change": "p.report_code -> p.server", "verdict": "killed"}
+{"project": "wowperf", "mutant": "450adc6858a8", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "45e2a59cd0bd", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "46f931e37120", "operator": "text", "change": "'unseen' -> 'unseen_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "48b43d99ca0c", "operator": "column_swap", "change": "x.report_code -> x.grp", "verdict": "killed"}
+{"project": "wowperf", "mutant": "48b5af872838", "operator": "column_swap", "change": "p.report_code -> p.spec", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4994f649d12e", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "4a564bb4e369", "operator": "column_swap", "change": "d.ts -> d.took_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4b32d6d8c1af", "operator": "column_swap", "change": "f.fight_id -> f.difficulty", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4c51e0164b58", "operator": "column_swap", "change": "l.actor_id -> l.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4cc126399ce2", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4d13f135a66d", "operator": "column_swap", "change": "d.killing_ability_id -> d.killing_hit", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4d9112518713", "operator": "column_swap", "change": "f.start_ms -> f.report_start_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4dc0fa7e54a5", "operator": "column_swap", "change": "g.target_id -> g.fight_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "4e6b325db025", "operator": "column_swap", "change": "fight_id -> phase_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4e792de659d3", "operator": "column_swap", "change": "difficulty -> fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "50f9afa13b44", "operator": "column_swap", "change": "r.report_code -> r.phase_name", "verdict": "killed"}
+{"project": "wowperf", "mutant": "51531d7ff9ce", "operator": "column_swap", "change": "side -> wipe_call_suicide", "verdict": "killed"}
+{"project": "wowperf", "mutant": "517502e1d697", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "51ec388d76bc", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "523b8b113268", "operator": "column_swap", "change": "report_code -> side", "verdict": "survived"}
+{"project": "wowperf", "mutant": "524ad5b54046", "operator": "column_swap", "change": "p.fight_id -> p.item_level", "verdict": "killed"}
+{"project": "wowperf", "mutant": "53386ce2828b", "operator": "column_swap", "change": "server -> side", "verdict": "killed"}
+{"project": "wowperf", "mutant": "53da82b038ab", "operator": "column_swap", "change": "v.fight_id -> v.seq", "verdict": "killed"}
+{"project": "wowperf", "mutant": "53db8069a7aa", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "54391006ca88", "operator": "column_swap", "change": "d.report_code -> d.server", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5463f1cc4734", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "54cbd8eac43f", "operator": "text", "change": "'Boss' -> 'Boss_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5513a14bce71", "operator": "column_swap", "change": "fight_id -> encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "554d09cd4e09", "operator": "column_swap", "change": "h.ts -> h.damage", "verdict": "survived"}
+{"project": "wowperf", "mutant": "57e64bb9ba84", "operator": "column_swap", "change": "f.start_ms -> f.report_start_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "58a496fc51de", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5900c7b36872", "operator": "column_swap", "change": "fight_id -> target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5a66e05fa99d", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5acf62bc98b3", "operator": "column_swap", "change": "d.fight_id -> d.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5d36e351179f", "operator": "text", "change": "'tank' -> 'tank_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5e5434117454", "operator": "text", "change": "'cast' -> 'cast_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5e8f340985ec", "operator": "column_swap", "change": "report_code -> side", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5f0d2ed90bfc", "operator": "column_swap", "change": "t.fight_id -> t.source_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "607bf8e8b949", "operator": "text", "change": "'scripted' -> 'scripted_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "60bfd82f2c9a", "operator": "column_swap", "change": "t.tick -> t.is_aoe", "verdict": "killed"}
+{"project": "wowperf", "mutant": "642169a17b69", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "645339cfcd2b", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "648c3c78d63e", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "65fb5424fbcf", "operator": "column_swap", "change": "f.start_ms -> f.reach_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "66681599369a", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "68382c7f646e", "operator": "column_swap", "change": "b.fight_id -> b.target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "69c033dc8d2e", "operator": "text", "change": "'cooldown' -> 'cooldown_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "6b1db53e4880", "operator": "column_swap", "change": "v.start_ms -> v.lived_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "6bb58df6e4e0", "operator": "column_swap", "change": "side -> report_code", "verdict": "killed"}
+{"project": "wowperf", "mutant": "6e3a6d53ca57", "operator": "column_swap", "change": "t.name -> t.state", "verdict": "killed"}
+{"project": "wowperf", "mutant": "6e6947782731", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "6ee87c9b7c71", "operator": "column_swap", "change": "f.report_code -> f.wipe_call_suicide", "verdict": "survived"}
+{"project": "wowperf", "mutant": "7025c77941cf", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "70bc9b534afc", "operator": "column_swap", "change": "f.start_ms -> f.report_start_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "720a60bff328", "operator": "column_swap", "change": "f.start_ms -> f.report_start_ms", "verdict": "survived"}
+{"project": "wowperf", "mutant": "72ca3554993a", "operator": "column_swap", "change": "fight_id -> target_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "73b784d15944", "operator": "text", "change": "'Boss' -> 'Boss_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7474c341fec6", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "751fb54bf6f7", "operator": "text", "change": "'cast' -> 'cast_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "752364239563", "operator": "column_swap", "change": "r.report_code -> r.outcome", "verdict": "killed"}
+{"project": "wowperf", "mutant": "756aa4648e52", "operator": "column_swap", "change": "p.fight_id -> p.item_level", "verdict": "killed"}
+{"project": "wowperf", "mutant": "75b51132baee", "operator": "column_swap", "change": "t.fight_id -> t.source_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7636565002be", "operator": "text", "change": "'faded' -> 'faded_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "76445dc5d8a7", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7723584f9adf", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "773ed2dbfbf4", "operator": "column_swap", "change": "p.fight_id -> p.actor_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7769ea407ca3", "operator": "column_swap", "change": "report_code -> partition_source", "verdict": "killed"}
+{"project": "wowperf", "mutant": "77bb65d037ce", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "789baa45d6bc", "operator": "column_swap", "change": "took_ms -> at_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7a6c3a711b3c", "operator": "column_swap", "change": "c.fight_id -> c.target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7a9b4822a190", "operator": "column_swap", "change": "f.difficulty -> f.encounter_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "7b9a432d8694", "operator": "column_swap", "change": "b.end_ms -> b.start_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7d133f01716f", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7f3c4ef7b708", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "802da2161393", "operator": "column_swap", "change": "d.is_loss -> d.before_loss", "verdict": "killed"}
+{"project": "wowperf", "mutant": "80c3b4c0da72", "operator": "text", "change": "'one_shot' -> 'one_shot_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "819c05aa5016", "operator": "column_swap", "change": "faded -> unjudged", "verdict": "survived"}
+{"project": "wowperf", "mutant": "82f04256506f", "operator": "column_swap", "change": "encounter_id -> fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "83b6f716369a", "operator": "column_swap", "change": "side -> report_code", "verdict": "killed"}
+{"project": "wowperf", "mutant": "84e2f730cad0", "operator": "column_swap", "change": "d.fight_id -> d.hits", "verdict": "killed"}
+{"project": "wowperf", "mutant": "858d274b7a5e", "operator": "column_swap", "change": "w.seq -> w.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "85950a6fb741", "operator": "column_swap", "change": "d.death_order -> d.actor_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "861a59781fc0", "operator": "column_swap", "change": "k.fight_id -> k.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "866effbd8b6e", "operator": "column_swap", "change": "c.fight_id -> c.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "87800822b7e6", "operator": "column_swap", "change": "a.report_code -> a.actor_type", "verdict": "killed"}
+{"project": "wowperf", "mutant": "88fe20a5eaad", "operator": "column_swap", "change": "d.report_code -> d.kind", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8941c3a88216", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "89cb69e98244", "operator": "column_swap", "change": "f.report_code -> f.partition_source", "verdict": "killed"}
+{"project": "wowperf", "mutant": "89f205a695a8", "operator": "column_swap", "change": "p.server -> p.spec", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8aca1f08d772", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8adcdc948ffb", "operator": "column_swap", "change": "p.fight_id -> p.target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8cf23617df7a", "operator": "column_swap", "change": "a.fight_id -> a.actor_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "8d3a27486b8e", "operator": "column_swap", "change": "t.ability_id -> t.max_hit_points", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8d89e893a145", "operator": "column_swap", "change": "t.fight_id -> t.target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8d9e7ef093ac", "operator": "column_swap", "change": "cooldown -> held", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8ed6b0f159cd", "operator": "column_swap", "change": "name -> icon", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8f0a6d8b0399", "operator": "column_swap", "change": "p.fight_id -> p.item_level", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8f5a7851a234", "operator": "column_swap", "change": "c.source_id -> c.target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8f7c7a8675b6", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "918b5ff6535c", "operator": "column_swap", "change": "ability_name -> class_name", "verdict": "killed"}
+{"project": "wowperf", "mutant": "9193b4e42dfd", "operator": "column_swap", "change": "g.giver_id -> g.target_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "92263837cd0b", "operator": "column_swap", "change": "b.icon -> b.report_code", "verdict": "survived"}
+{"project": "wowperf", "mutant": "9407ff044df8", "operator": "column_swap", "change": "t.grp -> t.report_code", "verdict": "killed"}
+{"project": "wowperf", "mutant": "943fb0d6f109", "operator": "column_swap", "change": "r.report_code -> r.outcome", "verdict": "survived"}
+{"project": "wowperf", "mutant": "94a988a62fae", "operator": "column_swap", "change": "kind -> side", "verdict": "killed"}
+{"project": "wowperf", "mutant": "94b0d99becec", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "950eda0ef4e4", "operator": "text", "change": "'hit' -> 'hit_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "9592043ae137", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "95f107c41140", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "97d13cac0397", "operator": "column_swap", "change": "d.fight_id -> d.actor_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "98092ba932d6", "operator": "column_swap", "change": "w.report_code -> w.name", "verdict": "killed"}
+{"project": "wowperf", "mutant": "9882b6bb5e30", "operator": "column_swap", "change": "t.tick -> t.is_aoe", "verdict": "survived"}
+{"project": "wowperf", "mutant": "98b0a88b5f0c", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "98da178d85c2", "operator": "column_swap", "change": "phase_id -> fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "99bd62f1b2c6", "operator": "column_swap", "change": "d.fight_id -> d.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "9ce6e91ffedf", "operator": "column_swap", "change": "a.name -> a.actor_type", "verdict": "killed"}
+{"project": "wowperf", "mutant": "9e1a9797e20b", "operator": "text", "change": "'external' -> 'external_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "9e237b2c6e06", "operator": "column_swap", "change": "side -> wipe_call_suicide", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a022ee43f5d6", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a0da3edb87b3", "operator": "column_swap", "change": "grp -> report_code", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a101e1a9fc22", "operator": "column_swap", "change": "difficulty -> fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a23f6116384b", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a260f6bb83c9", "operator": "column_swap", "change": "c.ability_id -> c.ts", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a2cebc02c14e", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a33d4f64bd64", "operator": "column_swap", "change": "t.amount -> t.unmitigated_amount", "verdict": "survived"}
+{"project": "wowperf", "mutant": "a495e5f7a095", "operator": "column_swap", "change": "p.fight_id -> p.target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a540462f1070", "operator": "column_swap", "change": "y -> fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a5c0a4ce7a37", "operator": "column_swap", "change": "side -> phase_name", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a62822efeead", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a6eaf0a69256", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a7fac5113f75", "operator": "column_swap", "change": "d.ts -> d.amount", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a83dc088d2da", "operator": "column_swap", "change": "p.name -> p.server", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a84d739dba4b", "operator": "text", "change": "'burst' -> 'burst_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a88f02bb0157", "operator": "text", "change": "'own' -> 'own_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a8d29ae8a48f", "operator": "column_swap", "change": "f.start_ms -> f.report_start_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a90db8706f9b", "operator": "column_swap", "change": "p.report_code -> p.spec", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a91ab5bd30bc", "operator": "column_swap", "change": "ts -> hit_points", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a977d6b6d27b", "operator": "column_swap", "change": "f.start_ms -> f.report_start_ms", "verdict": "survived"}
+{"project": "wowperf", "mutant": "aa201399a48c", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "aad28f680658", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ab11d0337032", "operator": "column_swap", "change": "w.name -> w.report_code", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ac04d45b243b", "operator": "text", "change": "'opening' -> 'opening_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "ad5b447ad779", "operator": "column_swap", "change": "t.ts -> t.hit_points", "verdict": "survived"}
+{"project": "wowperf", "mutant": "adb5fcc6480c", "operator": "text", "change": "'Boss' -> 'Boss_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "adebf796694c", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "adf7fc6a4969", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "adfd08ae0ee3", "operator": "column_swap", "change": "f.report_code -> f.partition_source", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ae974bf52472", "operator": "column_swap", "change": "d.target_id -> d.killer_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "aee72855fb77", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b12d294aaaaf", "operator": "column_swap", "change": "w.fight_id -> w.phase_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b13955ac5e4d", "operator": "column_swap", "change": "t.report_code -> t.buffs", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b214eb3bb095", "operator": "column_swap", "change": "t.source_id -> t.target_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "b21720af72a9", "operator": "column_swap", "change": "h.game_id -> h.damage", "verdict": "survived"}
+{"project": "wowperf", "mutant": "b3aabfefd3d6", "operator": "column_swap", "change": "phase_id -> fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b56f15e73a15", "operator": "column_swap", "change": "d.encounter_id -> d.actor_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b82df18cd4f6", "operator": "column_swap", "change": "d.death_order -> d.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b852254cc2b4", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b88a2d2a4fd0", "operator": "column_swap", "change": "name -> icon", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b94c950e56a4", "operator": "column_swap", "change": "p.actor_id -> p.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ba4948a64d2f", "operator": "column_swap", "change": "f.side -> f.wipe_call_suicide", "verdict": "killed"}
+{"project": "wowperf", "mutant": "bf0e7ee48df2", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "bfa2ccfa9aa4", "operator": "column_swap", "change": "phase_id -> last_phase", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c14a90fe3284", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c2d5c95a2422", "operator": "column_swap", "change": "g.giver_id -> g.fight_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "c2d796152f5d", "operator": "column_swap", "change": "at_ms -> took_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c300bf74bc28", "operator": "column_swap", "change": "p.actor_id -> p.item_level", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c5ec973a175c", "operator": "text", "change": "'Boss' -> 'Boss_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c61abf341443", "operator": "column_swap", "change": "x.actor_id -> x.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c6a5d1babd0c", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "c6c62f2e195a", "operator": "column_swap", "change": "role -> report_code", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c6fdf5faa4f3", "operator": "column_swap", "change": "difficulty -> fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c707c07e9197", "operator": "text", "change": "'attrition' -> 'attrition_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c905632fcc61", "operator": "column_swap", "change": "p.fight_id -> p.x", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c92d3e2a790d", "operator": "column_swap", "change": "p.report_code -> p.spec", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c930c8576f0a", "operator": "column_swap", "change": "report_code -> partition_source", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ca6d983a1e43", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ca70762f4907", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "cab61f8035e0", "operator": "text", "change": "'cast' -> 'cast_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "cabb76d39a06", "operator": "column_swap", "change": "t.x -> t.fight_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "cbc90b633093", "operator": "column_swap", "change": "a.report_code -> a.actor_type", "verdict": "killed"}
+{"project": "wowperf", "mutant": "cc7de241296b", "operator": "column_swap", "change": "p.report_code -> p.server", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ce0f7b03f970", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "cff971310372", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d035f6c0e805", "operator": "column_swap", "change": "p.fight_id -> p.target_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d05932b8ea7b", "operator": "column_swap", "change": "d.absorbed -> d.mitigated", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d07a49f28c93", "operator": "text", "change": "'Boss' -> 'Boss_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d249754eaccc", "operator": "column_swap", "change": "t.report_code -> t.buffs", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d2de198574a4", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d2f90cf374bd", "operator": "column_swap", "change": "ready -> pressed", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d39c6720a3f4", "operator": "column_swap", "change": "d.before_loss -> d.is_loss", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d3bc066bb3a9", "operator": "column_swap", "change": "x.actor_id -> x.owner_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d3bfe2c49555", "operator": "column_swap", "change": "p.role -> p.report_code", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d4100f2f04fe", "operator": "column_swap", "change": "p.fight_id -> p.actor_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d55dfd13f689", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "d5f46d69a410", "operator": "column_swap", "change": "report_code -> partition_source", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d78f9d940428", "operator": "column_swap", "change": "p.report_code -> p.spec", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d79252772417", "operator": "column_swap", "change": "r.fight_id -> r.phase_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d81cf0bf65ef", "operator": "column_swap", "change": "f.difficulty -> f.encounter_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "d8a1e262214d", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d950add01fcb", "operator": "column_swap", "change": "w.phase_id -> w.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d9e167dfb174", "operator": "column_swap", "change": "h.ts -> h.ability_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "dc0a40e34428", "operator": "column_swap", "change": "l.took_ms -> l.at_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "dcb197096348", "operator": "column_swap", "change": "r.fight_id -> r.phase_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "dce0f7a47bf4", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "de2dcc407a57", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e175ceea45d0", "operator": "column_swap", "change": "f.encounter_id -> f.difficulty", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e19edd267dbf", "operator": "text", "change": "'fall' -> 'fall_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e1e32e93fda3", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e3d2fdecf3f7", "operator": "text", "change": "'VIEW' -> 'VIEW_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e3f3f5763d19", "operator": "text", "change": "'cast' -> 'cast_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e4730edfc1fd", "operator": "text", "change": "'step' -> 'step_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "e4f2dd2c562c", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e75dd2df650a", "operator": "column_swap", "change": "report_code -> event_type", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e809b40df822", "operator": "column_swap", "change": "h.target_id -> h.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e816a883dd97", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e8352d7cf018", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e96572ca7d29", "operator": "text", "change": "'NPC' -> 'NPC_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ea9898e75caa", "operator": "text", "change": "'pressed' -> 'pressed_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "eb49441883a4", "operator": "column_swap", "change": "d.ts -> d.took_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ebe74eab1c71", "operator": "column_swap", "change": "f.start_ms -> f.report_start_ms", "verdict": "killed"}
+{"project": "wowperf", "mutant": "edf1ac8bb24b", "operator": "column_swap", "change": "t.target_id -> t.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ee30448689c3", "operator": "column_swap", "change": "r.report_code -> r.phase_name", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ef87ea5b6742", "operator": "column_swap", "change": "t.ability_id -> t.mitigated", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f2b18dc613fe", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f2bd881c3fbb", "operator": "column_swap", "change": "l.report_code -> l.state_at_loss", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f2fd6e971a0d", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f3380b3fca37", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f37165e815e3", "operator": "column_swap", "change": "f.fight_id -> f.encounter_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f39e3ee65313", "operator": "text", "change": "'others' -> 'others_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "f4a769326560", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f543ed183ac8", "operator": "column_swap", "change": "g.giver_id -> g.fight_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "f55f16321a7f", "operator": "column_swap", "change": "w.fight_id -> w.seq", "verdict": "survived"}
+{"project": "wowperf", "mutant": "f60664c6799b", "operator": "text", "change": "'ours' -> 'ours_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f60a6f3c2cc1", "operator": "column_swap", "change": "f.report_code -> f.partition_source", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f6e7db2e3683", "operator": "column_swap", "change": "p.report_code -> p.server", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f773f79f21a9", "operator": "column_swap", "change": "p.actor_id -> p.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f7a5a15cfda6", "operator": "text", "change": "'unjudged' -> 'unjudged_duckmut'", "verdict": "survived"}
+{"project": "wowperf", "mutant": "f7c309990a71", "operator": "column_swap", "change": "report_code -> partition_source", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f7f9e6842e9c", "operator": "column_swap", "change": "t.fight_id -> t.pet_owner", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f87cd071551c", "operator": "text", "change": "'Boss' -> 'Boss_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f88efb505b31", "operator": "text", "change": "'ready' -> 'ready_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f90d86d3a3fc", "operator": "column_swap", "change": "f.encounter_id -> f.fight_id", "verdict": "killed"}
+{"project": "wowperf", "mutant": "fa0cdd171556", "operator": "column_swap", "change": "t.absorbed -> t.mitigated", "verdict": "survived"}
+{"project": "wowperf", "mutant": "fa23e626ce36", "operator": "column_swap", "change": "t.report_code -> t.buffs", "verdict": "killed"}
+{"project": "wowperf", "mutant": "fbff131c6659", "operator": "column_swap", "change": "b.source_id -> b.target_id", "verdict": "survived"}
+{"project": "wowperf", "mutant": "fd88d9501b42", "operator": "column_swap", "change": "f.report_code -> f.partition_source", "verdict": "killed"}
+{"project": "wowperf", "mutant": "fe4dde8bc269", "operator": "text", "change": "'#' -> '#_duckmut'", "verdict": "killed"}
+{"project": "wowperf", "mutant": "01cc626361e8", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "022160f84afb", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "03109fea0ccb", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "04c06f2dfedb", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "06bdab9a49e2", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "0838eaf282f1", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "08c9e6363673", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "0c6365c09725", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "0cb42af4e25f", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "0df59900b251", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "10234f30f6f5", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "15c1d3114ed2", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "16de1648bd0d", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "176fc4e46153", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "179000bac852", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "1a2b46e68852", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "1c831180049a", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "1c92527920bc", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "1e2a8cf30b33", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "211a055b0307", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "21a234ab778d", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "252f8491c711", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "260a731c12dd", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "263fbc9816cd", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "294ff1f66ffb", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "2ec66ef0de90", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "2f76b5dfa8d8", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3014bbf09f1e", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "3052e416b6ba", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "3acd762e2f3d", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "3cb96e108bb1", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "4012216167da", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "41175037500d", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "44d8d93ae302", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "4778ff1f1ffc", "operator": "order_reverse", "change": "ORDER BY key 5: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "4933553d2dfd", "operator": "order_reverse", "change": "ORDER BY key 1: DESC -> ASC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "49d1d77fe0e5", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "4aba913a8a69", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4e6e737df4f7", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "4f7bcac866ec", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "542e9a83e3c0", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "54775daef69a", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "5541c4d6aead", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "569c1d5f98df", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "571aa3d66d48", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5797f6c98103", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "5a3ecfcdf0f7", "operator": "order_reverse", "change": "ORDER BY key 5: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "5a916d28a6fa", "operator": "order_reverse", "change": "ORDER BY key 5: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "5b3091598a15", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "5b4e0c9724e6", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "63045fb1c22b", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "6343e9f79c8b", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "63de1e35986f", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "63f4dc5275f5", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "64746c01a536", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "648aaff30dc2", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "6556bdab455d", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "6582ddf8fb48", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "67d463ad4cd9", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "69b4bfc4546a", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "6c742d324b04", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "6d6d4ab49c0b", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "703003bf47b3", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "732966d347b6", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "73f11915d378", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "787f72cea458", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "79c2636698ea", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7ab394992628", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "7af36bb0ccd6", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "82585bd06e2a", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "82a0323594d7", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "836595c7417c", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "87411695cbb1", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "8b22bfafbf40", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8c1986fa1447", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "8dd6fc250869", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "8ec334676f1d", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "8f4931c1693b", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "8f9f69bb3d34", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "905d10b17dca", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "907ecf5786bf", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "912a651bfae0", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "9190d3daeda2", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "93841df74dbd", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "943b7ec300a3", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "944240650006", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "98f1b3730852", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "9accb39a037f", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "9e2fb927658f", "operator": "order_reverse", "change": "ORDER BY key 5: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "9fe1508e8a26", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "a00b2e1372ec", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "a29e0360430f", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "a2d53dec3ffe", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "a350b504efd5", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "a6a3d77d2541", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "a9c23f488d60", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "ad214c861a2d", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "add731bf0b46", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "afb0e5b83910", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "b08a91ff9bb8", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b0d920d23b48", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "b1a7602fd618", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "b1e08dbc6c2b", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b212dde7e4b7", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b3333b98f1c5", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b40587063270", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b46f19137fce", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "b99a8a7591b0", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "bccc0387ae49", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "c05b2f0c5030", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "c1b50922b494", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "c2825663295e", "operator": "order_reverse", "change": "ORDER BY key 1: DESC -> ASC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c438e19b1d34", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "c68c35d17e28", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "c8beb43e9dd5", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "cab95c04c5f8", "operator": "order_reverse", "change": "ORDER BY key 5: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "cb1af0b1ac9d", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "cdcfea004bbe", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "ce0ab0df7f8e", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "cec7441e314b", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "cfb07d22a99b", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "d0a4bf0341d5", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d11b5748e504", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "d2bc3d3d7be6", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "d9e98e615b82", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "daed2ad4026c", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "dbff52ba9eba", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "dc872d06794f", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "e1caff571093", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "e237ff55fc7b", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "e24094e4b9d3", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "e3b83c1a8c6b", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "e56e5d472bbc", "operator": "order_reverse", "change": "ORDER BY key 4: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "e70b42eeb360", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "ec019259da84", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "ec6fc627856b", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "ece6806dc485", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "edd51bc4e04c", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "eded3d1b24bd", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "ef0f6aa4ac64", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "f0c1ac1de890", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "f27ab1ccc9d3", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "f396ea16782d", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "f55af370deac", "operator": "order_reverse", "change": "ORDER BY key 3: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "f6c896145383", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "f6c8b0d1c34c", "operator": "order_reverse", "change": "ORDER BY key 1: ASC -> DESC", "verdict": "killed"}
+{"project": "wowperf", "mutant": "fb1b8cd1e7cf", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "survived"}
+{"project": "wowperf", "mutant": "fcccbb4a0c8e", "operator": "order_reverse", "change": "ORDER BY key 2: ASC -> DESC", "verdict": "killed"}

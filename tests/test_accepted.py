@@ -210,13 +210,13 @@ def test_a_kind_that_is_turned_on_can_be_out_of_date(suite, pytester, workers):
     """An entry of another kind is only known to be if a run makes that kind."""
     test = """
 def test_it(con):
-    assert con.execute("SELECT x FROM t WHERE y > 15").fetchall()
+    assert con.execute("SELECT x FROM t WHERE y > 15 ORDER BY x").fetchall()
 """
     pytester.makepyfile(test_it=test)
-    on = "--duckmut-with=column_swap"
+    on = "--duckmut-with=query_order_reverse"
     suite("--duckmut-accept", on, *workers, passed=1)
-    swaps = [e["name"] for e in suite.read() if e["operator"] == "column_swap"]
-    others = [e["name"] for e in suite.read() if e["operator"] != "column_swap"]
+    swaps = [e["name"] for e in suite.read() if e["operator"] == "query_order_reverse"]
+    others = [e["name"] for e in suite.read() if e["operator"] != "query_order_reverse"]
     assert len(swaps) == 1
     assert suite(*workers, passed=1).json["out_of_date"] == []
     assert suite(on, *workers, passed=1).json["counts"]["accepted"] == len(swaps + others)

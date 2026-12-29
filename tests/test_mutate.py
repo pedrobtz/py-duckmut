@@ -26,6 +26,7 @@ def root(pytester):
 # These suites write their queries in the test file, which a run leaves out without this.
 JUDGE = ("--duckmut", "--duckmut-test-queries")
 
+# The types of `x` and `y` differ, so that no change puts one in the place of the other.
 CONFTEST = """
 import duckdb
 import pytest
@@ -33,7 +34,7 @@ import pytest
 @pytest.fixture
 def con():
     con = duckdb.connect()
-    con.execute("CREATE TABLE t (x INTEGER, y INTEGER)")
+    con.execute("CREATE TABLE t (x INTEGER, y SMALLINT)")
     con.execute("INSERT INTO t VALUES (1, 10), (2, 20), (3, 30)")
     con.execute("CREATE VIEW v AS SELECT x FROM t WHERE x > 1")
     con.execute("CREATE VIEW w AS SELECT x FROM v WHERE x < 3")
@@ -337,12 +338,125 @@ def test_invalid_and_equivalent_mutants_are_dropped_first(mutate, pytester):
         "drop WHERE": "equivalent",
         "> -> >=": "equivalent",
         "> -> =": "killed",
+        "'a' -> 'a_duckmut'": "killed",
     }
     assert "Dropped before the tests: 1 that DuckDB refuses, 2 that it runs" in found.text
     ran = (pytester.path / "log.txt").read_text().split()
-    # The suite twice; for the first query, two runs with the original, and one mutant that
-    # fails before this line; for the second, whose mutant is dropped, one run.
+    # The suite twice; for the first query, two runs with the original, and two mutants that
+    # fail before this line; for the second, whose mutant is dropped, one run.
     assert len(ran) == 2 + 2 + 1
+
+
+# Only the second table has the column that takes the place of `buyer`. `sum` takes no date.
+FITS = """
+import duckdb
+import pytest
+
+COLUMNS = ["id INTEGER, buyer SMALLINT", "id INTEGER, buyer SMALLINT, seller SMALLINT"]
+DAYS = ["day DATE", "day INTEGER"]
+
+def made(columns, sql="SELECT buyer FROM orders"):
+    con = duckdb.connect()
+    con.execute(f"CREATE TABLE orders ({columns})")
+    con.execute("INSERT INTO orders (" + columns.split()[0] + ") VALUES (NULL)")
+    con.execute(f"CREATE VIEW v AS {sql}")
+    return con
+"""
+FIT_TESTS = {
+    "a query": """
+@pytest.mark.parametrize("columns", COLUMNS)
+def test_it(columns):
+    assert len(made(columns).execute("SELECT buyer FROM orders").fetchall()) == 1
+""",
+    "a view": """
+@pytest.mark.parametrize("columns", COLUMNS)
+def test_it(columns):
+    assert len(made(columns).execute("SELECT count(*) FROM v").fetchall()) == 1
+""",
+    "a fixture": """
+@pytest.fixture(params=COLUMNS)
+def rows(request):
+    return made(request.param).execute("SELECT buyer FROM orders").fetchall()
+
+def test_it(rows):
+    assert len(rows) == 1
+""",
+    "a fixture of two tests": """
+@pytest.fixture(scope="module", params=COLUMNS)
+def rows(request):
+    return made(request.param).execute("SELECT buyer FROM orders").fetchall()
+
+def test_it(rows):
+    assert len(rows) == 1
+
+def test_too(rows):
+    assert rows
+""",
+    "an error that the test catches": """
+@pytest.mark.parametrize("columns", COLUMNS)
+def test_it(columns):
+    try:
+        rows = made(columns).execute("SELECT buyer FROM orders").fetchall()
+    except duckdb.Error:
+        rows = []
+    assert len(rows) == 1
+""",
+    "an aggregate": """
+@pytest.mark.parametrize("columns", DAYS)
+def test_it(columns):
+    assert len(made(columns, "SELECT 1").execute("SELECT avg(day) FROM orders").fetchall()) == 1
+""",
+}
+
+
+@pytest.mark.parametrize("workers", [(), ("-n2",)], ids=["", "xdist"])
+@pytest.mark.parametrize("body", FIT_TESTS.values(), ids=FIT_TESTS)
+def test_a_test_whose_table_the_change_does_not_fit_is_no_proof(mutate, body, workers):
+    if workers:
+        pytest.importorskip("xdist")
+    found = mutate(FITS + body, *workers, passed=2 * body.count("def test_"))
+    changes = {m["change"]: m["verdict"] for e in found.json["recorded"] for m in e["mutants"]}
+    change = "avg() -> sum()" if "DAYS" in body else "buyer -> seller"
+    assert changes[change] == "survived"
+    assert "query error" not in found.json["counts"]
+
+
+def test_the_tests_that_the_change_fits_still_notice_it(mutate):
+    body = """
+def test_small():
+    assert made(COLUMNS[0]).execute("SELECT buyer FROM orders").fetchall() == [(None,)]
+
+def test_large():
+    con = made(COLUMNS[1])
+    con.execute("UPDATE orders SET buyer = 1, seller = 2")
+    assert con.execute("SELECT buyer FROM orders").fetchall() == [(1,)]
+"""
+    assert mutate(FITS + body).verdicts(view=None)["buyer -> seller"] == "killed"
+
+
+def test_one_test_with_a_table_that_fits_and_one_that_does_not(mutate):
+    """What it says after the refusal may be about that alone."""
+    found = mutate(
+        FITS
+        + """
+def test_it():
+    for columns in reversed(COLUMNS):
+        assert len(made(columns).execute("SELECT buyer FROM orders").fetchall()) == 1
+"""
+    )
+    (change,) = [m for m in found.entry(view=None)["mutants"] if m["change"] == "buyer -> seller"]
+    assert change["verdict"] == "not judged"
+    assert change["reason"].startswith("DuckDB refuses the changed query")
+
+
+def test_an_error_from_the_rows_still_counts_as_noticed(mutate):
+    found = mutate("""
+        def test_it(con):
+            con.execute("CREATE TABLE s (good VARCHAR, goods VARCHAR)")
+            con.execute("INSERT INTO s VALUES ('1', 'one')")
+            assert con.execute("SELECT good::INTEGER FROM s").fetchall()
+    """)
+    assert found.verdicts(sql="SELECT good::INTEGER FROM s") == {"good -> goods": "query error"}
 
 
 def test_a_change_equivalent_in_one_database_only_is_judged(mutate, pytester):
@@ -543,7 +657,7 @@ def test_equivalent_mutants_over_a_file_are_dropped(mutate, kind):
     )
     first = found.verdicts(view="main.first")
     assert first.pop("= -> <=") == "equivalent"
-    assert first == {"= -> >=": "killed", "1 -> 2": "killed"}
+    assert first == dict.fromkeys(("= -> >=", "1 -> 2", "ORDER BY key 1: ASC -> DESC"), "killed")
     twice = found.entry(sql="SELECT x FROM f WHERE x < 2 AND 2 > x")["mutants"]
     dropped = {m["change"] for m in twice if m["verdict"] == "equivalent"}
     assert dropped >= {"drop condition 1 of 2", "drop condition 2 of 2"}
@@ -1169,6 +1283,26 @@ def test_a_test_that_kept_a_result_can_still_notice_a_change(mutate):
     assert found.verdicts(sql=QUERY) == verdicts
 
 
+def test_a_call_that_duckdb_refuses_is_no_run_of_the_change(mutate):
+    """The first call never finds its table. The second is left out for one change only."""
+    found = mutate(
+        BASE
+        + """
+def test_it():
+    with pytest.raises(duckdb.CatalogException):
+        duckdb.connect().execute(QUERY)
+    if state["runs"] != 5:
+        assert ask()
+    state["runs"] += 1
+
+state = {"runs": 1}
+"""
+    )
+    # The suite, the run with nothing changed and the one with the original come first.
+    first, second, *_ = [m["verdict"] for m in found.entry(sql=QUERY)["mutants"]]
+    assert (first, second) == ("survived", "not judged")
+
+
 # A query that runs more or less often because of a change, or another number of times for
 # another test, and always as often with the original.
 OFTEN = {
@@ -1429,7 +1563,7 @@ def test_a_result_kept_between_tests_is_not_judged(mutate):
 
         def test_it(con):
             assert rows() == [(0,)]
-            con.execute("SELECT 'b' AS b")
+            con.execute("SELECT 2.5 AS b")
     """)
     query = "SELECT x FROM range(3) r(x) WHERE x < 1"
     assert set(found.verdicts(sql=query).values()) == {"not judged"}
@@ -1761,7 +1895,7 @@ import duckdb
 
 def big():
     con = duckdb.connect({config})
-    con.execute("CREATE TABLE big AS SELECT i, i % 50000 AS k FROM range(1000000) t(i)")
+    con.execute("CREATE TABLE big AS SELECT i, (i % 50000)::INTEGER AS k FROM range(1000000) t(i)")
     return con
 """)
     suite = """
@@ -2210,7 +2344,7 @@ def test_a_folder_is_refused_before_any_test_runs(pytester, workers):
         (
             ["--duckmut", "--duckmut-with=ranking", "--duckmut-with=rank"],
             "no 'rank'; off by default are distinct_add, group_drop, ranking, frame_mode,"
-            " null_as_value, column_swap, text, order_reverse",
+            " null_as_value, query_order_reverse",
         ),
         (["--duckmut", "--duckmut-fail-under=101"], "invalid percentage value"),
         (["--duckmut", "--duckmut-timeout=0"], "invalid seconds value"),
@@ -2232,6 +2366,8 @@ OFF_CONFTEST = CONFTEST.replace(
         FROM s
         WHERE k = n - 4
           AND name = 'a'
+        ORDER BY k
+        LIMIT 5
     \'\'\')
     con.execute("CREATE VIEW g AS SELECT count(*) AS c FROM s GROUP BY k, n")
     return con""",
@@ -2256,9 +2392,10 @@ def test_an_operator_that_is_off_can_be_turned_on(mutate, name):
 
 
 def test_several_operators_can_be_turned_on(mutate):
-    options = ["--duckmut-with=column_swap", "--duckmut-with=text", "--duckmut-with=comparison"]
+    options = ["--duckmut-with=ranking", "--duckmut-with=null_as_value", "--duckmut-with=text"]
     found = mutate(OFF_TEST, *options, conftest=OFF_CONFTEST)
-    assert operators(found) & {*OFF_BY_DEFAULT} == {"column_swap", "text"}
+    assert operators(found) & {*OFF_BY_DEFAULT} == {"ranking", "null_as_value"}
+    assert {"column_swap", "text", "order_reverse"} <= operators(found)  # on without the option
     lines = {m["change"]: m["line"] for m in found.entry(view="main.o")["mutants"]}
     assert (lines["n -> k"], lines["'a' -> 'a_duckmut'"]) == (4, 5)  # of the CREATE VIEW
     assert found.verdicts(view="main.o")["'a' -> 'a_duckmut'"] == "killed"

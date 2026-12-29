@@ -133,11 +133,11 @@ CASES = [
     ("asof_reverse", "ASOF < -> >",
      "SELECT a.x, b.x FROM a ASOF JOIN b ON a.x * 0 = b.x * 0 AND a.x < b.x",
      [(1, 2), (2, 4), (2, 4), (3, 4)], [(3, 2)]),
-    ("order_reverse", "ORDER BY key 1: ASC -> DESC", "SELECT x FROM a ORDER BY x LIMIT 1",
+    ("query_order_reverse", "ORDER BY key 1: ASC -> DESC", "SELECT x FROM a ORDER BY x LIMIT 1",
      [(1,)], [(3,)]),
-    ("order_reverse", "ORDER BY key 1: DESC -> ASC", "SELECT x FROM a ORDER BY x DESC LIMIT 2",
+    ("query_order_reverse", "ORDER BY key 1: DESC -> ASC", "SELECT x FROM a ORDER BY x DESC LIMIT 2",
      [(2,), (3,)], [(1,), (2,)]),
-    ("order_reverse", "ORDER BY key 2: ASC -> DESC",
+    ("query_order_reverse", "ORDER BY key 2: ASC -> DESC",
      "SELECT DISTINCT ON (p) p, q FROM (VALUES (1, 1), (1, 2)) t(p, q) ORDER BY p, q",
      [(1, 1)], [(1, 2)]),
     ("order_reverse", "ORDER BY key 1: ASC -> DESC", "SELECT x, rank() OVER (ORDER BY x) FROM a",
@@ -216,7 +216,7 @@ REFUSALS = [
     ("column_swap", "SELECT x, count(*) FROM a GROUP BY x"),  # invalid
     ("column_swap", "SELECT v.c FROM (SELECT x * 2 AS c, 1 / 2 AS d FROM b) v"),  # what type?
     ("column_swap", "SELECT list_transform([1], lambda x: x + 1) FROM a"),
-    ("order_reverse", "SELECT count(*) FROM (SELECT x FROM a ORDER BY x)"),
+    ("query_order_reverse", "SELECT count(*) FROM (SELECT x FROM a ORDER BY x)"),
     ("text", "SELECT x FROM b WHERE z <> 'two' AND z NOT IN ('four')"),  # filter_drop
     ("text", "SELECT x FROM b WHERE z LIKE '%o%' AND regexp_matches(z, 'o')"),
     ("text", "SELECT date_trunc('month', DATE '2020-01-01'), strftime(DATE '2020-01-01', '%Y')"),
@@ -763,14 +763,29 @@ def test_no_rule_reads_the_rows(con):
         ("ranking", RANK),
         ("frame_mode", FRAME),
         ("null_as_value", "SELECT x = y FROM a"),
-        ("column_swap", "SELECT x FROM a"),
-        ("text", "SELECT 'one'"),
-        ("order_reverse", "SELECT x FROM a ORDER BY x"),
+        ("query_order_reverse", "SELECT x FROM a ORDER BY x"),
     ],
 )
 def test_a_noisy_operator_is_off_until_asked_for(con, operator, sql):
     assert operator not in {m.operator for m in mutants(con, sql)}
     assert operator in {m.operator for m in mutants(con, sql, off=())}
+
+
+def test_the_order_of_a_query_is_another_operator_than_that_of_a_window(con):
+    """The first is off by default, wherever the query stands."""
+    window = "SELECT rank() OVER (ORDER BY x), list(y ORDER BY y) FROM a GROUP BY x"
+    query = (
+        "WITH c AS (SELECT x FROM a ORDER BY x LIMIT 2) FROM (FROM c ORDER BY x LIMIT 1) ORDER BY x"
+    )
+    for sql, operator, count in (
+        (window, "order_reverse", 2),
+        (query, "query_order_reverse", 3),
+        (f"{window} ORDER BY 1", "query_order_reverse", 1),
+    ):
+        found = [m for m in mutants(con, sql, off=()) if "-> DESC" in m.change]
+        assert len([m for m in found if m.operator == operator]) == count
+        on = [m for m in mutants(con, sql) if "-> DESC" in m.change]
+        assert on == [m for m in found if m.operator == "order_reverse"]
 
 
 def test_distinct_is_not_added_where_duplicates_cannot_be_seen(con):
@@ -835,12 +850,13 @@ def test_a_bound_in_a_range_is_kept(con):
 
 def test_a_frame_bound_is_never_below_zero(con):
     sql = "SELECT sum(x) OVER (ORDER BY x ROWS 0 PRECEDING) FROM a"
-    assert [m.change for m in mutants(con, sql)] == ["frame bound 0 -> 1"]
+    found = [m.change for m in mutants(con, sql) if m.operator == "frame_bound"]
+    assert found == ["frame bound 0 -> 1"]
 
 
 def test_a_sampled_table_is_no_obstacle(con):
     sql = "SELECT x IS NULL FROM a TABLESAMPLE 1 ROWS"
-    assert [m.operator for m in mutants(con, sql)] == ["is_null"]
+    assert [m.operator for m in mutants(con, sql)] == ["is_null", "column_swap"]
 
 
 def test_the_line_counts_bytes_not_characters(con):

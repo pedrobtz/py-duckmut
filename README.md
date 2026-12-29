@@ -68,8 +68,8 @@ SELECT c.name, sum(o.amount) AS total FROM customers AS c...: 5 survived
   Tests that read it and passed:
     test_totals.py::test_totals
 
-Score: 28.6%, 2 of 7 changes were noticed
-     2  killed       a test failed
+Score: 44.4%, 4 of 9 changes were noticed
+     4  killed       a test failed
      0  query error  a test failed because DuckDB raised an error
      0  timeout      a test ran for too long, or out of memory
      5  survived     every test passed
@@ -79,7 +79,7 @@ Not mutated, by reason:
 1 passed in 0.34s
 ```
 
-Two changes were noticed and five were not. The test data is the reason: each
+Four changes were noticed and five were not. The test data is the reason: each
 customer has exactly one order, each order has a customer, and the rows are already in the
 right order. So give the test a customer with two orders, one with none, and an order
 without a customer:
@@ -105,8 +105,8 @@ Each query and view was changed in one place at a time, and the tests that read 
 were run again. A change that survived is one that no test noticed: give a test
 rows for which the change matters, or let it check more of the result.
 
-Score: 100.0%, 7 of 7 changes were noticed
-     7  killed       a test failed
+Score: 100.0%, 9 of 9 changes were noticed
+     9  killed       a test failed
      0  query error  a test failed because DuckDB raised an error
      0  timeout      a test ran for too long, or out of memory
      0  survived     every test passed
@@ -147,9 +147,14 @@ Then ask: for which rows would the two queries give different results?
    Run the command again with `--duckmut-accept`. That adds the change to `duckmut-accepted.json`,
    where you can write the reason. Commit the file: later runs leave the change out.
 
-The third kind is noise, and you will see some. In a sample of 44 survivors from one public
-project, 8 were of this kind. A rule added after that removes 2 of the 8, which leaves 6 of
-42. That is one small sample, not a rate to expect. So do not aim for a score of 100%.
+The third kind is noise, and you will see some. We read two samples of survivors:
+
+- 42 from one public project. For 6 there are no such rows, and for 1 they should not occur.
+- 58 from two public projects, only of the three kinds of change that were added last: another
+  column, another text and another order in a window. For 3 there are no such rows, and
+  for 5 they should not occur or the difference does not matter.
+
+These are small samples, not a rate to expect. So do not aim for a score of 100%.
 
 A high score does not prove that a query is right, either. We took ten real mistakes that
 public projects had fixed in their DuckDB queries. For four, duckmut makes exactly that change.
@@ -186,7 +191,7 @@ jobs:
   score is about the SQL of your project. The report counts them, and `--duckmut-test-queries`
   judges them too.
 - Only a `SELECT` is changed, not what creates or loads tables, and not everything in it. For example,
-  a column is replaced by another only with `--duckmut-with column_swap`.
+  no table is replaced by another.
 
 More:
 

@@ -24,7 +24,8 @@ Stage 0, the Layer A kill experiment on three query sets, **passed on
 2026-12-28**; the verdict is in design §11 and the evidence in
 `layer_a/results/`. The plugin is now built in Stages 1 to 8 of the
 [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md),
-one pull request each. Stage 12, queries written in tests, is done too.
+one pull request each. Stages 11, columns and text, and 12, queries written in tests, are done
+too. Stage 11's sample is in `layer_a/stage11/`; it is evidence, so don't edit it.
 
 ## Commands
 
@@ -43,6 +44,35 @@ uv run python -m layer_a.report --seed 20261230   # report.md, and new sample-*.
 uv run python -m layer_a.dbt_set             # compare the dbt harness with dbt
 ```
 
+## Releasing
+
+A merge to `main` publishes nothing. `release.yml` has two ways to start:
+
+- **TestPyPI:** `gh workflow run release.yml --ref main`. It uploads, installs from TestPyPI and
+  uses the package. TestPyPI takes each version once; for another try, use a version such as
+  `0.1.0rc1`.
+- **PyPI:** a pushed tag `v*`. The `pypi` job waits for the maintainer's approval.
+
+Start neither until the maintainer says so. When they say "let's release", with or without a
+version, that approves merging the release pull request and pushing the tag, nothing more:
+
+1. **Check.** `main` is clean and up to date, and the latest `Full` run on it is green. If not,
+   stop and report.
+2. **Release pull request** `Release X.Y.Z`, from the branch `release-X.Y.Z`: set `version` in
+   `pyproject.toml`, and the top heading of `CHANGELOG.md` to `## X.Y.Z (YYYY-MM-DD)`. Label it
+   `full-ci`, wait for green, merge with a merge commit.
+3. **Tag** that merge commit: `git tag -a vX.Y.Z -m "pytest-duckmut X.Y.Z"`, then
+   `git push origin vX.Y.Z`.
+4. **Approval.** Give the maintainer the URL of the run. Never approve it for them.
+5. **Verify.** Install `pytest-duckmut==X.Y.Z` from PyPI in a clean environment and run
+   `tests/check_wheel.py`, copied out of the repository. Look at the GitHub release, which the
+   workflow made.
+6. **Next version.** A pull request sets `X.Y.(Z+1).dev0` and adds `## Unreleased` at the top of
+   `CHANGELOG.md`. Close the version's issue.
+
+Never move or delete a tag, and never upload a version again. If a run fails before PyPI has the
+files, stop and ask. After that, fix it with the next version.
+
 ## Architecture
 
 `src/pytest_duckmut/mutate.py` lists a query's mutants. Each operator is a
@@ -54,7 +84,7 @@ the statements of a script, which loses a view's file.
 
 CI: `ci.yml` is quick and runs on each pull request. `full.yml` has every system, Python and
 the lowest and newest dependencies; it runs on `main`, weekly, by dispatch and on a pull
-request with the label `full-ci`. `release.yml` uploads to TestPyPI or PyPI; only the maintainer starts it. macOS and Windows get one job each, for all Pythons.
+request with the label `full-ci`. `release.yml` publishes, see [Releasing](#releasing). macOS and Windows get one job each, for all Pythons.
 
 - `rules.py`: refuses a mutant that no data can tell from the original. It must
   be certain; in doubt the mutant is kept.
@@ -65,7 +95,10 @@ request with the label `full-ci`. `release.yml` uploads to TestPyPI or PyPI; onl
   for the rules. What it does not understand may be `NULL`.
 - `swaps.py`: another column and another text. They need types (`Kinds`), so they get more than the
   tree; `NEED_KINDS` names them. A new function whose text argument is a value goes in its lists.
-- `OFF_BY_DEFAULT`: operators that are sound but mostly noise, or not measured yet.
+- `OFF_BY_DEFAULT`: operators that are sound but mostly noise. `order_reverse` is on and
+  `query_order_reverse` is off: they are one change in two places, split because of Stage 11's labels.
+- The suites in `tests/` have columns of different types, so that `column_swap` adds nothing to
+  what they count.
 - `mutants(..., off=(), rules=False)`: everything, as Stage 0 had it. `layer_a/`
   calls it as `queries.every_mutant`, and `tests/test_evidence.py` checks the
   rules against Stage 0's results. `queries.LATER` keeps out the operators that

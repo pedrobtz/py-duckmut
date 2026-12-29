@@ -1,0 +1,1947 @@
+[
+ {
+  "id": "c6a5d1babd0c",
+  "number": 1,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'NPC' -> 'NPC_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The casters column lists the enemies that dealt each ability; with the changed text no actor matches and the list is always empty.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO damage_taken (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"overkill\", \"tick\", \"is_aoe\", \"resource_actor\", \"hit_points\", \"max_hit_points\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 50, 11, 900, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400);\nINSERT INTO abilities (\"report_code\", \"ability_id\", \"name\", \"icon\") VALUES ('n1', 900, 'Doomscale', 'x.jpg');\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "No caster is found, so the list of an ability's casters is empty."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "a0c4682dcc93",
+  "number": 2,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'saturday' -> 'saturday_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Every ordinary Saturday gets another day_type, which the view shows and coverage groups by.",
+  "witness": "INSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-26', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A Saturday gets another day_type."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "56e1b94a0864",
+  "number": 3,
+  "project": "sydney-bus-reliability",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 1: DESC -> ASC",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A trip whose route, direction or service id changes between snapshots must take the newest description; the change takes the oldest.",
+  "witness": "INSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', '5', '0', '2026-09-19T173455Z'), ('k1', 'r2', '9', '0', '2026-09-22T020011Z');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The view keeps the oldest description of a trip instead of the newest."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "1f6690375099",
+  "number": 4,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'NPC' -> 'NPC_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "No target counts as the boss any more, so the damage dealt is 0 for every pull.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO damage_done (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"tick\", \"is_aoe\", \"subtracts\") VALUES ('n1', 1, 1, 1005000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 1, 2, 1040000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE);\n",
+  "params": [
+   3492,
+   5,
+   3492,
+   5
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "No target is an enemy any more, so the damage dealt to the boss reads as 0."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "5463f1cc4734",
+  "number": 5,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'#' -> '#_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The chosen kills are given as 'code#fight', so none of the other guilds' kills is returned.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('k1', 1, 'others', 3492, 'Ula''tek', 5, 20, TRUE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000), ('k1', 1, 'kill', 300000, 2, 'P2', 100000);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "No kill of another guild matches the list of report and fight ids."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3136a2911ba7",
+  "number": 6,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "valid_from -> agency_id",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A route that changes operator, or its name or type, between snapshots must take its newest row; ordering by agency takes the highest agency id, or any row when the agency is the same.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-19T173455Z'), ('r1', '2436', '400', 'Bondi Junction to Burwood', '700', '2026-09-22T020011Z');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The newest description of a route is chosen by agency and not by date, so an older one can win."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "5693d99df26e",
+  "number": 7,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "call.scheduled_departure_utc -> call.scheduled_arrival_utc",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The scheduled start is wrong for a trip whose first stop has an arrival before its departure. GTFS allows it and the loader tests have such a first call, but most trips have equal times there.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:02:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "medium",
+   "reason": "A first stop with a dwell has an arrival before its departure, and the trip's start then reads too early. GTFS allows it, but most first stops have equal times."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "85d65e967e86",
+  "number": 8,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "day.stop_time_valid_from -> day.trip_valid_from",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "On a day whose snapshot holds stop times alone, a reported trip that is new in that snapshot is on the spine; looking in the previous full snapshot loses it.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z'), ('new', 'r1', 'wk', '0', '2026-09-25T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-23T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-23T020011Z'), ('new', 's1', 1, '09:00:00', '09:00:00', '1', '0', '2026-09-23T020011Z'), ('new', 's2', 2, '09:10:00', '09:10:00', '1', '0', '2026-09-23T020011Z'), ('new', 's1', 1, '09:00:00', '09:00:00', '1', '0', '2026-09-25T020011Z'), ('new', 's2', 2, '09:10:00', '09:10:00', '1', '0', '2026-09-25T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-24', 'new', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "On a day whose snapshot holds stop times alone, a reported trip that is new in it is looked up in the older snapshot and drops off the spine."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "92263837cd0b",
+  "number": 9,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "b.icon -> b.report_code",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The icon column holds a report code in place of the ability's art.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO damage_taken (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"overkill\", \"tick\", \"is_aoe\", \"resource_actor\", \"hit_points\", \"max_hit_points\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 50, 11, 900, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400);\nINSERT INTO abilities (\"report_code\", \"ability_id\", \"name\", \"icon\") VALUES ('n1', 900, 'Doomscale', 'x.jpg');\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The icon of an ability becomes a report code."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "cc7b2c6fb79a",
+  "number": 10,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'skipped' -> 'skipped_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A call that the feed marks SKIPPED is no longer counted in n_skipped.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO fact_trip_stop (\"service_date\", \"trip_id\", \"stop_sequence\", \"final_predicted_arrival_utc\", \"final_predicted_departure_utc\", \"schedule_relationship\", \"lost_tracking\", \"is_reliable\", \"stop_id\", \"last_update_at_utc\") VALUES ('2026-09-22', 'k1', 1, '2026-09-22 08:00:30+10', '2026-09-22 08:00:30+10', 'SCHEDULED', FALSE, TRUE, 's1', '2026-09-22 08:00:30+10'), ('2026-09-22', 'k1', 2, NULL, NULL, 'SKIPPED', FALSE, TRUE, 's2', NULL), ('2026-09-22', 'k1', 3, '2026-09-22 08:21:00+10', '2026-09-22 08:21:00+10', 'SCHEDULED', FALSE, TRUE, 's3', '2026-09-22 08:21:00+10');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A skipped call is no longer counted in the cell's n_skipped."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "43730ba9da32",
+  "number": 11,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "a.report_code -> a.actor_type",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The actor type never equals a report code, so the join finds no boss hit and the damage dealt is 0 at every moment.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO damage_done (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"tick\", \"is_aoe\", \"subtracts\") VALUES ('n1', 1, 1, 1005000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 1, 2, 1040000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The report code is compared with the actor's type, so no hit on the boss is read and its life never falls."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "8618e4a0c24f",
+  "number": 12,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "route_long_name -> route_short_name",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The long name of every ordinary route becomes its short name.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The route's long name shows its short name. No other view reads the column, but it is in the view's rows."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "82a0323594d7",
+  "number": 13,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 3: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/contact_rows.py:150; src/wowperf/lab/contacts.py:874",
+  "reason": "The deaths of one pull come in reverse order. The only reader puts them in lists per phase and ability that are counted, summed or matched by time; only the drawing order of the death marks follows them.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO death_kinds (\"report_code\", \"fight_id\", \"actor_id\", \"ts\", \"death_order\", \"before_loss\", \"is_loss\", \"kind\", \"killing_ability_id\", \"took_ms\", \"hits\") VALUES ('n1', 1, 11, 1050000, 1, TRUE, FALSE, 'one_shot', 900, 400, 1), ('n1', 1, 12, 1090000, 2, TRUE, FALSE, 'one_shot', 900, 400, 1);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "The deaths of a pull come in reverse order. The caller counts and sums them; the order reaches only the list of crosses drawn on a map, which is the same set."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "ec936eeadbae",
+  "number": 14,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "call.is_judged -> call.is_boarding",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A late prediction that is not reliable is not judged, but the change counts it in n_late; it also stops counting late arrivals at the last stop.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO fact_trip_stop (\"service_date\", \"trip_id\", \"stop_sequence\", \"final_predicted_arrival_utc\", \"final_predicted_departure_utc\", \"schedule_relationship\", \"lost_tracking\", \"is_reliable\", \"stop_id\", \"last_update_at_utc\") VALUES ('2026-09-22', 'k1', 1, '2026-09-22 08:00:30+10', '2026-09-22 08:00:30+10', 'SCHEDULED', FALSE, TRUE, 's1', '2026-09-22 08:00:30+10'), ('2026-09-22', 'k1', 2, '2026-09-22 08:20:00+10', '2026-09-22 08:20:00+10', 'SCHEDULED', FALSE, FALSE, 's2', '2026-09-22 08:20:00+10'), ('2026-09-22', 'k1', 3, '2026-09-22 08:21:00+10', '2026-09-22 08:21:00+10', 'SCHEDULED', FALSE, TRUE, 's3', '2026-09-22 08:21:00+10');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A late call that is not judged is counted as late, and a judged late arrival at a last stop is not."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "606118b4ec33",
+  "number": 15,
+  "project": "sydney-bus-reliability",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 1: DESC -> ASC",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A stop that moved between snapshots must have its newest position; the change gives the oldest.",
+  "witness": "INSERT INTO dim_stop_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"valid_from\") VALUES ('s1', -33.87, 151.2, '2026-09-19T173455Z'), ('s1', -33.88, 151.21, '2026-09-22T020011Z');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The view keeps the oldest place of a stop that moved."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "c438e19b1d34",
+  "number": 16,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/cooldown_rows.py:128",
+  "reason": "Only the order of the pulls changes. The only reader files the rows in a dict by pull and player and looks them up by key; the order within a pull stays.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('n1', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 2000000, 2300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000), ('n1', 2, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO deaths (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"target_id\", \"killing_ability_id\") VALUES ('n1', 1, 1, 1050000, 11, 900), ('n1', 2, 1, 2050000, 11, 900);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ],
+   1200
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the pulls changes. The caller keys the absences by pull and player, and the order within a pull stays."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "caa81378274a",
+  "number": 17,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "mart.n_scheduled_calls -> mart.scheduled_headway_n",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The first call of the day at each stop has no headway, and set-down calls have none, so the number of headways is lower than the number of scheduled calls.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z'), ('k2', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('k2', 's1', 1, '08:15:00', '08:15:00', '1', '0', '2026-09-22T020011Z'), ('k2', 's2', 2, '08:25:00', '08:25:00', '1', '0', '2026-09-22T020011Z'), ('k2', 's3', 3, '08:35:00', '08:35:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE), ('2026-09-22', 'k2', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The scheduled calls of a route are replaced by its number of scheduled headways, which also changes unknown_share."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "170f2c56e1d9",
+  "number": 18,
+  "project": "sydney-bus-reliability",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "The trip id only orders departures at the same instant. Tied calls have the same service hour, so the same rows come out, except on the night the clocks change, and there the query has no real reason to give the zero gap to one or the other.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('a', 'r1', 'wk', '0', '2026-09-22T020011Z'), ('b', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('a', 's1', 1, '01:50:00', '01:50:00', '1', '0', '2026-09-22T020011Z'), ('a', 's2', 2, '03:05:00', '03:05:00', '1', '0', '2026-09-22T020011Z'), ('a', 's3', 3, '03:20:00', '03:20:00', '1', '0', '2026-09-22T020011Z'), ('b', 's1', 1, '04:00:00', '04:00:00', '1', '0', '2026-09-22T020011Z'), ('b', 's2', 2, '04:05:00', '04:05:00', '1', '0', '2026-09-22T020011Z'), ('b', 's3', 3, '04:20:00', '04:20:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-10-04', 'a', 'r1', 'SCHEDULED', 0, NULL, TRUE), ('2026-10-04', 'b', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "The key orders only trips scheduled at the same instant. Two such trips have different hours only on the night the clocks change, and then the gap goes to one hour or the other: an arbitrary order of ties. On any other day the rows are the same."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "f209da7f0061",
+  "number": 19,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'no_prediction' -> 'no_prediction_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A call that the feed listed without a usable time is no longer counted in n_unknown.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO fact_trip_stop (\"service_date\", \"trip_id\", \"stop_sequence\", \"final_predicted_arrival_utc\", \"final_predicted_departure_utc\", \"schedule_relationship\", \"lost_tracking\", \"is_reliable\", \"stop_id\", \"last_update_at_utc\") VALUES ('2026-09-22', 'k1', 1, '2026-09-22 08:00:30+10', '2026-09-22 08:00:30+10', 'SCHEDULED', FALSE, TRUE, 's1', '2026-09-22 08:00:30+10'), ('2026-09-22', 'k1', 2, NULL, NULL, 'SCHEDULED', FALSE, TRUE, 's2', NULL), ('2026-09-22', 'k1', 3, '2026-09-22 08:21:00+10', '2026-09-22 08:21:00+10', 'SCHEDULED', FALSE, TRUE, 's3', '2026-09-22 08:21:00+10');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Calls that were listed without a usable time are no longer counted in n_unknown."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3a8d8fc2bab7",
+  "number": 20,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'Boss' -> 'Boss_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "No target counts as the boss any more, so the damage dealt is 0 for every pull.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO damage_done (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"tick\", \"is_aoe\", \"subtracts\") VALUES ('n1', 1, 1, 1005000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 1, 2, 1040000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE);\n",
+  "params": [
+   3492,
+   5,
+   3492,
+   5
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "No target is a boss any more, so the damage dealt to it reads as 0."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3dc2116b1406",
+  "number": 21,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'walk_population_800m' -> 'walk_population_800m_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The lower quartile of the walking population becomes NULL for every route.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's4', 4, '08:30:00', '08:30:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO stop_geography_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"sa2_code\", \"sa2_name\", \"gccsa_name\", \"irsd_score\", \"irsd_state_decile\", \"distance_to_nearest_centre_m\", \"vintage\") VALUES ('s1', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 900.0, 5, 100.0, '2026-09-20'), ('s2', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 950.0, 5, 900.0, '2026-09-20'), ('s3', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1000.0, 5, 2500.0, '2026-09-20'), ('s4', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1100.0, 5, 4000.0, '2026-09-20');\nINSERT INTO stop_meshblock_all (\"stop_id\", \"routing_status\", \"person_count\", \"network_distance_m\", \"straight_line_distance_m\", \"vintage\") VALUES ('s1', 'routed', 120, 300.0, 250.0, '2026-09-20'), ('s2', 'routed', 340, 300.0, 250.0, '2026-09-20'), ('s3', 'routed', 560, 300.0, 250.0, '2026-09-20'), ('s4', 'routed', 780, 300.0, 250.0, '2026-09-20');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The lower quartile of the walking population becomes NULL."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "3cb96e108bb1",
+  "number": 22,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 1: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/comparable.py:103",
+  "reason": "The only reader makes a median of the item levels and the most frequent size, with ties settled by the size; neither depends on the order of the pulls.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('n1', 2, 'ours', 3492, 'Ula''tek', 5, 25, FALSE, 40.0, 2000000, 2300000, 1790000000000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage'), ('n1', 2, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 705, 'damage');\n",
+  "params": [
+   "n1",
+   3492,
+   5
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the pulls changes. The callers take a median, a count of sizes and a test on all of them, and none depends on order."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "2a2d8e6477f6",
+  "number": 23,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "fight_id -> phase_id",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A chosen kill 'k1#7' is matched on its phase id and not on its fight id, so its phases are lost.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('k1', 7, 'others', 3492, 'Ula''tek', 5, 20, TRUE, 40.0, 7000000, 7300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('k1', 7, 'kill', 300000, 2, 'P2', 100000);\nINSERT INTO phase_windows (\"report_code\", \"fight_id\", \"seq\", \"phase_id\", \"name\", \"is_intermission\", \"start_ms\", \"end_ms\") VALUES ('k1', 7, 0, 1, 'Stage 1', FALSE, 7000000, 7200000), ('k1', 7, 1, 2, 'Stage 2', FALSE, 7200000, 7300000);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#7"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A kill is matched on its phase and not on its fight id, so its phases are lost unless the two are equal."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "178b7eb0de6c",
+  "number": 24,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "built.stop_lon -> built.distance_to_nearest_centre_m",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The distance moved is measured to a point whose longitude is a distance in metres, so moved_m is wrong for every stop that moved and unmoved stops are listed too.",
+  "witness": "INSERT INTO dim_stop_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"valid_from\") VALUES ('s1', -33.875, 151.2, '2026-09-22T020011Z');\nINSERT INTO stop_geography_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"sa2_code\", \"sa2_name\", \"gccsa_name\", \"irsd_score\", \"irsd_state_decile\", \"distance_to_nearest_centre_m\", \"vintage\") VALUES ('s1', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 900.0, 5, 500.0, '2026-09-20');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The distance a stop moved is computed with a wrong longitude, so moved_m is wrong for every stale stop."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "eded3d1b24bd",
+  "number": 25,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 1: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/night_measures.py:113; src/wowperf/lab/base_measures.py:221",
+  "reason": "All rows come in reverse order. The readers count, sum or key the deaths by pull and sort their own output; only the last digit of a float sum could move.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO death_kinds (\"report_code\", \"fight_id\", \"actor_id\", \"ts\", \"death_order\", \"before_loss\", \"is_loss\", \"kind\", \"killing_ability_id\", \"took_ms\", \"hits\") VALUES ('n1', 1, 11, 1050000, 1, TRUE, FALSE, 'one_shot', 900, 400, 1), ('n1', 1, 12, 1090000, 2, TRUE, FALSE, 'one_shot', 900, 400, 1);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "The deaths come in the reverse order. The measures count and sum them by pull and ability, so at most the last digit of a sum moves, or the name shown where two reports name one ability differently."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "3fc5254343ae",
+  "number": 26,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "kill_start_ms -> board_start_ms",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The pull's own start (report start plus offset) is replaced by the start the board gave. They describe one event, so they are often close, but they come from two sources and the project keeps both; the start decides ties, the oldest kill of a guild and the dates shown.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('k1', 1, 'others', 3492, 'Ula''tek', 5, 20, TRUE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('k1', 1, 21, 'Player21', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\nINSERT INTO reference_kills (\"report_code\", \"fight_id\", \"encounter_id\", \"difficulty\", \"wcl_partition\", \"bracket\", \"guild_id\", \"board_item_level\", \"duration_ms\", \"deaths\", \"kill_start_ms\", \"first_drawn_at\") VALUES ('k1', 1, 3492, 5, 1, 1, 77, 700.0, 300000, 1, 1790001000850, '2026-12-14T10:00:00+00:00');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "low",
+   "reason": "The kill's start is the board's and not the log's own, which the view keeps apart. It feeds the kills' dates and the choice between them. The two usually agree, so the difference is small in practice."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "cab61f8035e0",
+  "number": 27,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'cast' -> 'cast_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The source column of every position read from a cast has another value; the view is offered to whoever queries the lab.",
+  "witness": "INSERT INTO casts (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"event_type\", \"source_id\", \"target_id\", \"ability_id\", \"resource_actor\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 'cast', 11, 50, 777, 1, 1000, 2000);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "medium",
+   "reason": "The source of a cast position gets another text. No query of the project reads the column, but the view is offered to anyone who queries the lab's database."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "f067de49f1c7",
+  "number": 28,
+  "project": "sydney-bus-reliability",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "It matters only when the feed has two rows at one sequence and neither is at the timetabled stop. The project defines no right row then; the stop id only makes the choice repeatable.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO fact_trip_stop (\"service_date\", \"trip_id\", \"stop_sequence\", \"final_predicted_arrival_utc\", \"final_predicted_departure_utc\", \"schedule_relationship\", \"lost_tracking\", \"is_reliable\", \"stop_id\", \"last_update_at_utc\") VALUES ('2026-09-22', 'k1', 1, '2026-09-22 08:00:30+10', '2026-09-22 08:00:30+10', 'SCHEDULED', FALSE, TRUE, 's1', '2026-09-22 08:00:30+10'), ('2026-09-22', 'k1', 2, '2026-09-22 08:11:00+10', '2026-09-22 08:11:00+10', 'SCHEDULED', FALSE, TRUE, 's8', '2026-09-22 08:11:00+10'), ('2026-09-22', 'k1', 2, '2026-09-22 08:14:00+10', '2026-09-22 08:14:00+10', 'SCHEDULED', FALSE, TRUE, 's9', '2026-09-22 08:14:00+10'), ('2026-09-22', 'k1', 3, '2026-09-22 08:21:00+10', '2026-09-22 08:21:00+10', 'SCHEDULED', FALSE, TRUE, 's3', '2026-09-22 08:21:00+10');\n",
+  "params": null,
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "The second sort key decides only when a call has two or more rows and none is at the timetabled stop. The project states no rule for that choice, so either row serves."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "49d1d77fe0e5",
+  "number": 29,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/cooldown_rows.py:107",
+  "reason": "Only the order of the pulls changes. The only reader files the rows in a dict by pull; the order within a pull stays.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('n1', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 2000000, 2300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000), ('n1', 2, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO phase_windows (\"report_code\", \"fight_id\", \"seq\", \"phase_id\", \"name\", \"is_intermission\", \"start_ms\", \"end_ms\") VALUES ('n1', 1, 0, 1, 'Stage 1', FALSE, 1000000, 1300000), ('n1', 2, 0, 1, 'Stage 1', FALSE, 2000000, 2300000);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the pulls changes. The caller keys the openings by pull, and the order within a pull stays."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "6343e9f79c8b",
+  "number": 30,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/contact_rows.py:93; src/wowperf/lab/contacts.py:365",
+  "reason": "Only the order of the pulls changes. Hits are joined into contacts by pull and player, and the contacts are then counted, summed or sorted per pull.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('n1', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 2000000, 2300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000), ('n1', 2, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage'), ('n1', 2, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\nINSERT INTO damage_taken (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"overkill\", \"tick\", \"is_aoe\", \"resource_actor\", \"hit_points\", \"max_hit_points\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 50, 11, 900, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400), ('n1', 2, 1, 2005000, 50, 11, 900, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ],
+   [
+    900
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "Only the order of the pulls changes. The contacts are built and used by pull and player, and as sums and counts; at most the last digit of a sum can move."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "3985e9e1d0f8",
+  "number": 31,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'NPC' -> 'NPC_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "No target is an enemy any more, so no damage is returned for any player.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO damage_done (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"tick\", \"is_aoe\", \"subtracts\") VALUES ('n1', 1, 1, 1005000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 1, 2, 1040000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\n",
+  "params": [
+   [
+    "n1"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    300000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "No damage to an enemy is read at all."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "03109fea0ccb",
+  "number": 32,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 3: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/survival_rows.py:165; src/wowperf/lab/player_rows.py:268",
+  "reason": "The seats are only fed to alive_of, whose own query sorts its result again.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('k1', 1, 'others', 3492, 'Ula''tek', 5, 20, TRUE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('k1', 1, 21, 'Player21', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage'), ('k1', 1, 22, 'Player22', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\n",
+  "params": [
+   "damage",
+   [
+    "k1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the players changes. The caller passes the seats to a query that sorts them itself."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "e6042c069d3f",
+  "number": 33,
+  "project": "sydney-bus-reliability",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 1: ASC -> DESC",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Drift is measured from the last departure and not from the first. With departures at :00, :31 and :59 each is within a minute of the first, but two are two minutes apart, so is_clockface turns false.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('a', 'r1', 'wk', '0', '2026-09-22T020011Z'), ('b', 'r1', 'wk', '0', '2026-09-22T020011Z'), ('c', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('a', 's1', 1, '09:00:00', '09:00:00', '1', '0', '2026-09-22T020011Z'), ('a', 's2', 2, '09:20:00', '09:20:00', '1', '0', '2026-09-22T020011Z'), ('b', 's1', 1, '09:31:00', '09:31:00', '1', '0', '2026-09-22T020011Z'), ('b', 's2', 2, '09:51:00', '09:51:00', '1', '0', '2026-09-22T020011Z'), ('c', 's1', 1, '09:59:00', '09:59:00', '1', '0', '2026-09-22T020011Z'), ('c', 's2', 2, '10:19:00', '10:19:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'a', 'r1', 'SCHEDULED', 0, NULL, TRUE), ('2026-09-22', 'b', 'r1', 'SCHEDULED', 0, NULL, TRUE), ('2026-09-22', 'c', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "medium",
+   "reason": "Drift is measured from the last departure and not the first. With departures at 06:00, 06:31 and 06:59 the route is clock-face from the first and not from the last. The comment does not say which to use, but the published answer changes."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "f543ed183ac8",
+  "number": 34,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "g.giver_id -> g.fight_id",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A raid-wide buff that a player gave themself is no longer marked as their own, so it counts as a gift from another player.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\nINSERT INTO buff_bands (\"report_code\", \"fight_id\", \"source_id\", \"target_id\", \"ability_id\", \"start_ms\", \"end_ms\") VALUES ('n1', 1, 11, 11, 2825, 1010000, 1050000);\n",
+  "params": [
+   [
+    "n1"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    300000
+   ],
+   [
+    2825
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A raid-wide buff that a player gave to themself no longer reads as their own."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "9882b6bb5e30",
+  "number": 35,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "t.tick -> t.is_aoe",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Over-time damage and area damage are different flags of the log; a direct area hit would be read as a tick.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\nINSERT INTO damage_taken (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"overkill\", \"tick\", \"is_aoe\", \"resource_actor\", \"hit_points\", \"max_hit_points\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 50, 11, 900, 200000, 0, 0, FALSE, TRUE, 2, 600000, 1000000, 1200, 3400);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ],
+   [
+    900
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A direct hit that is an area hit reads as a tick, and a tick that is not one reads as a direct hit."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "6e212399998a",
+  "number": 36,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "call.departure_s -> call.trip_start_s",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "At a first stop the trip start is that same departure. They differ only when one trip has two rows at its first sequence with different times, which the GTFS key forbids though the table has no constraint.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('a', 'r1', 'wk', '0', '2026-09-22T020011Z'), ('b', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('a', 's1', 1, '09:00:00', '09:00:00', '1', '0', '2026-09-22T020011Z'), ('a', 's2', 2, '09:20:00', '09:20:00', '1', '0', '2026-09-22T020011Z'), ('a', 's1', 1, '09:10:00', '09:10:00', '1', '0', '2026-09-22T020011Z'), ('b', 's1', 1, '09:30:00', '09:30:00', '1', '0', '2026-09-22T020011Z'), ('b', 's2', 2, '09:50:00', '09:50:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'a', 'r1', 'SCHEDULED', 0, NULL, TRUE), ('2026-09-22', 'b', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "The two are equal at a first stop unless the timetable holds two rows for one trip and stop sequence. GTFS makes that pair a key, so such data should not occur."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "f0c1ac1de890",
+  "number": 37,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "hole",
+  "depends_on": "src/wowperf/lab/player_rows.py:407",
+  "reason": "The reader takes the specialisation of the later pull when two were played as often, and the role of the last pull, so the order in time decides whose page is drawn.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('n1', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 2000000, 2300000, 1790000000000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Emberkin', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage'), ('n1', 2, 11, 'Emberkin', 'Hyjal', 'Rogue', 'Subtlety', 700, 'damage');\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   "Emberkin",
+   "Hyjal"
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The pulls of a night come latest first. The page chooses the later of two specialisations played as often, and the role of the last pull, from this order, so it can choose the other one."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "123b134bd078",
+  "number": 38,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'held' -> 'held_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Defensives in the state 'held' are no longer counted; the night page shows that count.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\nINSERT INTO death_kinds (\"report_code\", \"fight_id\", \"actor_id\", \"ts\", \"death_order\", \"before_loss\", \"is_loss\", \"kind\", \"killing_ability_id\", \"took_ms\", \"hits\") VALUES ('n1', 1, 11, 1050000, 1, TRUE, FALSE, 'one_shot', 900, 400, 1);\nINSERT INTO death_defensives (\"report_code\", \"fight_id\", \"actor_id\", \"ts\", \"grp\", \"owner_id\", \"ability_id\", \"name\", \"state\") VALUES ('n1', 1, 11, 1050000, 'own', NULL, 1, 'Evasion', 'held');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A defensive in state 'held' is no longer counted in the held column."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "7a0127845b6d",
+  "number": 39,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'distance_to_nearest_centre_m' -> 'distance_to_nearest_centre_m_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The upper quartile of the distance to a centre becomes NULL for every route.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's4', 4, '08:30:00', '08:30:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO stop_geography_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"sa2_code\", \"sa2_name\", \"gccsa_name\", \"irsd_score\", \"irsd_state_decile\", \"distance_to_nearest_centre_m\", \"vintage\") VALUES ('s1', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 900.0, 5, 100.0, '2026-09-20'), ('s2', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 950.0, 5, 900.0, '2026-09-20'), ('s3', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1000.0, 5, 2500.0, '2026-09-20'), ('s4', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1100.0, 5, 4000.0, '2026-09-20');\nINSERT INTO stop_meshblock_all (\"stop_id\", \"routing_status\", \"person_count\", \"network_distance_m\", \"straight_line_distance_m\", \"vintage\") VALUES ('s1', 'routed', 120, 300.0, 250.0, '2026-09-20'), ('s2', 'routed', 340, 300.0, 250.0, '2026-09-20'), ('s3', 'routed', 560, 300.0, 250.0, '2026-09-20'), ('s4', 'routed', 780, 300.0, 250.0, '2026-09-20');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The upper quartile of the distance to the nearest centre becomes NULL."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "f39e3ee65313",
+  "number": 40,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'others' -> 'others_duckmut'",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "The join keeps only pulls with side = 'ours', so the branch for other guilds' kills never gives a row, whatever text it compares with. Random databases gave no difference.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The join keeps only pulls with side = 'ours'. The changed text is in the branch for the other guilds' kills, so it can never decide a row that is kept."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "cec7441e314b",
+  "number": 41,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/cycle.py:82; src/wowperf/lab/cycle.py:113; src/wowperf/lab/cycle.py:206",
+  "reason": "Only the order of the pulls changes. The readers sort the presses or group the rows by player and pull, and rows of one moment keep their order.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('n1', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 2000000, 2300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000), ('n1', 2, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO casts (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"event_type\", \"source_id\", \"target_id\", \"ability_id\", \"resource_actor\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 'cast', 11, 50, 777, 1, 1000, 2000), ('n1', 2, 1, 2005000, 'cast', 11, 50, 777, 1, 1000, 2000);\n",
+  "params": [
+   [
+    "n1",
+    "n1"
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    11,
+    11
+   ],
+   [
+    300000,
+    300000
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the pulls changes. The readers group the casts by player and pull or sort them again, and the order within a pull stays."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "0a9c574a4999",
+  "number": 42,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'public_holiday' -> 'public_holiday_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Labour Day, a Monday in the project's own calendar, becomes holiday_weekday and no longer public_holiday.",
+  "witness": "INSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-10-05', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A public holiday is no longer recognised, and its day is labelled as a holiday weekday, a Saturday or a Sunday."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "8864d4fd2aea",
+  "number": 43,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'distance_to_nearest_centre_m' -> 'distance_to_nearest_centre_m_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The mean distance to a centre becomes NULL for every route.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's4', 4, '08:30:00', '08:30:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO stop_geography_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"sa2_code\", \"sa2_name\", \"gccsa_name\", \"irsd_score\", \"irsd_state_decile\", \"distance_to_nearest_centre_m\", \"vintage\") VALUES ('s1', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 900.0, 5, 100.0, '2026-09-20'), ('s2', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 950.0, 5, 900.0, '2026-09-20'), ('s3', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1000.0, 5, 2500.0, '2026-09-20'), ('s4', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1100.0, 5, 4000.0, '2026-09-20');\nINSERT INTO stop_meshblock_all (\"stop_id\", \"routing_status\", \"person_count\", \"network_distance_m\", \"straight_line_distance_m\", \"vintage\") VALUES ('s1', 'routed', 120, 300.0, 250.0, '2026-09-20'), ('s2', 'routed', 340, 300.0, 250.0, '2026-09-20'), ('s3', 'routed', 560, 300.0, 250.0, '2026-09-20'), ('s4', 'routed', 780, 300.0, 250.0, '2026-09-20');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The mean distance to the nearest centre becomes NULL."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "a29e0360430f",
+  "number": 44,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/player_rows.py:268; src/wowperf/lab/player_rows.py:469",
+  "reason": "The seats are only fed to alive_of, whose own query sorts its result again, and to a dict of item levels.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('k1', 1, 'others', 3492, 'Ula''tek', 5, 20, TRUE, 40.0, 1000000, 1300000, 1790000000000), ('k1', 2, 'others', 3492, 'Ula''tek', 5, 20, TRUE, 40.0, 2000000, 2300000, 1790000000000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('k1', 1, 21, 'Player21', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage'), ('k1', 2, 21, 'Player21', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\n",
+  "params": [
+   [
+    "k1#1",
+    "k1#2"
+   ],
+   "Rogue",
+   "Outlaw"
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the peers changes. The caller passes the seats to a query that sorts them itself, and fills a dictionary by seat."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "16a68f622e16",
+  "number": 45,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'#' -> '#_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Pulls are given as 'code#fight', so none is found and no moment of the boss's life is returned.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO damage_done (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"tick\", \"is_aoe\", \"subtracts\") VALUES ('n1', 1, 1, 1005000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 1, 2, 1040000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "No pull matches the list of report and fight ids, so the boss's life is read on none."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "69b4bfc4546a",
+  "number": 46,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 3: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/placement_rows.py:182; src/wowperf/lab/placement.py:307; src/wowperf/lab/placement.py:318",
+  "reason": "The hits of a pull come latest first. The reader only collects names, counts windows in sets, takes the most frequent id with a fixed tie rule and later the earliest moment per pull, none of which depends on the order.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO abilities (\"report_code\", \"ability_id\", \"name\", \"icon\") VALUES ('n1', 900, 'Doomscale', 'x.jpg');\nINSERT INTO damage_taken (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"overkill\", \"tick\", \"is_aoe\", \"resource_actor\", \"hit_points\", \"max_hit_points\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 50, 11, 900, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400), ('n1', 1, 2, 1065000, 50, 11, 900, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400);\n",
+  "params": [
+   [
+    "n1"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    300000
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the hits in a pull changes. The callers count windows, count ids and take minima, and none depends on that order."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "8110d6f75cda",
+  "number": 47,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "areas.gccsa_name -> areas.sa2_name",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The city or region column shows the suburb name.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's4', 4, '08:30:00', '08:30:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO stop_geography_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"sa2_code\", \"sa2_name\", \"gccsa_name\", \"irsd_score\", \"irsd_state_decile\", \"distance_to_nearest_centre_m\", \"vintage\") VALUES ('s1', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 900.0, 5, 100.0, '2026-09-20'), ('s2', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 950.0, 5, 900.0, '2026-09-20'), ('s3', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1000.0, 5, 2500.0, '2026-09-20'), ('s4', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1100.0, 5, 4000.0, '2026-09-20');\nINSERT INTO stop_meshblock_all (\"stop_id\", \"routing_status\", \"person_count\", \"network_distance_m\", \"straight_line_distance_m\", \"vintage\") VALUES ('s1', 'routed', 120, 300.0, 250.0, '2026-09-20'), ('s2', 'routed', 340, 300.0, 250.0, '2026-09-20'), ('s3', 'routed', 560, 300.0, 250.0, '2026-09-20'), ('s4', 'routed', 780, 300.0, 250.0, '2026-09-20');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The coverage table shows the SA2's name as the capital-city area."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "c147ea607689",
+  "number": 48,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'holiday_weekday' -> 'holiday_weekday_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Every weekday in the school holidays gets another day_type.",
+  "witness": "INSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-29', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A weekday in the school holidays gets another day_type."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "72ca3554993a",
+  "number": 49,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "fight_id -> target_id",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A position from a hit gets the player id as its fight id, so it no longer joins to its pull.",
+  "witness": "INSERT INTO damage_taken (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"overkill\", \"tick\", \"is_aoe\", \"resource_actor\", \"hit_points\", \"max_hit_points\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 50, 11, 900, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A hit's place is filed under the id of the player and not of the fight, so it joins no pull or a wrong one."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "7f3c4ef7b708",
+  "number": 50,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'others' -> 'others_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "None of the other guilds' chosen kills is returned.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('k1', 1, 'others', 3492, 'Ula''tek', 5, 20, TRUE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000), ('k1', 1, 'kill', 300000, 2, 'P2', 100000);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "No kill of another guild passes the filter any more."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "6e6947782731",
+  "number": 51,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'#' -> '#_duckmut'",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "The '#' is used only in the branch for other guilds' kills, and the join keeps only pulls with side = 'ours'. Random databases gave no difference.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The join keeps only pulls with side = 'ours'. The changed text is in the branch that needs side = 'others', so it can never decide a row that is kept."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "507da2be6c2b",
+  "number": 52,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "valid_from -> service_id",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Service ids are renumbered in every bundle, so the highest one is not in the newest snapshot; the trip takes an old route or direction.",
+  "witness": "INSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', '9', '0', '2026-09-19T173455Z'), ('k1', 'r2', '5', '0', '2026-09-22T020011Z');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The newest description of a trip is chosen by service id, which every bundle renumbers, so an older one can win."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "20bdad50dd7f",
+  "number": 53,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'7084' -> '7084_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The rail replacement routes of agency 7084 come in among the ordinary routes.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z'), ('r_sw', '7084', 'SW2', 'Campsie to Sydenham', '700', '2026-09-22T020011Z');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Agency 7084, a rail-replacement operator, is no longer left out of the ordinary routes."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "b0d920d23b48",
+  "number": 54,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 3: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/boss_life_rows.py:101",
+  "reason": "The kinds are read into separate places (steps, end, openings), and the order in time within each kind stays.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO damage_done (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"tick\", \"is_aoe\", \"subtracts\") VALUES ('n1', 1, 1, 1005000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 1, 2, 1040000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the kinds of moment within a pull changes. The caller puts each kind in its own collection, and the order within a kind stays."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "fb1b8cd1e7cf",
+  "number": 55,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/placement_rows.py:140",
+  "reason": "Only the order of the pulls changes. The only reader files the rows in a dict by player and pull; the order within each stays.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('n1', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 2000000, 2300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000), ('n1', 2, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'tank'), ('n1', 2, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'tank');\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL), ('n1', 2, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO damage_taken (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"overkill\", \"tick\", \"is_aoe\", \"resource_actor\", \"hit_points\", \"max_hit_points\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 50, 11, 1, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400), ('n1', 2, 1, 2005000, 50, 11, 1, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400);\n",
+  "params": [
+   [
+    "n1",
+    "n1"
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    11,
+    11
+   ],
+   [
+    300000,
+    300000
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the pulls changes. The caller keys the hits by player and pull and looks them up; the order within one stays."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "f55af370deac",
+  "number": 56,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 3: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/cycle_rows.py:250",
+  "reason": "Only the order of the bosses in a pull changes. The only reader files the rows in a dict by pull and boss; the order in time within each stays.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL), ('n1', 1, 51, 240051, 'Enemy 51', 'NPC', 'Boss', NULL);\nINSERT INTO damage_done (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"tick\", \"is_aoe\", \"subtracts\") VALUES ('n1', 1, 1, 1005000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 1, 2, 1006000, 11, 51, 1, 500000, 0, FALSE, FALSE, FALSE);\n",
+  "params": [
+   [
+    "n1"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    300000
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the bosses within a pull changes. The caller keys the spans by pull and boss, and their order within a boss stays."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "163b3b2804ed",
+  "number": 57,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "r.reach_ms -> r.since_phase_ms",
+  "label": "equivalent",
+  "depends_on": null,
+  "reason": "The changed value is only used in cut_ms, and the outer query does not select or filter on cut_ms. Random databases gave no difference.",
+  "witness": null,
+  "params": null,
+  "reader_a": {
+   "label": "equivalent",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "equivalent",
+   "confidence": "high",
+   "reason": "The changed expression is cut_ms, a column of the subquery that the outer SELECT and its ORDER BY never use. No row can change."
+  },
+  "maintainer": "equivalent"
+ },
+ {
+  "id": "e8fc85849a20",
+  "number": 58,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'irsd_score' -> 'irsd_score_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The lower quartile of the disadvantage score becomes NULL for every route.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's4', 4, '08:30:00', '08:30:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO stop_geography_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"sa2_code\", \"sa2_name\", \"gccsa_name\", \"irsd_score\", \"irsd_state_decile\", \"distance_to_nearest_centre_m\", \"vintage\") VALUES ('s1', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 900.0, 5, 100.0, '2026-09-20'), ('s2', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 950.0, 5, 900.0, '2026-09-20'), ('s3', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1000.0, 5, 2500.0, '2026-09-20'), ('s4', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1100.0, 5, 4000.0, '2026-09-20');\nINSERT INTO stop_meshblock_all (\"stop_id\", \"routing_status\", \"person_count\", \"network_distance_m\", \"straight_line_distance_m\", \"vintage\") VALUES ('s1', 'routed', 120, 300.0, 250.0, '2026-09-20'), ('s2', 'routed', 340, 300.0, 250.0, '2026-09-20'), ('s3', 'routed', 560, 300.0, 250.0, '2026-09-20'), ('s4', 'routed', 780, 300.0, 250.0, '2026-09-20');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The lower quartile of the SEIFA score becomes NULL."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "afa0de84bdb8",
+  "number": 59,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'>30' -> '>30_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Cells with a mean headway above 30 minutes get another band label.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z'), ('k2', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('k2', 's1', 1, '08:40:00', '08:40:00', '1', '0', '2026-09-22T020011Z'), ('k2', 's2', 2, '08:50:00', '08:50:00', '1', '0', '2026-09-22T020011Z'), ('k2', 's3', 3, '09:00:00', '09:00:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE), ('2026-09-22', 'k2', 'r1', 'SCHEDULED', 0, NULL, TRUE);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The band of a cell with a mean headway over 30 minutes gets another name."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "dc872d06794f",
+  "number": 60,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 3: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/survival_rows.py:121",
+  "reason": "Own tools and consumables come in the other order, but the reader files them in separate lists by group and the order within a group stays.",
+  "witness": "INSERT INTO death_defensives (\"report_code\", \"fight_id\", \"actor_id\", \"ts\", \"grp\", \"owner_id\", \"ability_id\", \"name\", \"state\") VALUES ('n1', 1, 11, 1050000, 'own', NULL, 1, 'Evasion', 'ready'), ('n1', 1, 11, 1050000, 'consumable', NULL, 2, 'Healthstone', 'ready');\n",
+  "params": [
+   [
+    "n1"
+   ],
+   [
+    1
+   ],
+   [
+    11
+   ],
+   [
+    300000
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the two groups at one death changes. The caller puts them in separate lists by group, each in the same order as before."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "b6cbf9611134",
+  "number": 61,
+  "project": "sydney-bus-reliability",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 1: ASC -> DESC",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The weights add up from the highest value down, so the lowest value reaches every share and the quartiles and the median all become the minimum.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's4', 4, '08:30:00', '08:30:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO stop_geography_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"sa2_code\", \"sa2_name\", \"gccsa_name\", \"irsd_score\", \"irsd_state_decile\", \"distance_to_nearest_centre_m\", \"vintage\") VALUES ('s1', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 900.0, 5, 100.0, '2026-09-20'), ('s2', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 950.0, 5, 900.0, '2026-09-20'), ('s3', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1000.0, 5, 2500.0, '2026-09-20'), ('s4', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1100.0, 5, 4000.0, '2026-09-20');\nINSERT INTO stop_meshblock_all (\"stop_id\", \"routing_status\", \"person_count\", \"network_distance_m\", \"straight_line_distance_m\", \"vintage\") VALUES ('s1', 'routed', 120, 300.0, 250.0, '2026-09-20'), ('s2', 'routed', 340, 300.0, 250.0, '2026-09-20'), ('s3', 'routed', 560, 300.0, 250.0, '2026-09-20'), ('s4', 'routed', 780, 300.0, 250.0, '2026-09-20');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The cumulative weight runs from the highest value down, so the weighted quartiles and median are wrong."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "211a055b0307",
+  "number": 62,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/boss_life.py:125; src/wowperf/lab/boss_life_rows.py:125",
+  "reason": "Only the order of the pulls changes. The readers take medians by size, counts, and dicts by pull, and the later query sorts again.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000), ('n1', 2, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 2000000, 2300000, 1790000000000);\n",
+  "params": [
+   3492,
+   5,
+   3492,
+   5
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the pulls changes. The callers take medians, counts and dictionaries by pull from the list, so nothing can tell."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "f0679a1f62e7",
+  "number": 63,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'skipped' -> 'skipped_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A call that the feed marks SKIPPED is no longer counted in n_skipped.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO fact_trip_stop (\"service_date\", \"trip_id\", \"stop_sequence\", \"final_predicted_arrival_utc\", \"final_predicted_departure_utc\", \"schedule_relationship\", \"lost_tracking\", \"is_reliable\", \"stop_id\", \"last_update_at_utc\") VALUES ('2026-09-22', 'k1', 1, '2026-09-22 08:00:30+10', '2026-09-22 08:00:30+10', 'SCHEDULED', FALSE, TRUE, 's1', '2026-09-22 08:00:30+10'), ('2026-09-22', 'k1', 2, NULL, NULL, 'SKIPPED', FALSE, TRUE, 's2', NULL), ('2026-09-22', 'k1', 3, '2026-09-22 08:21:00+10', '2026-09-22 08:21:00+10', 'SCHEDULED', FALSE, TRUE, 's3', '2026-09-22 08:21:00+10');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A skipped call is no longer counted in the trip's n_skipped."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "25be61165739",
+  "number": 64,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "d.in_phase_ms -> d.at_ms",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A death after the first phase gets its time in the pull and not its time in the phase.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO phase_windows (\"report_code\", \"fight_id\", \"seq\", \"phase_id\", \"name\", \"is_intermission\", \"start_ms\", \"end_ms\") VALUES ('n1', 1, 0, 1, 'Stage 1', FALSE, 1000000, 1100000), ('n1', 1, 1, 2, 'Stage 2', FALSE, 1100000, 1300000);\nINSERT INTO death_kinds (\"report_code\", \"fight_id\", \"actor_id\", \"ts\", \"death_order\", \"before_loss\", \"is_loss\", \"kind\", \"killing_ability_id\", \"took_ms\", \"hits\") VALUES ('n1', 1, 11, 1150000, 1, TRUE, FALSE, 'one_shot', 900, 400, 1);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A death in a later phase is placed at its time in the pull and not in the phase."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "298e199c02c4",
+  "number": 65,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "route_long_name -> route_short_name",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The long name of every school route becomes its short name.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r_school', '2459', 'S265', 'Kirrawee PS to Kirrawee HS', '712', '2026-09-22T020011Z');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The school route's long name shows its short name. No other view reads the column, but it is in the view's rows."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "490dcd5d9a39",
+  "number": 66,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "geography.distance_to_nearest_centre_m -> geography.irsd_score",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The distance figures are made of disadvantage scores.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's4', 4, '08:30:00', '08:30:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO stop_geography_all (\"stop_id\", \"stop_lat\", \"stop_lon\", \"sa2_code\", \"sa2_name\", \"gccsa_name\", \"irsd_score\", \"irsd_state_decile\", \"distance_to_nearest_centre_m\", \"vintage\") VALUES ('s1', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 900.0, 5, 100.0, '2026-09-20'), ('s2', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 950.0, 5, 900.0, '2026-09-20'), ('s3', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1000.0, 5, 2500.0, '2026-09-20'), ('s4', -33.87, 151.2, '117031337', 'Sydney - Haymarket', 'Greater Sydney', 1100.0, 5, 4000.0, '2026-09-20');\nINSERT INTO stop_meshblock_all (\"stop_id\", \"routing_status\", \"person_count\", \"network_distance_m\", \"straight_line_distance_m\", \"vintage\") VALUES ('s1', 'routed', 120, 300.0, 250.0, '2026-09-20'), ('s2', 'routed', 340, 300.0, 250.0, '2026-09-20'), ('s3', 'routed', 560, 300.0, 250.0, '2026-09-20'), ('s4', 'routed', 780, 300.0, 250.0, '2026-09-20');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The distance summary of a route is computed from the SEIFA score."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "574165415a78",
+  "number": 67,
+  "project": "sydney-bus-reliability",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 2: ASC -> DESC",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "The trip id only orders buses predicted to leave at the same instant. When those are scheduled in different hours the zero gap moves to the other hour, but the query has no real reason to prefer one, so this is the order of a tie.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('a', 'r1', 'wk', '0', '2026-09-22T020011Z'), ('b', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('a', 's1', 1, '07:48:00', '07:48:00', '1', '0', '2026-09-22T020011Z'), ('a', 's2', 2, '07:58:00', '07:58:00', '1', '0', '2026-09-22T020011Z'), ('a', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z'), ('b', 's1', 1, '07:55:00', '07:55:00', '1', '0', '2026-09-22T020011Z'), ('b', 's2', 2, '08:05:00', '08:05:00', '1', '0', '2026-09-22T020011Z'), ('b', 's3', 3, '08:30:00', '08:30:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'a', 'r1', 'SCHEDULED', 0, NULL, TRUE), ('2026-09-22', 'b', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO fact_trip_stop (\"service_date\", \"trip_id\", \"stop_sequence\", \"final_predicted_arrival_utc\", \"final_predicted_departure_utc\", \"schedule_relationship\", \"lost_tracking\", \"is_reliable\", \"stop_id\", \"last_update_at_utc\") VALUES ('2026-09-22', 'a', 2, '2026-09-22 08:05:00+10', '2026-09-22 08:05:00+10', 'SCHEDULED', FALSE, TRUE, 's2', '2026-09-22 08:05:00+10'), ('2026-09-22', 'b', 2, '2026-09-22 08:05:00+10', '2026-09-22 08:05:00+10', 'SCHEDULED', FALSE, TRUE, 's2', '2026-09-22 08:05:00+10');\n",
+  "params": null,
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "The key orders only trips observed at the same instant. The gap then goes to one hour or the other and the 0 to the other one: an order of ties that the trip id settles arbitrarily."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "15c1d3114ed2",
+  "number": 68,
+  "project": "wowperf",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 3: ASC -> DESC",
+  "label": "neither",
+  "depends_on": "src/wowperf/lab/contact_rows.py:135",
+  "reason": "Only the order of the players changes. The only reader files the rows in a dict by pull and player; the order of the abilities within each stays.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage'), ('n1', 1, 12, 'Player12', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\nINSERT INTO damage_taken (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"overkill\", \"tick\", \"is_aoe\", \"resource_actor\", \"hit_points\", \"max_hit_points\", \"x\", \"y\") VALUES ('n1', 1, 1, 1005000, 50, 11, 900, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400), ('n1', 1, 2, 1005000, 50, 12, 900, 200000, 0, 0, FALSE, FALSE, 2, 600000, 1000000, 1200, 3400);\n",
+  "params": [
+   3492,
+   5,
+   [
+    "n1"
+   ],
+   [
+    "k1#1"
+   ]
+  ],
+  "reader_a": {
+   "label": "neither",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "high",
+   "reason": "Only the order of the players' rows changes. The one caller puts them in a dictionary by pull and player, and the order within a player stays."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "7025c77941cf",
+  "number": 69,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "f.fight_id -> f.encounter_id",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A fight id is never the encounter id in practice, so no hit joins its pull and the damage dealt is 0.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO pull_reach (\"report_code\", \"fight_id\", \"outcome\", \"reach_ms\", \"phase_id\", \"phase_name\", \"since_phase_ms\") VALUES ('n1', 1, 'lost', 300000, 2, 'P2', 100000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 1, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO damage_done (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"tick\", \"is_aoe\", \"subtracts\") VALUES ('n1', 1, 1, 1005000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 1, 2, 1040000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE);\n",
+  "params": [
+   3492,
+   5,
+   3492,
+   5
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The fight is matched on its encounter id, so the damage dealt to the boss reads as 0."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "f55f16321a7f",
+  "number": 70,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "w.fight_id -> w.seq",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A hit is matched to a window whose number equals the fight id and not to the windows of its own fight, so the boss's stretches in several phases melt into one.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 3, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 3000000, 3300000, 1790000000000);\nINSERT INTO actors (\"report_code\", \"fight_id\", \"actor_id\", \"game_id\", \"name\", \"actor_type\", \"sub_type\", \"pet_owner\") VALUES ('n1', 3, 50, 240050, 'Enemy 50', 'NPC', 'Boss', NULL);\nINSERT INTO phase_windows (\"report_code\", \"fight_id\", \"seq\", \"phase_id\", \"name\", \"is_intermission\", \"start_ms\", \"end_ms\") VALUES ('n1', 3, 0, 1, 'Stage 1', FALSE, 3000000, 3100000), ('n1', 3, 1, 2, 'Stage 2', FALSE, 3100000, 3300000);\nINSERT INTO damage_done (\"report_code\", \"fight_id\", \"seq\", \"ts\", \"source_id\", \"target_id\", \"ability_id\", \"amount\", \"absorbed\", \"tick\", \"is_aoe\", \"subtracts\") VALUES ('n1', 3, 1, 3005000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 3, 2, 3090000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE), ('n1', 3, 3, 3150000, 11, 50, 1, 500000, 0, FALSE, FALSE, FALSE);\n",
+  "params": [
+   [
+    "n1"
+   ],
+   [
+    3
+   ],
+   [
+    11
+   ],
+   [
+    300000
+   ]
+  ],
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The phase window is matched on its sequence number, so the boss's hit spans are no longer split by phase."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "69fac4fbcf75",
+  "number": 71,
+  "project": "sydney-bus-reliability",
+  "operator": "column_swap",
+  "change": "stop.stop_id -> stop.trip_id",
+  "label": "neither",
+  "depends_on": null,
+  "reason": "The trip id is the same for all rows compared, so the second key no longer decides. It matters only when two rows are at one sequence and neither is at the timetabled stop, where the project defines no right row; the choice then depends on the scan order.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO fact_trip_stop (\"service_date\", \"trip_id\", \"stop_sequence\", \"final_predicted_arrival_utc\", \"final_predicted_departure_utc\", \"schedule_relationship\", \"lost_tracking\", \"is_reliable\", \"stop_id\", \"last_update_at_utc\") VALUES ('2026-09-22', 'k1', 1, '2026-09-22 08:00:30+10', '2026-09-22 08:00:30+10', 'SCHEDULED', FALSE, TRUE, 's1', '2026-09-22 08:00:30+10'), ('2026-09-22', 'k1', 2, '2026-09-22 08:11:00+10', '2026-09-22 08:11:00+10', 'SCHEDULED', FALSE, TRUE, 's8', '2026-09-22 08:11:00+10'), ('2026-09-22', 'k1', 2, '2026-09-22 08:14:00+10', '2026-09-22 08:14:00+10', 'SCHEDULED', FALSE, TRUE, 's9', '2026-09-22 08:14:00+10'), ('2026-09-22', 'k1', 3, '2026-09-22 08:21:00+10', '2026-09-22 08:21:00+10', 'SCHEDULED', FALSE, TRUE, 's3', '2026-09-22 08:21:00+10');\n",
+  "params": null,
+  "reader_a": {
+   "label": "neither",
+   "confidence": "medium"
+  },
+  "reader_b": {
+   "label": "neither",
+   "confidence": "medium",
+   "reason": "The second sort key decides only when a call has two or more rows and none is at the timetabled stop. The project states no rule for that choice, and the mutant leaves it open. With one row at the timetabled stop, or one stray row, nothing changes."
+  },
+  "maintainer": "neither"
+ },
+ {
+  "id": "d28535d36523",
+  "number": 72,
+  "project": "sydney-bus-reliability",
+  "operator": "order_reverse",
+  "change": "ORDER BY key 1: DESC -> ASC",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A route whose name, operator or type changes must take its newest row; the change takes the oldest.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-19T173455Z'), ('r1', '2459', '400', 'Bondi Junction to Burwood', '700', '2026-09-22T020011Z');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The view keeps the oldest description of a route instead of the newest, so a renamed route has its old name."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "7a9b4822a190",
+  "number": 73,
+  "project": "wowperf",
+  "operator": "column_swap",
+  "change": "f.difficulty -> f.encounter_id",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "The difficulty column holds the encounter id, and the night page filters this view on difficulty.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO players (\"report_code\", \"fight_id\", \"actor_id\", \"name\", \"server\", \"class_name\", \"spec\", \"item_level\", \"role\") VALUES ('n1', 1, 11, 'Player11', 'Hyjal', 'Rogue', 'Outlaw', 700, 'damage');\nINSERT INTO death_kinds (\"report_code\", \"fight_id\", \"actor_id\", \"ts\", \"death_order\", \"before_loss\", \"is_loss\", \"kind\", \"killing_ability_id\", \"took_ms\", \"hits\") VALUES ('n1', 1, 11, 1050000, 1, TRUE, FALSE, 'one_shot', 900, 400, 1);\nINSERT INTO death_defensives (\"report_code\", \"fight_id\", \"actor_id\", \"ts\", \"grp\", \"owner_id\", \"ability_id\", \"name\", \"state\") VALUES ('n1', 1, 11, 1050000, 'own', NULL, 1, 'Evasion', 'held');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "The difficulty column shows the encounter id, so a reader that filters on difficulty finds nothing."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "61e4a3a3f1f9",
+  "number": 74,
+  "project": "sydney-bus-reliability",
+  "operator": "text",
+  "change": "'absent' -> 'absent_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "A call that the feed never mentioned is no longer counted in n_unknown.",
+  "witness": "INSERT INTO dim_route_all (\"route_id\", \"agency_id\", \"route_short_name\", \"route_long_name\", \"route_type\", \"valid_from\") VALUES ('r1', '2459', '400', 'Bondi to Burwood', '700', '2026-09-22T020011Z');\nINSERT INTO dim_trip_all (\"trip_id\", \"route_id\", \"service_id\", \"direction_id\", \"valid_from\") VALUES ('k1', 'r1', 'wk', '0', '2026-09-22T020011Z');\nINSERT INTO dim_scheduled_stop_time_all (\"trip_id\", \"stop_id\", \"stop_sequence\", \"arrival_time\", \"departure_time\", \"timepoint\", \"pickup_type\", \"valid_from\") VALUES ('k1', 's1', 1, '08:00:00', '08:00:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's2', 2, '08:10:00', '08:10:00', '1', '0', '2026-09-22T020011Z'), ('k1', 's3', 3, '08:20:00', '08:20:00', '1', '0', '2026-09-22T020011Z');\nINSERT INTO fact_trip (\"service_date\", \"trip_id\", \"route_id\", \"final_status\", \"canceled_polls\", \"first_canceled_at_utc\", \"had_vehicle\") VALUES ('2026-09-22', 'k1', 'r1', 'SCHEDULED', 0, NULL, TRUE);\nINSERT INTO fact_trip_stop (\"service_date\", \"trip_id\", \"stop_sequence\", \"final_predicted_arrival_utc\", \"final_predicted_departure_utc\", \"schedule_relationship\", \"lost_tracking\", \"is_reliable\", \"stop_id\", \"last_update_at_utc\") VALUES ('2026-09-22', 'k1', 1, '2026-09-22 08:00:30+10', '2026-09-22 08:00:30+10', 'SCHEDULED', FALSE, TRUE, 's1', '2026-09-22 08:00:30+10'), ('2026-09-22', 'k1', 3, '2026-09-22 08:21:00+10', '2026-09-22 08:21:00+10', 'SCHEDULED', FALSE, TRUE, 's3', '2026-09-22 08:21:00+10');\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "Calls the feed never mentioned are absent, and n_unknown no longer counts them."
+  },
+  "maintainer": "hole"
+ },
+ {
+  "id": "607bf8e8b949",
+  "number": 75,
+  "project": "wowperf",
+  "operator": "text",
+  "change": "'scripted' -> 'scripted_duckmut'",
+  "label": "hole",
+  "depends_on": null,
+  "reason": "Deaths of the kind 'scripted' are no longer counted in their column.",
+  "witness": "INSERT INTO fights (\"report_code\", \"fight_id\", \"side\", \"encounter_id\", \"boss_name\", \"difficulty\", \"size\", \"kill\", \"boss_percentage\", \"start_ms\", \"end_ms\", \"report_start_ms\") VALUES ('n1', 1, 'ours', 3492, 'Ula''tek', 5, 20, FALSE, 40.0, 1000000, 1300000, 1790000000000);\nINSERT INTO death_kinds (\"report_code\", \"fight_id\", \"actor_id\", \"ts\", \"death_order\", \"before_loss\", \"is_loss\", \"kind\", \"killing_ability_id\", \"took_ms\", \"hits\") VALUES ('n1', 1, 11, 1050000, 1, TRUE, FALSE, 'scripted', 900, 400, 1);\n",
+  "params": null,
+  "reader_a": {
+   "label": "hole",
+   "confidence": "high"
+  },
+  "reader_b": {
+   "label": "hole",
+   "confidence": "high",
+   "reason": "A death of kind 'scripted' is no longer counted in the scripted column."
+  },
+  "maintainer": "hole"
+ }
+]

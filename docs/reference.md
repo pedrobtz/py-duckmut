@@ -21,7 +21,7 @@ Without `--duckmut` or `--duckmut-record` the plugin does nothing and leaves Duc
 | `--duckmut-since REF` | Judge only the queries and views that [changed](#only-what-changed) since the last commit that `HEAD` shares with `REF`, such as `origin/main`. |
 | `--duckmut-test-queries` | Also judge the queries that are [written only in the tests](#queries-written-in-tests). |
 | `--duckmut-accept` | Add the changes that survive to `duckmut-accepted.json`, so that [later runs leave them out](#accepted-changes). |
-| `--duckmut-with NAME` | Also make the changes of this kind, which is [off by default](changes.md#off-by-default), such as `column_swap`. Can be given more than once. |
+| `--duckmut-with NAME` | Also make the changes of this kind, which is [off by default](changes.md#off-by-default), such as `ranking`. Can be given more than once. |
 | `--duckmut-timeout SECONDS` | Stop DuckDB if a test takes this much longer with a change than without. The default is 10. It cannot stop Python code: if a change makes a loop in your test or program endless, the run hangs. |
 | `--duckmut-fail-under PERCENT` | Fail if the score is lower, or if nothing could be judged. It does not fail if there was nothing to judge because of `--duckmut-since` or because all is accepted. It does fail if all queries are left out because they are written in the tests. |
 | `--duckmut-json FILE` | Also write the result to a file. |
@@ -55,7 +55,13 @@ them read the changed one. If not, the change is "not judged". The most common r
 - **A fixture, setUp or tearDown failed**, and not because of the change as far as duckmut can tell. If
   a fixture or `setUp` fails after the changed query ran in a fixture, the change was noticed. A
   failure after the `yield` of a fixture or in `tearDown` is never used as a result.
+- **DuckDB refuses the changed query in each of its tests, at least once.** See below.
 - **None of its tests can be used**, because they fail with nothing changed.
+
+DuckDB can refuse a changed query in one test and not in another, for example if only one of them has a
+table with the other column. That says nothing about the rows, so the first test does not count for this
+change, neither as noticed nor as passed. The other tests decide. If DuckDB refuses the query
+wherever it runs, the change is invalid. An error from the rows, such as a cast that fails, does count.
 
 ## Queries in fixtures
 
