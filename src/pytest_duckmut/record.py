@@ -51,13 +51,16 @@ FIRST = ("query", "table_name", "view_name")
 
 OUTSIDE = "run outside a test's body, such as in a fixture"
 NOT_SELECT = "not a SELECT"
-NOT_SERIALISED = "a SELECT that DuckDB does not serialise, such as a PIVOT"
+NOT_SERIALISED = "a SELECT that DuckDB does not serialise, such as a PIVOT without IN"
 RELATION = "built with relation methods"
 RAISED = "raised an error"
 NOT_LAST = "a SELECT that is not the last statement of its string"
 CHANGED = "a view that the same string may have changed before reading it"
 NOT_TEXT = "not given as text"
-NOT_CHANGED = "it may also read the view in a statement that duckmut cannot change, such as a PIVOT"
+NOT_CHANGED = (
+    "it may also read the view in a statement that duckmut cannot change,"
+    " such as a PIVOT without IN"
+)
 
 SELECTS = ("SELECT", "MULTI")  # DuckDB makes several statements of a PIVOT
 # Statements after which a name still means what it did.
@@ -69,6 +72,9 @@ START_WORDS = ("with", "select", "from")
 MOST_STARTS = 10  # to try, or a long statement takes quadratic time
 READ_WORDS = (*START_WORDS, "pivot", "unpivot", "summarize", "describe", "show")
 WRITES = ("insert", "update", "delete", "merge")  # what can come after a WITH
+COMMENT = re.compile(  # or a text in quotes, which can hold what looks like one
+    r"""('(?:[^']|'')*'|"(?:[^"]|"")*"|\$(\w*)\$.*?\$\2\$)|--[^\n]*|/\*.*?\*/""", re.S
+)
 COMMENTS = r"(?:\s|--[^\n]*(?:\n|$)|/\*.*?\*/)*"
 CREATE = r"\bcreate\s+(?:or\s+replace\s+)?(?:temp(?:orary)?\s+)?"
 READS_NOTHING = re.compile(rf"{COMMENTS}{CREATE}(?:view|macro|function)\b", re.I | re.S)
@@ -347,7 +353,8 @@ class Recorded:
 
     @property
     def title(self) -> str:
-        what = f"view {self.view}" if self.view else " ".join(self.sql.split())
+        what = f"view {self.view}" if self.view else COMMENT.sub(lambda m: m[1] or " ", self.sql)
+        what = " ".join(what.split())
         return what if len(what) <= 60 else what[:57] + "..."
 
 
@@ -679,10 +686,10 @@ class Recorder:
         tests = len({test for r in found for test in r.tests})
         yield (
             f"{len(found) - views} queries and {views} views, read by {tests} tests:"
-            f" {sum(len(r.mutants) for r in found)} mutants"
+            f" {sum(len(r.mutants) for r in found)} changes"
         )
         for r in found:
-            yield f"  {r.title:<60} {len(r.mutants):>4} mutants {len(r.tests):>4} tests"
+            yield f"  {r.title:<60} {len(r.mutants):>4} changes {len(r.tests):>4} tests"
         yield from self.reasons()
 
     def reasons(self) -> Iterator[str]:

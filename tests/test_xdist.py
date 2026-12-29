@@ -8,9 +8,11 @@ import subprocess
 import sys
 import time
 from contextlib import suppress
+from types import SimpleNamespace
 
 import pytest
 
+from pytest_duckmut.workers import Controller, Suite
 from tests.test_mutate import CONFTEST, OF_V, Found
 
 pytest_plugins = ["pytester"]
@@ -181,7 +183,7 @@ def test_options_and_the_exit_status(mutate):
     assert set(found.verdicts(sql="SELECT x FROM v").values()) <= {None}
     nothing = mutate(WEAK, "-n2", "--duckmut-only=nope", "--duckmut-fail-under=0")
     assert nothing.result.ret == pytest.ExitCode.TESTS_FAILED
-    assert "no recorded view, mutant or query matches 'nope'" in nothing.text
+    assert "no view, change or query matches 'nope'" in nothing.text
 
 
 def test_a_run_that_pytest_stops_is_not_judged(mutate):
@@ -194,8 +196,21 @@ def test_a_run_that_pytest_stops_is_not_judged(mutate):
         assert "No change was judged, because the tests were not all run." in str(
             found.result.outlines
         )
+        assert set(found.json) == {"recorded", "not_mutated", "lost"}
         assert set(found.verdicts(view="main.v").values()) == {None}
         assert found.result.ret != 0
+
+
+@pytest.mark.parametrize(("most", "stops"), [(2, True), (3, False), (0, False)])
+def test_failures_in_two_workers_add_up_to_maxfail(most, stops):
+    """xdist stops too, but the workers may be heard before it has counted their failures."""
+    suites = [Suite(None, {}, failed=1, broken=0, stopped=False) for _ in range(2)]
+    controller = SimpleNamespace(
+        nodes={i: SimpleNamespace(suite=suite) for i, suite in enumerate(suites)},
+        option=SimpleNamespace(maxfail=most, continue_on_collection_errors=False),
+        xdist=SimpleNamespace(shouldstop=False),
+    )
+    assert Controller.stopped(controller) is stops
 
 
 @pytest.mark.parametrize("mode", ["--duckmut", "--duckmut-record"])
@@ -263,6 +278,22 @@ def test_what_fails_in_one_worker_is_left_out_in_all(mutate):
     # test_strong would have killed all four.
     assert "test_strong" in found.left_out
     assert found.json["counts"] == {"survived": 3, "killed": 1}
+
+
+def test_the_limit_is_for_the_worker_in_which_a_test_takes_longest(mutate):
+    found = mutate(
+        """
+        import os
+        import time
+
+        def test_it(con):
+            time.sleep(os.environ["PYTEST_XDIST_WORKER"] == "gw0")
+            assert con.execute("SELECT x FROM v").fetchall() == [(2,), (3,)]
+        """,
+        "-n2",
+        "--duckmut-timeout=0.9",
+    )
+    assert set(found.verdicts(view="main.v").values()) == {"killed"}
 
 
 def test_what_a_change_leaves_behind_counts_for_every_piece(mutate):
@@ -364,6 +395,12 @@ def test_nothing_survives_if_a_worker_dies_in_the_suites_own_run(mutate):
     assert verdicts <= {"killed", "not judged"}
     assert LOST in {m.get("reason") for e in found.json["recorded"] for m in e["mutants"]}
     assert "what these" in found.text
+
+
+def test_nothing_is_changed_if_the_only_worker_dies(mutate):
+    found = mutate("import os\n\ndef test_it(con): os._exit(1)", "-n1", failed=1)
+    assert "Nothing was changed, because a worker died before it said" in found.text
+    assert "Score" not in found.text
 
 
 def test_an_interrupt_in_a_worker_stops_the_run(mutate):

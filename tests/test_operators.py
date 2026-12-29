@@ -45,6 +45,8 @@ CASES = [
     ("aggregate", "count(x) -> count(*)", "SELECT count(y) FROM a", [(3,)], [(4,)]),
     ("aggregate", "count(DISTINCT x) -> count(x)", "SELECT count(DISTINCT x) FROM a",
      [(3,)], [(4,)]),
+    ("aggregate", "sum(DISTINCT x) -> sum(x)", "SELECT sum(DISTINCT y) FROM a", [(30,)], [(50,)]),
+    ("aggregate", "avg(DISTINCT x) -> avg(x)", "SELECT avg(DISTINCT y) FROM a", [(15,)], [(50 / 3,)]),
     ("set_operation", "UNION ALL -> UNION", UNION_ALL,
      [(1,), (2,), (2,), (2,), (3,), (4,)], [(1,), (2,), (3,), (4,)]),
     ("set_operation", "UNION ALL -> INTERSECT", UNION_ALL,
@@ -60,6 +62,8 @@ CASES = [
      [(3,)], [(1,)]),
     ("order_drop", "drop ORDER BY key 1", "SELECT x FROM a ORDER BY x DESC LIMIT 1",
      [(3,)], [(1,)]),
+    ("order_drop", "drop ORDER BY key 2", "SELECT p, q FROM (SELECT DISTINCT ON (p) p, q "
+     "FROM (VALUES (1, 5), (1, 7)) t(p, q) ORDER BY p, q DESC)", [(1, 7)], [(1, 5)]),
     ("filter_drop", "drop WHERE", "SELECT x FROM a WHERE x > 1",
      [(2,), (2,), (3,)], [(1,), (2,), (2,), (3,)]),
     ("filter_drop", "drop HAVING", "SELECT x FROM a GROUP BY x HAVING count(*) > 1",
@@ -109,6 +113,8 @@ CASES = [
      [(1, 1), (2, 2), (2, 2), (3, 1)], [(1, 4), (2, 4), (2, 4), (3, 4)]),
     ("lag_lead", "lag() -> lead()", "SELECT x, lag(x) OVER (ORDER BY x) FROM a",
      [(1, N), (2, 1), (2, 2), (3, 2)], [(1, 2), (2, 2), (2, 3), (3, N)]),
+    ("lag_lead", "lead() -> lag()", "SELECT x, lead(x) OVER (ORDER BY x) FROM a",
+     [(1, 2), (2, 2), (2, 3), (3, N)], [(1, N), (2, 1), (2, 2), (3, 2)]),
     ("ranking", "rank() -> dense_rank()", RANK,
      [(1, 1), (2, 2), (2, 2), (3, 4)], [(1, 1), (2, 2), (2, 2), (3, 3)]),
     ("ranking", "rank() -> row_number()", RANK,
@@ -231,6 +237,7 @@ TO_FULL = "INNER JOIN -> FULL JOIN"
 JOINED = "a JOIN b ON a.x = b.x"
 A_B = f"SELECT a.x, b.z FROM {JOINED}"
 TWICE = [(2, "two"), (2, "two")]
+TWO_UPS = [(1, 1), (2, 2), (2, 2)]
 TO_ROWS, DENSE = "RANGE -> ROWS", "rank() -> dense_rank()"
 BY_ID = "SELECT id, sum(1) OVER (ORDER BY id) FROM parent"
 AROUND = "SELECT first_value(x) OVER (ORDER BY x ROWS BETWEEN 1 PRECEDING AND 3 FOLLOWING) FROM a"
@@ -346,6 +353,9 @@ KEPT = {
          [(2,), (3,), (4,)], [(2,), (2,), (2,), (3,), (4,)]),
     "the last UNION":
         (f"{TO_ALL} (number 2)", THREE, [(1,), (2,), (3,), (4,)], [(1,), (1,), (2,), (3,), (4,)]),
+    "the first UNION ALL of three parts":
+        ("UNION ALL -> UNION (number 1)", CHAIN,
+         [(1,), (2,), (2,), (2,), (3,), (4,), (9,)], [(1,), (2,), (3,), (4,), (9,)]),
     "a UNION that is counted":
         (TO_ALL, "SELECT count(*) FROM (SELECT x FROM a UNION SELECT 2)", [(3,)], [(5,)]),
     "a foreign key that can be NULL":
@@ -371,6 +381,9 @@ KEPT = {
         (TO_INNER, "SELECT q.id, p.id FROM parent q FULL JOIN child c ON c.id = q.id "
          "LEFT JOIN parent p ON c.up = p.id",
          [(1, N), (2, N), (3, N), (N, 1), (N, 2)], [(N, 1), (N, 2)]),
+    "INNER to LEFT after a RIGHT JOIN":
+        (TO_LEFT, "SELECT a.x, p.id FROM child c RIGHT JOIN a ON c.up = a.x "
+         "JOIN parent p ON c.up = p.id", TWO_UPS, [*TWO_UPS, (3, N)]),
     "INNER to LEFT with a key that can be NULL":
         (TO_LEFT, f"{INNER_UP} ON c.maybe = p.id", [(8, 2)], [(7, N), (8, 2)]),
     "INNER to RIGHT with the key on the left":
@@ -430,12 +443,19 @@ KEPT = {
          [(2,), (2,), (2,), (2,)], [(N,), (2,), (2,), (2,)]),
     "the start of a frame for its first row":
         ("frame bound 1 -> 2", AROUND, [(1,), (1,), (2,), (2,)], [(1,), (1,), (1,), (2,)]),
+    "the end of a frame without its current row":
+        ("frame bound 1 -> 0", "SELECT x, first_value(x) OVER (ORDER BY x ROWS BETWEEN UNBOUNDED "
+         "PRECEDING AND 1 FOLLOWING EXCLUDE CURRENT ROW) FROM a",
+         [(1, 2), (2, 1), (2, 1), (3, 1)], [(1, N), (2, 1), (2, 1), (3, 1)]),
     "the end of a frame that can be empty":
         ("frame bound 1 -> 2", "SELECT first_value(x) OVER (ORDER BY x ROWS BETWEEN 3 PRECEDING "
          "AND 1 PRECEDING) FROM a", [(N,), (1,), (1,), (1,)], [(N,), (N,), (1,), (1,)]),
     "the key that decides the other":
         ("drop PARTITION BY key 1", "SELECT id, sum(1) OVER (PARTITION BY id, n > 5) FROM parent",
          [(1, 1), (2, 1), (3, 1)], [(1, 2), (2, 1), (3, 2)]),
+    "a key beside one of the two in a GROUP BY":
+        ("drop PARTITION BY key 2", TWO_KEYS.replace("count(*)", "count(*) OVER (PARTITION BY p, q > 1)"),
+         [(1,), (1,)], [(2,), (2,)]),
     "a key that another table's decides":
         ("drop PARTITION BY key 2", "SELECT sum(1) OVER (PARTITION BY p.id, c.id) "
          "FROM parent p JOIN child c ON c.id > p.id", [(1,)] * 6, [(2,)] * 6),
@@ -558,6 +578,7 @@ IN_DOUBT = {
     "a table function": f"{A_B}, unnest([a.x]) u(i) WHERE b.x = 2",
     "USING": "SELECT a.y FROM a JOIN b USING (x) WHERE b.z = 'two'",
     "a later USING": f"{A_B} JOIN (SELECT 20 AS y) c USING (y) WHERE b.x = 2",
+    "a later USING of a table": f"{A_B} JOIN a c USING (y) WHERE b.x = 2",
     "NATURAL": "SELECT a.y FROM a NATURAL JOIN b WHERE b.z = 'two'",
     "a later SEMI JOIN": f"{A_B} SEMI JOIN parent p ON p.id = a.x WHERE b.x = 2",
     "a later ASOF JOIN": f"{A_B} ASOF JOIN parent p ON a.x >= p.id WHERE b.x = 2",
@@ -777,6 +798,11 @@ def test_a_bound_in_a_range_is_kept(con):
         for kind in ("ROWS", "GROUPS", "RANGE")
     }
     assert ends == {"ROWS": 0, "GROUPS": 0, "RANGE": 2}
+
+
+def test_a_frame_bound_is_never_below_zero(con):
+    sql = "SELECT sum(x) OVER (ORDER BY x ROWS 0 PRECEDING) FROM a"
+    assert [m.change for m in mutants(con, sql)] == ["frame bound 0 -> 1"]
 
 
 def test_a_sampled_table_is_no_obstacle(con):

@@ -10,7 +10,7 @@ import duckdb
 import pytest
 
 from pytest_duckmut.mutate import mutants
-from pytest_duckmut.record import Passing, Recorder
+from pytest_duckmut.record import Passing, Recorded, Recorder
 
 pytest_plugins = ["pytester"]
 
@@ -133,6 +133,19 @@ def test_the_originals_are_back_after_a_broken_conftest(pytester):
     assert all(a is b for a, b in zip(methods(), before, strict=True))
 
 
+def test_what_something_else_has_wrapped_since_stays():
+    before, own = methods(), duckdb.sql
+    recorder = Recorder(Passing(lambda: None))
+    recorder.start()
+    try:
+        duckdb.sql = other = lambda query: None
+        recorder.stop()
+        assert duckdb.sql is other
+    finally:
+        duckdb.sql = own
+    assert all(a is b for a, b in zip(methods(), before, strict=True))
+
+
 # --- the option -------------------------------------------------------------------------
 
 
@@ -141,6 +154,7 @@ def test_the_originals_are_back_after_a_broken_conftest(pytester):
     [
         (["--duckmut-json", "x.json"], "--duckmut-json needs --duckmut or --duckmut-record"),
         (["--duckmut-record", "--duckmut-json", "no/x.json"], "no directory"),
+        (["--duckmut-record", "--duckmut-json", "."], "is a directory, not a file"),
     ],
 )
 def test_a_wrong_use_of_the_options_is_explained(pytester, options, message):
@@ -242,7 +256,7 @@ def test_a_function_imported_before_the_run_still_works_but_is_not_seen(pytester
     """)
     result = pytester.runpytest_inprocess("-p", "early", "--duckmut-record")
     result.assert_outcomes(passed=1)
-    result.stdout.fnmatch_lines(["0 queries and 0 views, read by 0 tests: 0 mutants"])
+    result.stdout.fnmatch_lines(["0 queries and 0 views, read by 0 tests: 0 changes"])
 
 
 def test_parameters_and_statement_objects(record):
@@ -621,7 +635,7 @@ def test_each_reason_is_in_the_report(record):
     assert {k: n for k, n in found.not_mutated.items() if k not in fixture} == {
         ("not a SELECT", "CREATE TABLE other (i INTEGER)"): 1,
         (
-            "a SELECT that DuckDB does not serialise, such as a PIVOT",
+            "a SELECT that DuckDB does not serialise, such as a PIVOT without IN",
             "PIVOT t ON x USING sum(y)",
         ): 1,
         ("built with relation methods", "table('t')"): 1,
@@ -632,12 +646,12 @@ def test_each_reason_is_in_the_report(record):
     }
     found.result.stdout.fnmatch_lines(
         [
-            "0 queries and 2 views, read by 1 tests: * mutants",
-            "  view main.w * mutants * 1 tests",
+            "0 queries and 2 views, read by 1 tests: * changes",
+            "  view main.w * changes * 1 tests",
             "Not mutated, by reason:",
             "*5  run outside a test's body, such as in a fixture",
             "*3  built with relation methods",
-            "*1  a SELECT that DuckDB does not serialise, such as a PIVOT",
+            "*1  a SELECT that DuckDB does not serialise, such as a PIVOT without IN",
         ]
     )
 
@@ -687,6 +701,18 @@ def test_a_long_statement_is_parsed_a_few_times_only(sql):
     recorder.own.execute = lambda *given: calls.append(given) or execute(*given)
     assert not recorder.reads(sql).known
     assert len(calls) <= 11
+
+
+def test_a_pivot_with_its_values_is_changed(record):
+    query = "PIVOT t ON x IN (1, 2) USING sum(y)"
+    found = record(
+        f"""
+        def test_it(con):
+            assert con.execute("{query}").fetchall() == [(10, 20)]
+    """
+    )
+    assert found.queries == [query]
+    assert "sum() -> avg()" in {m["change"] for m in found.entries[0]["mutants"]}
 
 
 def test_a_failure_to_record_does_not_reach_the_test(pytester, monkeypatch):
@@ -742,6 +768,11 @@ def test_one_query_in_two_layouts_is_one_entry(record):
             con.execute("select x\\nfrom t where x > 1 -- the same")
     """)
     assert found.tests_of(sql="SELECT x FROM t WHERE x > 1") == ["test_one", "test_two"]
+
+
+def test_a_title_has_no_comments():
+    sql = "-- Totals.\n/* of\nall */ SELECT '--a', \"/*b*/\", $$--c$$ -- end\nFROM t --"
+    assert Recorded(None, sql, sql).title == "SELECT '--a', \"/*b*/\", $$--c$$ FROM t"
 
 
 def test_names_are_the_same_in_two_processes(pytester):

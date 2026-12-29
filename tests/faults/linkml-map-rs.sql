@@ -1,5 +1,6 @@
 -- https://github.com/ABorakati/linkml-map-rs/commit/b147c9558f91e0f40c0ded4289ca4b5c09943607
--- Apache-2.0; see README.md
+-- Apache-2.0; see LICENSE-Apache-2.0
+-- This file was changed: README.md says how the query differs from the project's.
 --
 -- A row of the lookup table that is there twice gave the patient twice.
 
