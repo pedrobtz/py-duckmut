@@ -148,12 +148,15 @@ def test_a_wrong_use_of_the_options_is_explained(pytester, options, message):
     assert message in result.stderr.str()
 
 
-def test_an_older_duckdb_is_refused_by_name(pytester, monkeypatch):
-    monkeypatch.setattr(duckdb, "__version__", "1.5.6")
+@pytest.mark.parametrize("version", ["1.5.6", "2.0.0"])
+def test_an_older_duckdb_is_refused_by_name(pytester, monkeypatch, version):
+    monkeypatch.setattr(duckdb, "__version__", version)
     pytester.makepyfile("def test_it(): pass")
     result = pytester.runpytest_inprocess("--duckmut-record")
     assert result.ret == pytest.ExitCode.USAGE_ERROR
-    result.stderr.fnmatch_lines(["*--duckmut-record needs DuckDB 2.0 or newer, this is 1.5.6"])
+    result.stderr.fnmatch_lines(
+        [f"*--duckmut-record needs DuckDB 2.0.1 or newer, this is {version}"]
+    )
     pytester.runpytest_inprocess().assert_outcomes(passed=1)
 
 
