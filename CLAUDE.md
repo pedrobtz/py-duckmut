@@ -63,7 +63,9 @@ request with the label `full-ci`. `release.yml` uploads to TestPyPI or PyPI; onl
   mutant raise, so the types must be known too.
 - `columns.py`: finds the table a column comes from and its declared constraints,
   for the rules. What it does not understand may be `NULL`.
-- `OFF_BY_DEFAULT`: operators that are sound but mostly noise.
+- `swaps.py`: another column and another text. They need types (`Kinds`), so they get more than the
+  tree; `NEED_KINDS` names them. A new function whose text argument is a value goes in its lists.
+- `OFF_BY_DEFAULT`: operators that are sound but mostly noise, or not measured yet.
 - `mutants(..., off=(), rules=False)`: everything, as Stage 0 had it. `layer_a/`
   calls it as `queries.every_mutant`, and `tests/test_evidence.py` checks the
   rules against Stage 0's results. `queries.LATER` keeps out the operators that

@@ -138,10 +138,8 @@ def locate_view(
         entry.file, before = place[0], place[1] - leading + statement[:select].count("\n")
     else:
         before = statement[create:select].count("\n")
-    at = lines(recorder.own, statement[select:])
-    for m in entry.mutants.values():
-        if (m.path, m.operator, m.change) in at:
-            entry.lines[m.name] = before + at[m.path, m.operator, m.change]
+    at = lines(recorder.own, statement[select:], [*entry.mutants.values()])
+    entry.lines |= {name: before + line for name, line in at.items()}
 
 
 def meaning(recorder: Recorder, sql: str) -> str:

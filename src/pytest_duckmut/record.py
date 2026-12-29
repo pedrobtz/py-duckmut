@@ -12,7 +12,7 @@ import functools
 import re
 import threading
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
@@ -25,7 +25,7 @@ import duckdb
 from pytest_duckmut.calls import _duckmut_wrapper
 from pytest_duckmut.columns import Ask, Schema, Table
 from pytest_duckmut.fixtures import Fixtures, Reader, Setup
-from pytest_duckmut.mutate import Mutant, mutants
+from pytest_duckmut.mutate import OFF_BY_DEFAULT, Mutant, mutants
 from pytest_duckmut.threads import Threads
 from pytest_duckmut.tree import ROOT, get, means_cte, parse, tables, unparse, walk
 
@@ -369,8 +369,9 @@ class Recorded:
 
 
 class Recorder:
-    def __init__(self, passing: Passing) -> None:
+    def __init__(self, passing: Passing, off: Collection[str] = OFF_BY_DEFAULT) -> None:
         self.passing = passing
+        self.off = off  # the operators that are not used
         self.fixtures = Fixtures()
         self.reader: Reader | None = None  # whose body, or which fixture, is running
         self.raised: BaseException | None = None  # by a test's body, or because of the change
@@ -706,7 +707,8 @@ class Recorder:
         """The query without its layout, and its mutants. Without a schema no table is known."""
         key = sql, repr(schema and vars(schema))
         if key not in self.listed:
-            found = mutants(self.own, sql, schema=schema, lasting=self.passing.without)
+            lasting = self.passing.without
+            found = mutants(self.own, sql, off=self.off, schema=schema, lasting=lasting)
             self.listed[key] = self.without_layout(sql), found
         return self.listed[key]
 
