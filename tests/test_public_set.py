@@ -12,8 +12,6 @@ import pytest
 from layer_a import public_set, report
 from layer_a.public_set import main
 
-pytestmark = pytest.mark.skipif(duckdb.__version__ < "2", reason="Layer A needs DuckDB 2.x")
-
 REPOSITORY = Path(__file__).parents[1]
 PROJECT = {
     "analysis/__init__.py": "",

@@ -13,8 +13,6 @@ from layer_a.run import RESULTS
 from layer_a.wowperf import FOLDER, changes, differs
 from pytest_duckmut.mutate import OFF_BY_DEFAULT, mutants
 
-pytestmark = pytest.mark.skipif(duckdb.__version__ < "2", reason="Layer A needs DuckDB 2.x")
-
 # Survivors: all, refused by a rule, off by default, still there.
 SURVIVORS = {
     "dbt": (330, 31, 97, 202),
