@@ -197,8 +197,7 @@ class Recording:
 
     @contextmanager
     def setting_up(self, name: str) -> Generator[Setup, None, None]:
-        recorder = self.recorder
-        with recorder.fixtures.set_up(name, recorder.reader) as setup, recorder.during(setup):
+        with self.recorder.fixtures.set_up(name) as setup, self.recorder.during(setup):
             yield setup
 
     @pytest.hookimpl(wrapper=True)

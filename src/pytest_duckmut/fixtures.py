@@ -56,12 +56,9 @@ class Fixtures:
         return list(found)
 
     @contextmanager
-    def set_up(self, name: str, inside: Reader | None) -> Iterator[Setup]:
-        """`inside` is what asked for it, if that was already running."""
+    def set_up(self, name: str) -> Iterator[Setup]:
         setup = Setup(name)
         self.made.append(setup)
-        if isinstance(inside, Setup):
-            inside.uses.append(setup)
         started = time.monotonic()
         try:
             yield setup
