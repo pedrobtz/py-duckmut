@@ -53,6 +53,9 @@ FIRST = ("query", "table_name", "view_name")
 
 OUTSIDE = "run outside a test and its fixtures, such as on import or in a teardown"
 NOT_SELECT = "not a SELECT"
+IN_WRITE = (
+    "a SELECT in a statement that writes, such as CREATE TABLE ... AS: this SQL was not checked"
+)
 NOT_SERIALISED = "a SELECT that DuckDB does not serialise, such as a PIVOT without IN"
 RELATION = "built with relation methods"
 RAISED = "raised an error"
@@ -72,6 +75,7 @@ KEEP_NAMES = {"SELECT", "INSERT", "UPDATE", "DELETE", "MERGE_INTO", "EXPLAIN"}
 STARTS = re.compile(r"\b(?:with|select|from)\b", re.I)
 START_WORDS = ("with", "select", "from")
 MOST_STARTS = 10  # to try, or a long statement takes quadratic time
+MAY_READ = re.compile(r"\b(?:select|from|table)\b", re.I)  # to look closer, which takes long
 READ_WORDS = (*START_WORDS, "pivot", "unpivot", "summarize", "describe", "show")
 WRITES = ("insert", "update", "delete", "merge")  # what can come after a WITH
 COMMENT = re.compile(  # or a text in quotes, which can hold what looks like one
@@ -258,6 +262,7 @@ class Parsed(NamedTuple):
     start: int | None
     ctes: int
     known: bool
+    reason: str | None = None  # why it is not mutated, whatever it reads
 
     @property
     def unread(self) -> str:
@@ -285,6 +290,27 @@ def reads_rows(text: str | list[tuple[int, str, int]]) -> bool:
     """Whether SQL text, or a part of its outline, may have a query in it."""
     words = [word for _, word, _ in (outline(text) if isinstance(text, str) else text)]
     return any(word in READ_WORDS for word in words) or ("(", "table") in pairwise(words)
+
+
+def why_not(kind: str, text: str) -> str | None:
+    """Why a statement of this kind is not mutated."""
+    if kind in SELECTS:
+        return None
+    if kind not in ("CREATE", "INSERT", "UPDATE", "DELETE", "MERGE_INTO", "COPY"):
+        return NOT_SELECT
+    if not MAY_READ.search(text) or READS_NOTHING.match(text):
+        return NOT_SELECT
+    tokens = outline(COMMENT.sub(lambda m: m[1] or " ", text))
+    words = [word for _, word, _ in tokens]
+    if "select" in words or ("(", "from") in pairwise(words):  # not in quotes, so no names
+        return IN_WRITE
+    # What fills the table can also be `FROM t` or `TABLE t`, but VALUES has no query.
+    after = {"INSERT": "into", "CREATE": "as"}.get(kind)
+    outer = {word for _, word, depth in tokens if not depth}
+    if after not in outer or (kind == "CREATE" and "table" not in outer):
+        return NOT_SELECT
+    source = (w for w in words[words.index(after) :] if w in ("values", "table", *READ_WORDS))
+    return IN_WRITE if next(source, "values") != "values" else NOT_SELECT
 
 
 def sql_in(given: Any) -> Iterator[str]:
@@ -552,7 +578,7 @@ class Recorder:
                 unsure = catalog.unsure(names)
                 seen += [Seen(".".join(n), CHANGED, self.reader, unread=CHANGED) for n in unsure]
                 names, known = (), None
-            reason = None if statement.kind in SELECTS else NOT_SELECT
+            reason = statement.reason
             if reason and isinstance(self.reader, Setup):  # it prepares data
                 seen.append(Seen(statement.text, reason))
                 continue
@@ -570,9 +596,12 @@ class Recorder:
             if key not in self.parsed:
                 found = [(s.type.name, s.query) for s in self.connection.extract_statements(text)]
                 self.parsed[key] = tuple(
-                    Parsed(kind, sql, *NOTHING)
-                    if prepares and kind not in SELECTS
-                    else Parsed(kind, sql, *self.reads(sql))
+                    Parsed(
+                        kind,
+                        sql,
+                        *(NOTHING if prepares and kind not in SELECTS else self.reads(sql)),
+                        why_not(kind, sql),
+                    )
                     for kind, sql in found
                 )
             return self.parsed[key]

@@ -57,6 +57,57 @@ def test_a_mutant_with_the_same_plan_is_equivalent(con):
     assert verdict(con, "SELECT x FROM a WHERE x > 1", "> -> >=") == ["run"]
 
 
+def test_a_longer_text_does_not_hide_an_equal_plan(con):
+    """What comes after the change moves, and the plan says where it stands."""
+    sql = "SELECT z FROM b WHERE 1 = 1 AND lower(z) = 'two'"
+    for change in ("= -> >=", "= -> <="):
+        assert verdict(con, sql, change) == ["equivalent", "run"]
+    assert verdict(con, sql, "drop condition 1 of 2") == ["equivalent"]
+    sql = "SELECT a.x FROM a JOIN b ON a.x = b.x WHERE lower(z) = 'two' AND a.x > 1"
+    assert verdict(con, sql, "INNER JOIN -> LEFT JOIN") == ["equivalent"]
+    sql = "SELECT a.x FROM a JOIN b ON a.x = b.x WHERE a.x > 1"
+    assert verdict(con, sql, "INNER JOIN -> LEFT JOIN") == ["run"]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        """SELECT '"query_location":{},' AS a FROM a""",
+        """SELECT 'query_location":{},' AS a FROM a""",
+        """SELECT '\\"query_location":{},"query_location_length":1,' AS a FROM a""",
+        "SELECT {{'query_location': {}, 'b': 1}} AS a FROM a",
+        "SELECT map {{'query_location': {}, 'b': 1}} AS a FROM a",
+        "SELECT struct_pack(query_location := {}, b := 1) AS a FROM a",
+        "SELECT x FROM a AS query_location LIMIT {}",
+    ],
+)
+def test_only_positions_are_taken_out_of_a_plan(con, sql):
+    one, other = (optimised_plan(con, sql.format(n)) for n in (5, 60))
+    assert one and other and one != other
+
+
+# What DuckDB takes out of the arguments or keeps in another place, each in two lengths.
+@pytest.mark.parametrize(
+    ("expression", "values"),
+    [
+        ("round(y * 1.5, {})", (1, 10)),
+        ("quantile_cont(y, {})", ("0.5", "0.25")),
+        ("string_agg(x, {})", ("','", "'; '")),
+        ("list(x ORDER BY y {})", ("ASC", "DESC")),
+        ("sum(y) FILTER (WHERE x > {})", (9, 10)),
+        ("lag(y, {}) OVER (ORDER BY x)", (9, 10)),
+        ("sum(y) OVER (ORDER BY x ROWS {} PRECEDING)", (9, 10)),
+        ("list_transform([x], lambda i: i + {})", (9, 10)),
+        ("list_sort([x], {})", ("'ASC'", "'DESC'")),
+        ("strftime(DATE '2024-01-01' + x, {})", ("'%Y'", "'%Y-%m'")),
+        ("x AS {}", ("n", "name")),
+    ],
+)
+def test_what_can_matter_stays_in_a_plan(con, expression, values):
+    one, other = (optimised_plan(con, f"SELECT {expression.format(v)} FROM a") for v in values)
+    assert one and other and one != other
+
+
 @pytest.mark.parametrize(
     "value",
     [

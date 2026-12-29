@@ -37,6 +37,10 @@ The exit status is that of your suite. Only `--duckmut-fail-under` adds a reason
 The score is the share of judged changes that a test noticed: killed, query error and timeout,
 divided by those and the survivors. Invalid, equivalent, accepted and not judged changes do not count.
 
+The score covers only queries that your tests ran, and views that they read. A `SELECT` in a statement
+that writes, such as `CREATE TABLE ... AS`, is not in it either. If your tests run any, the report has a
+line for them under "Not mutated, by reason".
+
 ## Not judged
 
 A change survives only if every test that read the query passed, and duckmut is sure that each of
@@ -178,7 +182,9 @@ before the tests.
 
 With [pytest-xdist](https://pytest-xdist.readthedocs.io) 3.2 or newer, `pytest --duckmut -n 4` shares
 the changes among four workers. The report and the exit status are the same as without workers, if
-your suite gives the same results in both.
+your suite gives the same results in both. Only the numbers under "Not mutated, by reason" can be
+higher. They count how often a statement ran, and each worker imports your test files and sets up
+its own fixtures of a session or module.
 
 - A test can run in two workers at the same time, also with `--dist loadgroup` or `loadfile`.
   So it must keep its files in `tmp_path`, and share no server or fixed path. If a test finds
@@ -198,7 +204,7 @@ changes its meaning, the changelog says so.
 | Key | |
 | --- | --- |
 | `recorded` | A list with one entry for each query and view that the tests read. |
-| `not_mutated` | A list of statements that were not changed, each with `reason`, `sql` and `count`. |
+| `not_mutated` | A list of statements that were not changed, each with `reason`, `sql` and `count`, which says how often it ran. The `reason` is the text in the report, such as "not a SELECT". |
 | `lost` | Tests of a worker that died before it could say what they read. |
 | `score` | The score in percent, or `null` if no change was judged. |
 | `counts` | The number of changes by verdict. A verdict that did not occur is not there. |

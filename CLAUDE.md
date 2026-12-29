@@ -114,6 +114,8 @@ request with the label `full-ci`. `release.yml` publishes, see [Releasing](#rele
   looks up `sum(x)` by name would kill `avg(x)` without checking a value.
 - `optimised_plan`: runs with statistics propagation off, or the plan, and so
   the equivalence filter, depends on the rows in the tables.
+  It takes out only the positions in the text. Aliases and table indexes stay: of the 3,400
+  changes of Stage 0's queries, none differs only in those.
 
 `plugin.py` has the options and hooks. It imports DuckDB and the modules below only
 with `--duckmut` or `--duckmut-record`.

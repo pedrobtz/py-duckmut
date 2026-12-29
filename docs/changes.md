@@ -103,8 +103,9 @@ Some changes cannot matter, whatever the data. duckmut leaves out those that it 
   foreign key. For example, `LEFT JOIN` to `INNER JOIN` is not tried if a foreign key gives each
   row a match. These are not in the report.
 - By DuckDB's query plan: if it is the same for both queries, the change is counted as
-  one that DuckDB "runs just as it runs the original". The plan has the values of variables,
-  settings and the clock in it, so duckmut does not do this for a query that uses
+  one that DuckDB "runs just as it runs the original". The plan also says where in the text of the
+  query each part stands. duckmut ignores that, because it has no effect on the result.
+  The plan has the values of variables, settings and the clock in it, so duckmut does not do this for a query that uses
   `getvariable()`, `current_setting()`, `current_date`, `now()` or the like, also through a view or macro.
 
 It never looks at the rows in your tables for this, because then weak test data would hide a change.
@@ -122,9 +123,13 @@ What it cannot prove stays in the list of survivors, so some of those are equiva
 
 The report counts most of these under "Not mutated, by reason":
 
-- Statements that are not a `SELECT`, such as `INSERT` or `CREATE TABLE AS`. If one reads a view,
-  the view is changed. It is not where DuckDB cannot write that part as JSON, such as in
-  `MERGE`, `INSERT ... RETURNING` or a subquery in the `SET` of an `UPDATE ... FROM`. Then a change of
+- A `SELECT` in a statement that writes, such as `CREATE TABLE ... AS SELECT`, `INSERT ... SELECT`,
+  `COPY (SELECT ...) TO` or an `UPDATE` with a subquery. The report counts these on a line of their
+  own, because that SQL was not checked and is not in the score. To check it, put the
+  `SELECT` in a view that a test reads, or let a test run it alone.
+- Other statements that are not a `SELECT`, such as `CREATE TABLE` or `INSERT ... VALUES`. If a
+  statement of this kind or the one above reads a view, the view is changed. It is not
+  where DuckDB cannot write that part as JSON, such as in `MERGE`, `INSERT ... RETURNING` or a subquery in the `SET` of an `UPDATE ... FROM`. Then a change of
   the view does not count as survived.
 - A `SELECT` that DuckDB cannot write as JSON, such as a `PIVOT` without an `IN` list. With one, it is changed.
 - Queries built with the methods of a relation, such as `con.table("t").filter("x > 2")`. If the

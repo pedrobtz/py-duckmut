@@ -16,7 +16,10 @@ The first release.
   gave almost only noise: `--duckmut-with NAME` turns one on. See
   [what is changed and what is not](https://github.com/pedrobtz/py-duckmut/blob/main/docs/changes.md).
 - Changes that cannot matter are left out if the query, the constraints of its tables or
-  DuckDB's query plan proves it, also for queries that read CSV or Parquet files.
+  DuckDB's query plan proves it, also for queries that read CSV or Parquet files. Where a part
+  stands in the text of the query makes no difference to this.
+- A `SELECT` in a statement that writes, such as `CREATE TABLE ... AS SELECT`, is not checked. The
+  report and the JSON file say so on a line of its own.
 - `--duckmut-only` judges one view, query or change. `--duckmut-timeout` limits a query that a
   change makes slow. `--duckmut-fail-under` fails the run if the score is too low.
 - Queries that are written only in the tests, such as one that checks a view, are left out and
