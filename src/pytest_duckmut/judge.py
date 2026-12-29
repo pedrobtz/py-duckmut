@@ -43,8 +43,13 @@ LOCKED = "another process had its database file open"
 LOST = "a worker died before duckmut knew what its tests read, and they might have noticed"
 STOPPED = "the run was stopped"
 
-# What DuckDB says of a database file that another process has open, by system.
-LOCKS = ("Could not set lock on file", "being used by another process")
+# What DuckDB says of a database file that another process has open. On Windows it repeats
+# the system's own words, in the system's language, and then says who has the file.
+LOCKS = (
+    "Could not set lock on file",
+    "being used by another process",
+    "File is already open in",
+)
 
 # What a rerun must not reach: other plugins' reports, the warnings summary, the debugger.
 SILENCED = ("pytest_runtest_logreport", "pytest_warning_recorded", "pytest_exception_interact")

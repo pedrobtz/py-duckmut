@@ -4,11 +4,13 @@ import importlib
 import json
 import subprocess
 import sys
+from pathlib import PurePosixPath, PureWindowsPath
 
 import duckdb
 import pytest
 
 from pytest_duckmut.mutate import mutants
+from pytest_duckmut.record import Passing
 
 pytest_plugins = ["pytester"]
 
@@ -700,3 +702,13 @@ def test_names_are_the_same_in_two_processes(pytester):
     assert runs[0] == runs[1]
     assert {e["view"] for e in runs[0]["recorded"]} == {None, "main.e", "main.v", "main.w"}
     assert sum(len(e["mutants"]) for e in runs[0]["recorded"]) > 8
+
+
+@pytest.mark.parametrize("folder", ["C:\\Temp\\pytest-1", "/tmp/pytest-1"])
+def test_a_temporary_folder_is_found_however_it_is_written(folder):
+    path = (PureWindowsPath if ":" in folder else PurePosixPath)(folder)
+    passing = Passing(lambda: path)
+    for written in {str(path), path.as_posix(), repr(str(path))[1:-1]}:
+        for slash in {"/", "\\", "\\\\"} if ":" in folder else {"/"}:
+            sql = f"FROM '{written}{slash}test_it0{slash}a.csv'"
+            assert passing.without(sql) == f"FROM '<0>{slash}a.csv'"

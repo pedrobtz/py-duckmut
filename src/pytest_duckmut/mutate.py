@@ -640,4 +640,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):  # on Windows, a file or pipe takes few characters
+        stream.reconfigure(errors="backslashreplace")
     sys.exit(main())

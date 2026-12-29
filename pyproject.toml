@@ -47,6 +47,8 @@ exclude = [".agents", ".github", "CLAUDE.md", "layer_a", "tests", "uv.lock", ".p
 dev = [
     "pytest-xdist>=3.2",
     "ruff>=0.6",
+    # DuckDB gives a TIMESTAMPTZ in a zone of Python's, and Windows has no list of zones.
+    "tzdata>=2025.2; sys_platform == 'win32'",
 ]
 
 [tool.ruff]

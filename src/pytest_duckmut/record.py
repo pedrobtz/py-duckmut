@@ -98,11 +98,12 @@ class Passing:
         folder = self.folder()
         if folder is None:
             return re.compile(relation)
-        either = "|".join(re.escape(p) for p in {str(folder), folder.as_posix()})
+        # Between its names there may be two backslashes, from a repr() of the path.
+        names = r"[/\\]+".join(re.escape(name) for name in re.split(r"[/\\]+", str(folder)))
         # Next in the path comes the folder of one test, or a file with nothing before it.
         folder = r"[/\\]+[^/\\'\"]*(?=[/\\])|[/\\]+(?P<last>[^/\\'\"]*?)\d*(?=['\"]|$)"
         worker = r"(?:[/\\]+popen-gw\d+)?" if self.workers else ""
-        return re.compile(rf"{relation}|(?:{either}){worker}(?:{folder})?")
+        return re.compile(rf"{relation}|{names}{worker}(?:{folder})?")
 
     def without(self, text: str) -> str:
         """The text with a number for each of them, so that two in one query stay apart."""

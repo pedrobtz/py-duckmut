@@ -1,5 +1,9 @@
 """Which mutants are dropped before any test runs."""
 
+import os
+import subprocess
+import sys
+
 import pytest
 from conftest import CORPUS
 
@@ -85,6 +89,16 @@ def test_the_command_reports_a_bad_query(tmp_path, capsys):
     query.write_text("SELEC 1")
     assert main([str(query)]) == 2
     assert "syntax error" in capsys.readouterr().err
+
+
+def test_the_command_prints_any_character_to_any_stream(tmp_path):
+    query = tmp_path / "q.sql"
+    query.write_text("SELECT x FROM a WHERE x LIKE '%→'", "utf-8")
+    command = [sys.executable, "-m", "pytest_duckmut.mutate", str(query)]
+    environment = os.environ | {"PYTHONIOENCODING": "cp1252"}  # what a pipe has on Windows
+    ran = subprocess.run(command, capture_output=True, env=environment, check=False)
+    assert ran.returncode == 0, ran.stderr
+    assert b"LIKE '%\\u2192' -> '\\u2192'" in ran.stdout
 
 
 # --- files, whose plan DuckDB does not write out --------------------------------------------

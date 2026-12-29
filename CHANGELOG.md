@@ -4,6 +4,14 @@
 
 - Needs DuckDB 2.0.1 or newer and Python 3.11 or newer. Tested on Linux, macOS and Windows,
   with Python 3.11 to 3.15, pytest 8.0 to 9.2 and pytest-xdist 3.2 to 3.9.
+- On Windows: a temporary folder in a query is recognised when it is written with two
+  backslashes, as `repr()` writes a path, so its mutants keep their names between runs; a
+  database that another process has open is recognised in any language of the system; and
+  the files of a rerun are removed also if a test still had them open when it ended.
+- A `.sql` file is found for a statement that has the line ends of Windows.
+- `python -m pytest_duckmut.mutate` prints a query with any characters to a file or pipe.
+- With `pytest-xdist`, `-x` no longer loses what the tests read if a worker needs a moment to
+  send it.
 - A changed join is left out if a later `INNER JOIN` condition or the `WHERE` always drops the
   rows that it adds or loses, because it compares one of their missing columns, which are
   `NULL`. It is kept if the query could fail with the other join, or if that is not certain.
