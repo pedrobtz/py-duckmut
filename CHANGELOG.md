@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.2.0 (2026-12-30)
 
 Five new kinds of change, made because of real mistakes that 0.1.0 missed or imitated only in part.
