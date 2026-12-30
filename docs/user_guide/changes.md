@@ -31,6 +31,7 @@ the [JSON file](reference.md#the-json-file), as `operator`.
 | `constant` | an integer, one more or one less |
 | `column_swap` | a column to [another](#another-column) of the same type in the same table |
 | `join_swap` | both columns of a join that has one condition: `ON r.sleep_id = s.id` to `ON r.date = s.night_date`, [two others](#another-column) of one type and with like names |
+| `day_shift` | the first or last day of a range, [one day more or less](#another-day) |
 | `text` | a text to the [same text](#another-text) with `_duckmut` at its end |
 | `order_reverse` | `ASC` to `DESC`, and back, for one key of the `ORDER BY` [in a window or an aggregate](#the-other-direction) |
 
@@ -59,7 +60,7 @@ They gave almost only noise in the projects on which duckmut was tried.
 If your program or your users depend on the order of the rows, turn on `query_order_reverse`.
 `order_drop`, which drops a key, is always on.
 
-## More about three of the changes
+## More about some of the changes
 
 ### Another column
 
@@ -78,6 +79,16 @@ of a join are there two, because a join on the wrong column is a common mistake.
   `=` is all that the `ON` has: beside another condition, `filter_drop` shows the same gap in the tests.
 - Columns in an `ORDER BY` at the end of a query are left alone, and so are columns that `USING` joins.
 - It adds many changes, and so more time: about a third more in one project and two thirds more in another.
+
+### Another day
+
+For a date, `d < '2026-01-03'` becomes `d < '2026-01-02'`. For a `TIMESTAMP` it becomes
+`ts <= '2026-01-02'`: a common mistake, because that is only the first moment of the last day.
+
+- Only for a day that is written in the query and compared with `<`, `<=`, `>`, `>=` or `BETWEEN`. If your
+  program passes the day as a parameter, it is not changed.
+- Not for a time of the day, or a text with a time zone such as `+10`.
+- Not for a day that stands for "always" or "never": 1970-01-01, and any before 1901 or after 2098.
 
 ### Another text
 
@@ -200,8 +211,10 @@ We do not know in general. This is what was measured, on small samples:
   the changes that duckmut makes to the fixed query. Four are made exactly. For two there is a weak
   match, which a test can notice without seeing the fault. Four are missed: a join on
   another column, a join that repeats rows, a range that ends too early on its last day,
-  and a condition too many. `group_distinct_drop` and `join_swap` were added because
-  of the second and the first of these, and now make those mistakes.
-- **Not measured: `group_distinct_drop` and `join_swap`.** The projects above have no such `GROUP BY`.
+  and a condition too many. For the first three of these,
+  `join_swap`, `group_distinct_drop` and `day_shift` were added, and now make those mistakes. The
+  project with the range passes its days as parameters, though, and there `day_shift` does nothing.
+- **Not measured: `group_distinct_drop`, `join_swap` and `day_shift`.** The projects above have no such `GROUP BY`.
   It is on because it is the same change as `distinct_drop`. They have only one join that
-  `join_swap` changes, and the tests noticed it, so there was no survivor to read.
+  `join_swap` changes, and one day that `day_shift` changes.
+  The tests noticed both, so there was no survivor to read.

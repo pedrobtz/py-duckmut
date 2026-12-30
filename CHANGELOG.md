@@ -7,6 +7,8 @@
   a query can change.
 - Another new kind, `join_swap`, joins two tables by two other columns, such as by the date and not
   by the id. It is on by default, for a join with one condition.
+- A third, `day_shift`, moves the first or last day of a range by one, such as `< '2026-01-03'` to
+  `<= '2026-01-02'` for a timestamp. It is on by default, for days that are written in the query.
 
 ## 0.1.0 (2026-12-29)
 

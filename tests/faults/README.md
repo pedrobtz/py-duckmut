@@ -78,6 +78,10 @@ was found. That an operator catches the fault it was made for says nothing about
 The same holds for `join_swap`, which was made because of savage-labs. It changes both columns of
 the join: `r.sleep_id = s.id` to `r.date = s.night_date`.
 
+And for `day_shift`, which was made because of birdcurve-dashboard. It finds the day only because
+the query here has it written out: the project passes it as a parameter, and there duckmut
+does not change it.
+
 ## Changes to the queries
 
 The queries are cut down to the part with the fault. Columns that do not matter are gone,

@@ -26,7 +26,8 @@ CAUGHT = {
         ("column_swap", "status -> tenant_id"),
     ],
     "agentsview": [],
-    "birdcurve-dashboard": [],
+    # This operator was made because of this fault.
+    "birdcurve-dashboard": [("day_shift", "< 2026-01-03 -> <= 2026-01-02")],
     "candela": [("logic", "OR -> AND")],
     "claude-sql": [
         ("comparison", "= -> >="),
