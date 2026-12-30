@@ -161,7 +161,7 @@ These are small samples, not a rate to expect. So do not aim for a score of 100%
 A high score does not prove that a query is right, either. We took ten real mistakes that
 public projects had fixed in their DuckDB queries. For four, duckmut makes exactly that change.
 For two, it makes one that is only partly the same, which a test can notice without seeing the
-mistake. Four it missed; for one of them we have since added the change.
+mistake. Four it missed; for two of them we have since added the change.
 
 ## Check a pull request
 

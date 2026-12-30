@@ -39,7 +39,8 @@ CAUGHT = {
     # This operator was made because of this fault.
     "msgvault": [("group_distinct_drop", "drop GROUP BY")],
     "nba-monte-carlo": [("constant", "7 -> 6")],
-    "savage-labs": [],
+    # This operator was made because of this fault.
+    "savage-labs": [("join_swap", "r.sleep_id = s.id -> r.date = s.night_date")],
 }
 # These mutants give other rows where the faulty query is right: with a project to filter by,
 # and for a day without rows. So a test that does not see the fault can still kill them.

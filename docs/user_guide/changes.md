@@ -30,6 +30,7 @@ the [JSON file](reference.md#the-json-file), as `operator`.
 | `asof_reverse` | the direction of an `ASOF JOIN`, such as `>=` to `<=` |
 | `constant` | an integer, one more or one less |
 | `column_swap` | a column to [another](#another-column) of the same type in the same table |
+| `join_swap` | both columns of a join that has one condition: `ON r.sleep_id = s.id` to `ON r.date = s.night_date`, [two others](#another-column) of one type and with like names |
 | `text` | a text to the [same text](#another-text) with `_duckmut` at its end |
 | `order_reverse` | `ASC` to `DESC`, and back, for one key of the `ORDER BY` [in a window or an aggregate](#the-other-direction) |
 
@@ -72,7 +73,9 @@ of a join are there two, because a join on the wrong column is a common mistake.
 - The column of the result keeps its name, so a test has to look at the values.
 - It is not a column that the same comparison or function has already. Nobody writes `x = x`.
 - A key of a `GROUP BY` that is also selected becomes only another key, or DuckDB would refuse the query.
-- A join on two wrong columns, one on each side, is not imitated: a change is in one place.
+- `join_swap` changes both sides of a join. The two new columns have the same type, and the same name or
+  names that share a word other than one such as `id`, `name` or `type`. It does so only if the
+  `=` is all that the `ON` has: beside another condition, `filter_drop` shows the same gap in the tests.
 - Columns in an `ORDER BY` at the end of a query are left alone, and so are columns that `USING` joins.
 - It adds many changes, and so more time: about a third more in one project and two thirds more in another.
 
@@ -197,7 +200,8 @@ We do not know in general. This is what was measured, on small samples:
   the changes that duckmut makes to the fixed query. Four are made exactly. For two there is a weak
   match, which a test can notice without seeing the fault. Four are missed: a join on
   another column, a join that repeats rows, a range that ends too early on its last day,
-  and a condition too many. `group_distinct_drop` was added because of the second of these, and
-  now makes that mistake.
-- **Not measured: `group_distinct_drop`.** The projects above have no such `GROUP BY`. It is on
-  because it is the same change as `distinct_drop`.
+  and a condition too many. `group_distinct_drop` and `join_swap` were added because
+  of the second and the first of these, and now make those mistakes.
+- **Not measured: `group_distinct_drop` and `join_swap`.** The projects above have no such `GROUP BY`.
+  It is on because it is the same change as `distinct_drop`. They have only one join that
+  `join_swap` changes, and the tests noticed it, so there was no survivor to read.

@@ -10,6 +10,7 @@ import pytest
 from pytest_duckmut.mutate import NAMES, mutants
 
 swapped = partial(mutants, off={*NAMES} - {"column_swap"})
+rejoined = partial(mutants, off={*NAMES} - {"join_swap"})
 retexted = partial(mutants, off={*NAMES} - {"text"})
 turned = partial(mutants, off={*NAMES} - {"order_reverse", "query_order_reverse"})
 
@@ -94,6 +95,39 @@ def test_the_other_column(con, sql, expected):
     assert changes(found) == expected
     for mutant in found:
         con.execute(mutant.sql)
+
+
+@pytest.mark.parametrize(
+    ("join", "expected"),
+    [
+        ("t.trip_id = s.trip_id", "t.trip_id = s.trip_id -> t.stop_id = s.stop_id"),
+        # Of another type than before, and with another word around the one that they share.
+        ("t.stop_id = p.stop_id", "t.stop_id = p.stop_id -> t.Trip_Day = p.day"),
+        # A name that both tables have gets its table.
+        ("start_s = zone", "start_s = zone -> t.trip_id = s.trip_id"),
+        # Beside another condition, `filter_drop` says as much.
+        ("t.trip_id = s.trip_id AND s.zone > 1", None),
+        ("t.trip_id < s.trip_id", None),
+        ("t.trip_id = s.trip_id + 1", None),
+        ("t.trip_id = t.stop_id", None),
+        # They only share `id`, or their types differ.
+        ("t.trip_id = o.driver_id", None),
+    ],
+)
+def test_the_two_other_columns_of_a_join(con, join, expected):
+    con.execute("CREATE TABLE plan (stop_id INTEGER, day DATE, start_s VARCHAR)")
+    con.execute("CREATE TABLE other (driver_id INTEGER, bus_id INTEGER, status INTEGER)")
+    table = {"p.": "plan p", "o.": "other o"}.get(join.split(" = ")[-1][:2], "stop s")
+    found = rejoined(con, f"SELECT count(*) FROM trip t JOIN {table} ON {join}")
+    assert changes(found) == [expected] * bool(expected)
+    for mutant in found:
+        con.execute(mutant.sql)
+
+
+def test_only_the_on_of_a_join_gets_two_other_columns(con):
+    assert rejoined(con, "SELECT 1 FROM trip t, stop s WHERE t.trip_id = s.trip_id") == []
+    assert rejoined(con, "SELECT 1 FROM trip JOIN stop USING (trip_id)") == []
+    assert rejoined(con, "SELECT 1 FROM trip t JOIN elsewhere e ON t.trip_id = e.trip_id") == []
 
 
 @pytest.mark.parametrize(
