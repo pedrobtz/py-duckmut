@@ -28,7 +28,8 @@ CAUGHT = {
     "agentsview": [],
     # This operator was made because of this fault.
     "birdcurve-dashboard": [("day_shift", "< 2026-01-03 -> <= 2026-01-02")],
-    "candela": [("logic", "OR -> AND")],
+    # `or_drop` was made because of this fault.
+    "candela": [("logic", "OR -> AND"), ("or_drop", "drop alternative 1 of 2")],
     "claude-sql": [
         ("comparison", "= -> >="),
         # Only because no sentiment repeats in the few rows of the file.
@@ -45,7 +46,7 @@ CAUGHT = {
 }
 # These mutants give other rows where the faulty query is right: with a project to filter by,
 # and for a day without rows. So a test that does not see the fault can still kill them.
-ONLY_WHERE_WRONG = {"candela", "koality"}
+ONLY_WHERE_WRONG = {"candela": "logic", "koality": "comparison"}
 
 
 def rows(con, sql, parameters):
@@ -109,7 +110,7 @@ def parts_of(name):
 def test_a_default_mutant_is_the_fault_or_it_is_a_known_miss(name):
     where_wrong, always = reproducing(*parts_of(name))
     assert where_wrong == CAUGHT[name]
-    assert always == ([] if name in ONLY_WHERE_WRONG else CAUGHT[name])
+    assert always == [m for m in CAUGHT[name] if m[0] != ONLY_WHERE_WRONG.get(name)]
 
 
 @pytest.mark.parametrize("name", CAUGHT)
@@ -117,6 +118,12 @@ def test_the_direction_of_a_query_is_none_of_the_faults(name):
     """It is off by default, and would catch nothing more here."""
     off = {*NAMES} - {"query_order_reverse"}
     assert reproducing(*parts_of(name), off=off) == [[], []]
+
+
+def test_the_values_that_were_counted_are_imitated_if_asked_for():
+    """`count_column` was made because of this fault, but gave almost only noise elsewhere."""
+    exact = [("count_column", "count(*) -> count(orders.amount)")]
+    assert reproducing(*parts_of("koality"), off={*NAMES} - {"count_column"}) == [exact, exact]
 
 
 def test_the_join_on_the_wrong_columns_is_only_half_imitated():

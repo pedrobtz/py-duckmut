@@ -12,7 +12,7 @@ from difflib import SequenceMatcher
 from typing import Any, NamedTuple
 
 from pytest_duckmut.columns import Found, Resolver, Schema
-from pytest_duckmut.tree import Path_, bare, get, integer, is_conjunct, is_value, walk
+from pytest_duckmut.tree import NO_LOCATION, Path_, bare, get, integer, is_conjunct, is_value, walk
 
 MOST_IN_JOIN = 2  # other columns for one side of an `=` in a join's ON
 MARKER = "_duckmut"
@@ -210,6 +210,57 @@ def join_swap(tree: dict, path: Path_, node: dict, kinds: Kinds) -> Iterator[tup
                 {**get(tree, at), "column_names": n} for at, n in zip(sides, new, strict=True)
             ]
             yield {**node, "left": changed[0], "right": changed[1]}, f"{before} -> {after}"
+
+
+def count_column(tree: dict, path: Path_, node: dict, kinds: Kinds) -> Iterator[tuple[Any, str]]:
+    """The values of a column that can be NULL, for `count(*)`: rows without one are not counted.
+
+    First a column of a table whose rows an outer join may not find; then one that this SELECT
+    names; then the first of a table. Not one that a filter, a join or a GROUP BY names: where it
+    is NULL there are often no rows, or a group of their own.
+    """
+    if node.get("class") != "FUNCTION" or node["function_name"] != "count_star":
+        return
+    at = next(
+        path[:end]
+        for end in range(len(path) - 1, 0, -1)
+        if isinstance(get(tree, path[:end]), dict) and "cte_map" in get(tree, path[:end])
+    )
+    select = get(tree, at)
+    if select["type"] != "SELECT_NODE" or path[len(at)] not in ("select_list", "having"):
+        return
+    asked = names_in([select[key] for key in ("from_table", "where_clause", "group_expressions")])
+    shown = names_in(select["select_list"])
+    found = []
+    for source, padded in kinds.resolver.sources((*at, "from_table")):
+        known = kinds.resolver.columns(source) or {}
+        spelled = kinds.columns(source)
+        for column, never_null in known.items():
+            if padded or not (never_null or column in asked):
+                rank = 0 if padded else 1 if column in shown else 2
+                found.append((rank, len(found), source, spelled[column].name))
+    if not found:
+        return
+    _, _, source, name = min(found)
+    table = get(tree, source)["alias"] or get(tree, source).get("table_name", "")
+    column = {
+        "class": "COLUMN_REF", "type": "COLUMN_REF", "alias": "",
+        "query_location": NO_LOCATION, "query_location_length": 0, "column_names": [table, name],
+    }  # fmt: skip
+    if not table:
+        column["column_names"] = [name]
+    qualified = {**node["qualified_name"], "path": [*node["qualified_name"]["path"][:-1], "count"]}
+    new = {
+        **node,
+        "function_name": "count",
+        "qualified_name": qualified,
+        "arguments": [{"name": "", "expression": column}],
+    }
+    yield new, f"count(*) -> count({'.'.join(column['column_names'])})"
+
+
+def names_in(node: Any) -> set[str]:
+    return {n["column_names"][-1].lower() for _, n in walk(node) if n.get("class") == "COLUMN_REF"}
 
 
 def renamed(

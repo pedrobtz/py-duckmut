@@ -82,6 +82,11 @@ And for `day_shift`, which was made because of birdcurve-dashboard. It finds the
 the query here has it written out: the project passes it as a parameter, and there duckmut
 does not change it.
 
+The two weak catches have an exact one since then. `or_drop` was made because of candela: it drops
+`$project = '' OR`, and is on by default. `count_column` was made because of koality, and turns
+`count(*)` into `count(orders.amount)`. It is off by default, because in other projects it gave
+almost only noise, so koality is still a weak catch.
+
 ## Changes to the queries
 
 The queries are cut down to the part with the fault. Columns that do not matter are gone,
