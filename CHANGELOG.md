@@ -1,17 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-30)
 
-- A new kind of change, `group_distinct_drop`, drops a `GROUP BY` in a query without aggregates,
-  where it does the same as a `DISTINCT`. It is on by default, so the score of a project with such
-  a query can change.
-- Another new kind, `join_swap`, joins two tables by two other columns, such as by the date and not
-  by the id. It is on by default, for a join with one condition.
-- A third, `day_shift`, moves the first or last day of a range by one, such as `< '2026-01-03'` to
-  `<= '2026-01-02'` for a timestamp. It is on by default, for days that are written in the query.
-- A fourth, `or_drop`, drops one alternative of an `OR`. It is on by default.
-- A fifth, `count_column`, makes `count(*)` count the values of a column. It is off by default,
-  because it gave almost only noise: `--duckmut-with count_column` turns it on.
+Five new kinds of change, made because of real mistakes that 0.1.0 missed or imitated only in part.
+Four are on by default, so the score of your project can change with this version.
+
+- `group_distinct_drop` drops a `GROUP BY` in a query without aggregates, where it does the same as
+  a `DISTINCT`.
+- `join_swap` joins two tables by two other columns, such as by the date and not by the id. Only for
+  a join with one condition.
+- `day_shift` moves the first or last day of a range by one, such as `< '2026-01-03'` to
+  `<= '2026-01-02'` for a timestamp. Only for days that are written in the query.
+- `or_drop` drops one alternative of an `OR`.
+- `count_column` makes `count(*)` count the values of a column. It is off by default, because it
+  gave almost only noise: `--duckmut-with count_column` turns it on.
 
 ## 0.1.0 (2026-12-29)
 
