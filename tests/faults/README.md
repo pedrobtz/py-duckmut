@@ -75,6 +75,9 @@ ten. Nor does `query_order_reverse`, which is off by default.
 `GROUP BY` without aggregates is dropped, and the join repeats rows. The table above stays as it
 was found. That an operator catches the fault it was made for says nothing about others.
 
+The same holds for `join_swap`, which was made because of savage-labs. It changes both columns of
+the join: `r.sleep_id = s.id` to `r.date = s.night_date`.
+
 ## Changes to the queries
 
 The queries are cut down to the part with the fault. Columns that do not matter are gone,

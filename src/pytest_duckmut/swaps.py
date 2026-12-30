@@ -16,6 +16,8 @@ from pytest_duckmut.tree import Path_, bare, get, integer, is_conjunct, is_value
 
 MOST_IN_JOIN = 2  # other columns for one side of an `=` in a join's ON
 MARKER = "_duckmut"
+# Words that say what kind of value a column has, not what it is about.
+GENERIC = {"id", "ids", "key", "code", "name", "type", "kind", "number", "no", "nr"}
 
 # What some functions return, whatever they are given; and those that return what they get.
 RETURNS = {
@@ -155,21 +157,74 @@ def column_swap(tree: dict, path: Path_, node: dict, kinds: Kinds) -> Iterator[t
         allowed, key=lambda c: (likeness(found.column, c), -[*columns].index(c)), reverse=True
     )
     for other in others[: MOST_IN_JOIN if joins(tree, path, kinds.resolver, found) else 1]:
-        *qualifier, old = node["column_names"]
-        new = columns[other].name
-        names = [*qualifier, new]
-        if kinds.resolver.resolve(path, names)[:2] != (found.source, other):
-            source = get(tree, found.source)  # another table has such a column too
-            names = [source["alias"] or source.get("table_name", ""), new]
-            if kinds.resolver.resolve(path, names)[:2] != (found.source, other):
-                continue
+        names = renamed(tree, path, found, columns[other].name, kinds.resolver)
+        if names is None:
+            continue
         alias = node["alias"]
         if path[-2] == "select_list":
             alias = alias or kinds.shown(path)
         yield (
             {**node, "column_names": names, "alias": alias},
-            f"{'.'.join([*qualifier, old])} -> {'.'.join(names)}",
+            f"{'.'.join(node['column_names'])} -> {'.'.join(names)}",
         )
+
+
+def join_swap(tree: dict, path: Path_, node: dict, kinds: Kinds) -> Iterator[tuple[Any, str]]:
+    """Two other columns for the `=` that is all of a join's ON: by the date, not by the id.
+
+    `column_swap` changes one side only. Both sides change to the two columns, one of each table,
+    that have the same type and the names most alike. The names must be the same or share a word
+    that says something: nobody joins a year to an amount, or `team_id` to `player_id`.
+
+    Beside another condition this says no more than `filter_drop`: tried there on wowperf,
+    27 changes survived, and at each of them the dropped condition survived too.
+    """
+    if node.get("type") != "COMPARE_EQUAL" or path[-1] != "condition":
+        return
+    if not node["left"]["class"] == node["right"]["class"] == "COLUMN_REF":
+        return
+    sides = [(*path, "left"), (*path, "right")]
+    left, right = (kinds.resolver.resolve(at) for at in sides)
+    if left.source is None or not joins(tree, sides[0], kinds.resolver, left):
+        return
+    here, there = kinds.columns(left.source), kinds.columns(right.source)
+    pairs = [
+        (a, b)
+        for a in here
+        for b in there
+        if a != left.column and b != right.column and here[a].kind == there[b].kind
+        if here[a].kind and (a == b or (words(a) & words(b)) - GENERIC)
+    ]
+    # The first of the best, in the order of the tables' columns.
+    for a, b in sorted(pairs, key=lambda pair: likeness(*pair), reverse=True)[:1]:
+        new = [
+            renamed(tree, at, found, columns[column].name, kinds.resolver)
+            for at, found, columns, column in zip(
+                sides, (left, right), (here, there), (a, b), strict=True
+            )
+        ]
+        if None not in new:
+            old = [get(tree, at)["column_names"] for at in sides]
+            before, after = (" = ".join(".".join(n) for n in names) for names in (old, new))
+            changed = [
+                {**get(tree, at), "column_names": n} for at, n in zip(sides, new, strict=True)
+            ]
+            yield {**node, "left": changed[0], "right": changed[1]}, f"{before} -> {after}"
+
+
+def renamed(
+    tree: dict, path: Path_, found: Found, name: str, resolver: Resolver
+) -> list[str] | None:
+    """The reference at `path` with another column of its table, or None if it means another."""
+    source = get(tree, found.source)
+    # Another table can have such a column too, and then it needs its table.
+    for qualifier in (
+        get(tree, path)["column_names"][:-1],
+        [source["alias"] or source.get("table_name", "")],
+    ):
+        if resolver.resolve(path, [*qualifier, name])[:2] == (found.source, name.lower()):
+            return [*qualifier, name]
+    return None
 
 
 def words(name: str) -> set[str]:

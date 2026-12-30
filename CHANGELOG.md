@@ -5,6 +5,8 @@
 - A new kind of change, `group_distinct_drop`, drops a `GROUP BY` in a query without aggregates,
   where it does the same as a `DISTINCT`. It is on by default, so the score of a project with such
   a query can change.
+- Another new kind, `join_swap`, joins two tables by two other columns, such as by the date and not
+  by the id. It is on by default, for a join with one condition.
 
 ## 0.1.0 (2026-12-29)
 
