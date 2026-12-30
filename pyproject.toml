@@ -1,6 +1,6 @@
 [project]
 name = "pytest-duckmut"
-version = "0.1.1.dev0"
+version = "0.2.0"
 description = "Mutation testing for queries that run on DuckDB, as a pytest plugin."
 readme = "README.md"
 authors = [{ name = "pedrobtz" }]
