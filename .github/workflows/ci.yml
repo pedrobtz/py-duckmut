@@ -14,30 +14,9 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  UV_PYTHON_DOWNLOADS: automatic
-
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv run --frozen ruff check .
-      - run: uv run --frozen ruff format --check .
-
-  test:
-    name: test (${{ matrix.python }})
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.11", "3.15"]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          python-version: ${{ matrix.python }}
-      - run: uv run --frozen pytest -n auto
+  tests:
+    uses: pedrobtz/py-actions/.github/workflows/tests.yml@v1
+    with:
+      linux: '["3.11", "3.15"]'
+      pytest-args: -n auto

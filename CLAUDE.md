@@ -83,7 +83,9 @@ the statements of a script, which loses a view's file.
 
 CI: `ci.yml` is quick and runs on each pull request. `full.yml` has every system, Python and
 the lowest and newest dependencies; it runs on `main`, weekly, by dispatch and on a pull
-request with the label `full-ci`. `release.yml` publishes, see [Releasing](#releasing). macOS and Windows get one job each, for all Pythons.
+request with the label `full-ci`. `release.yml` publishes, see [Releasing](#releasing). Both call the shared
+`tests.yml` of [`py-actions`](https://github.com/pedrobtz/py-actions). macOS gets two jobs for all
+Pythons, because its runners are few.
 
 - `rules.py`: refuses a mutant that no data can tell from the original. It must
   be certain; in doubt the mutant is kept.
