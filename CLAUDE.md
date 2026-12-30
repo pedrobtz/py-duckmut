@@ -16,16 +16,15 @@ Don't copy its text here.
 
 ## Current state
 
-Scaffolded 2026-12-28. The plugin lists a suite's mutants, runs them and reports
-the survivors, in one process or with `pytest-xdist`. Stages 1 to 6 are done; Stage 7 makes
-it ready to release as 0.1.0, which the maintainer starts. Stage 9, queries in fixtures, is done too. Stage 4's sample
-of a new public project is in `layer_a/wowperf/`; it is evidence too, so don't edit it.
-Stage 0, the Layer A kill experiment on three query sets, **passed on
-2026-12-28**; the verdict is in design §11 and the evidence in
-`layer_a/results/`. The plugin is now built in Stages 1 to 8 of the
-[roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md),
-one pull request each. Stages 11, columns and text, and 12, queries written in tests, are done
-too. Stage 11's sample is in `layer_a/stage11/`; it is evidence, so don't edit it.
+Version 0.1.0 is on [PyPI](https://pypi.org/project/pytest-duckmut/) since 2026-12-30, and all
+stages of the [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md) are
+done. The plugin lists a suite's mutants, runs them and reports the survivors, in one process or
+with `pytest-xdist`. Ideas for later are in the roadmap's "After 0.1.0" and in the issues of
+`duckmut`.
+
+These hold evidence, so don't edit them: `layer_a/results/` (Stage 0, the kill experiment on
+three query sets, which passed on 2026-12-28; the verdict is in design §11), `layer_a/wowperf/`
+(Stage 4's sample of a new public project) and `layer_a/stage11/` (Stage 11's sample).
 
 ## Commands
 
