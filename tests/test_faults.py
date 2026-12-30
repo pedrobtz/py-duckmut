@@ -36,7 +36,8 @@ CAUGHT = {
     ],
     "koality": [("comparison", "> -> =")],
     "linkml-map-rs": [("comparison", "= -> >=")],
-    "msgvault": [],
+    # This operator was made because of this fault.
+    "msgvault": [("group_distinct_drop", "drop GROUP BY")],
     "nba-monte-carlo": [("constant", "7 -> 6")],
     "savage-labs": [],
 }

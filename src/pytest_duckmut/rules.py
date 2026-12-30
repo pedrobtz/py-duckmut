@@ -49,6 +49,8 @@ class Rules:
             return self.duplicates_cannot_show(path, old, new)
         if operator == "join_type":
             return self.matches_cannot_show(path, old, new)
+        if operator == "group_distinct_drop":
+            return self.rows_are_apart(path)
         if operator == "frame_mode":
             return self.peers_cannot_show(path, old)
         if operator == "frame_bound":
@@ -203,6 +205,15 @@ class Rules:
         return self.has_key(
             dropped.source, {f.column for f in found if f and f.source == dropped.source}
         )
+
+    def rows_are_apart(self, path: Path_) -> bool:
+        """A GROUP BY with a key of the only table, so that each group is one row."""
+        source, count = (*path, "from_table"), len(get(self.tree, path)["group_expressions"])
+        keys = [(*path, "group_expressions", i) for i in range(count)]
+        found = [
+            self.resolver.resolve(at) for at in keys if get(self.tree, at)["class"] == "COLUMN_REF"
+        ]
+        return self.has_key(source, {f.column for f in found if f.source == source})
 
     def ties_cannot_show(self, path: Path_, old: dict, new: dict) -> bool:
         """rank(), dense_rank() and row_number() differ only after a tie, or in one."""

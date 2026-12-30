@@ -9,7 +9,7 @@ import pytest
 from conftest import CORPUS, SCHEMA
 
 from pytest_duckmut.mutate import OPERATORS, changed_trees, mutants
-from pytest_duckmut.tree import get, parse, replaced, walk
+from pytest_duckmut.tree import AGGREGATES, get, parse, replaced, walk
 
 everything = partial(mutants, off=(), rules=False)
 
@@ -58,6 +58,17 @@ CASES = [
     ("set_operation", "UNION ALL -> EXCEPT (number 2)", CHAIN,
      [(1,), (2,), (2,), (2,), (3,), (4,), (9,)], [(1,), (2,), (3,), (4,)]),
     ("group_drop", "drop GROUP BY key 2", TWO_KEYS, [(1,), (1,)], [(2,)]),
+    ("group_distinct_drop", "drop GROUP BY", "SELECT x FROM a GROUP BY x",
+     [(1,), (2,), (3,)], [(1,), (2,), (2,), (3,)]),
+    ("group_distinct_drop", "drop GROUP BY", "SELECT x + 1 AS up FROM a GROUP BY ALL ORDER BY up",
+     [(2,), (3,), (4,)], [(2,), (3,), (3,), (4,)]),
+    ("group_distinct_drop", "drop GROUP BY", "SELECT 0 FROM a WHERE x > 1 GROUP BY x",
+     [(0,), (0,)], [(0,), (0,), (0,)]),
+    ("group_distinct_drop", "drop GROUP BY",
+     "SELECT x, (SELECT max(x) FROM b) FROM a WHERE x = 2 GROUP BY 1", [(2, 4)], [(2, 4), (2, 4)]),
+    # The GROUP BY comes before the window, and the IN after it.
+    ("group_distinct_drop", "drop GROUP BY",
+     "SELECT 1 WHERE 4 IN (SELECT row_number() OVER () FROM a GROUP BY x)", [], [(1,)]),
     ("order_drop", "drop ORDER BY key 1", "SELECT x FROM a ORDER BY x DESC, y LIMIT 1",
      [(3,)], [(1,)]),
     ("order_drop", "drop ORDER BY key 1", "SELECT x FROM a ORDER BY x DESC LIMIT 1",
@@ -177,6 +188,12 @@ def test_the_mutant_gives_the_worked_out_rows(con, operator, change, sql, before
     assert rows(con, found[0].sql) == sorted(after, key=repr)
 
 
+def test_every_aggregate_of_duckdb_is_known(con):
+    """If this fails with a new DuckDB, add the names that are missing."""
+    sql = "SELECT function_name FROM duckdb_functions() WHERE function_type = 'aggregate'"
+    assert {name for (name,) in con.execute(sql).fetchall()} <= AGGREGATES
+
+
 def test_every_operator_has_a_case():
     names = {operator.__name__ for family in OPERATORS.values() for operator in family}
     assert {case[0] for case in CASES} == names
@@ -190,6 +207,15 @@ REFUSALS = [
     ("order_drop", "SELECT count(*) FROM (SELECT x FROM a ORDER BY x)"),
     ("group_drop", "SELECT x FROM a GROUP BY x"),
     ("group_drop", "SELECT x, y FROM a GROUP BY ROLLUP (x, y)"),
+    ("group_distinct_drop", "SELECT x, count(*) FROM a GROUP BY x"),
+    ("group_distinct_drop", "SELECT x FROM a GROUP BY x ORDER BY max(y)"),
+    ("group_distinct_drop", "SELECT x, grouping(x) FROM a GROUP BY x"),
+    ("group_distinct_drop", "SELECT x, sum(count(*)) OVER () FROM a GROUP BY ALL"),
+    ("group_distinct_drop", "SELECT x FROM a GROUP BY x HAVING count(*) > 1"),
+    ("group_distinct_drop", "SELECT x, y FROM a GROUP BY ROLLUP (x, y)"),
+    ("group_distinct_drop", "SELECT DISTINCT x FROM a GROUP BY x"),
+    ("group_distinct_drop", "SELECT x FROM a WHERE x IN (SELECT x FROM b GROUP BY x)"),
+    ("group_distinct_drop", "SELECT x FROM a GROUP BY x UNION SELECT x FROM b"),
     ("comparison", "SELECT x FROM a WHERE x <> 1"),  # a negated filter: filter_drop is harder
     ("is_null", "SELECT x FROM a WHERE x > 1 AND y IS NULL"),
     ("arithmetic", "SELECT -x FROM a"),
@@ -352,11 +378,16 @@ REFUSED = {
     "a rank without ties":
         ("rank() -> row_number()", "SELECT rank() OVER (ORDER BY id) FROM parent",
          [(1,), (2,), (3,)]),
+    "a GROUP BY with a key of the table":
+        ("drop GROUP BY", "SELECT n, id FROM parent GROUP BY n, id", [(10, 1), (N, 2), (30, 3)]),
     "a default that is never used": ("0 -> 1", "SELECT coalesce(id, 0) FROM child", [(7,), (8,)]),
 }  # fmt: skip
 
 # Change, a near twin of one of those, its rows, the mutant's rows.
 KEPT = {
+    "a GROUP BY with a key of one of two tables":
+        ("drop GROUP BY", "SELECT p.id FROM parent p JOIN a ON a.x = p.id GROUP BY p.id",
+         [(1,), (2,), (3,)], [(1,), (2,), (2,), (3,)]),
     "the select list shows NULL":
         (EQUAL, "SELECT id, maybe = 2 FROM child", [(7, N), (8, True)], [(7, False), (8, True)]),
     "one side can be NULL":
