@@ -41,15 +41,16 @@ jobs:
       - run: uv run --frozen ruff check .
       - run: uv run --frozen ruff format --check .
 
-  linux:
-    name: linux (${{ matrix.python }})
+  system:
+    name: ${{ matrix.os }} (${{ matrix.python }})
     needs: wanted
     strategy:
       fail-fast: false
       matrix:
+        os: [linux, windows]
         python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ${{ matrix.os == 'linux' && 'ubuntu' || matrix.os }}-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -57,29 +58,31 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: uv run --frozen pytest -n auto
 
-  # Runners for these two are few, so each system is one job for all Pythons. A step runs
-  # also after one that failed.
-  scarce:
-    name: ${{ matrix.os }}
+  # Few of these runners are free at a time, for all repositories together, so two jobs share
+  # the Pythons. A Python runs also after one that failed.
+  macos:
+    name: macos (${{ matrix.pythons }})
     needs: wanted
     strategy:
       fail-fast: false
       matrix:
-        os: [macos, windows]
-    runs-on: ${{ matrix.os }}-latest
-    timeout-minutes: 60
+        pythons: ["3.11 3.12 3.13", "3.14 3.15"]
+    runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv run --frozen --python 3.11 pytest -n auto
-      - run: uv run --frozen --python 3.12 pytest -n auto
-        if: ${{ !cancelled() }}
-      - run: uv run --frozen --python 3.13 pytest -n auto
-        if: ${{ !cancelled() }}
-      - run: uv run --frozen --python 3.14 pytest -n auto
-        if: ${{ !cancelled() }}
-      - run: uv run --frozen --python 3.15 pytest -n auto
-        if: ${{ !cancelled() }}
+      - name: Test with each Python
+        env:
+          PYTHONS: ${{ matrix.pythons }}
+        run: |
+          failed=""
+          for python in $PYTHONS; do
+            echo "::group::Python $python"
+            uv run --frozen --python "$python" pytest -n auto || failed="$failed $python"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::failed with Python$failed"; exit 1; fi
 
   dependencies:
     name: ${{ matrix.versions }} dependencies
