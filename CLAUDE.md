@@ -16,7 +16,7 @@ Don't copy its text here.
 
 ## Current state
 
-Version 0.1.0 is on [PyPI](https://pypi.org/project/pytest-duckmut/) since 2026-12-30, and all
+Version 0.2.0 is on [PyPI](https://pypi.org/project/pytest-duckmut/) since 2026-12-30, and all
 stages of the [roadmap](https://github.com/pedrobtz/duckmut/blob/main/.agents/roadmap.md) are
 done. The plugin lists a suite's mutants, runs them and reports the survivors, in one process or
 with `pytest-xdist`. Ideas for later are in the roadmap's "After 0.1.0" and in the issues of
