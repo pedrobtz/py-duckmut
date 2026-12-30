@@ -18,6 +18,7 @@ the [JSON file](reference.md#the-json-file), as `operator`.
 | `filter_drop` | drop a `WHERE`, `HAVING` or `FILTER`, or one of its conditions joined with `AND`; also one of several in the `ON` of a join |
 | `comparison` | `>` to `>=` and `=`, `<` to `<=` and `=`, `>=` to `>` and `=`, `<=` to `<` and `=`, `=` to `>=` and `<=`; `<>` to `=` outside of filters |
 | `logic` | `AND` to `OR`, and back |
+| `or_drop` | drop one alternative of an `OR`: `a OR b` to `b`, and to `a` |
 | `arithmetic` | `+` to `-`, and back |
 | `between` | leave out the value of the lower or the upper bound: `x BETWEEN 1 AND 2` to `x > 1 AND x <= 2`, and to `x >= 1 AND x < 2` |
 | `like` | drop the `%` at the start or the end of a `LIKE` or `ILIKE` pattern |
@@ -56,6 +57,7 @@ They gave almost only noise in the projects on which duckmut was tried.
 | `ranking` | `rank`, `dense_rank` or `row_number` to each of the others | It matters only where rows tie. |
 | `frame_mode` | `ROWS` to `RANGE` in a window's frame, and back | It matters only where rows tie. No test noticed any of the 11 of `ranking` and `frame_mode`. |
 | `query_order_reverse` | `ASC` to `DESC`, and back, for one key of the `ORDER BY` of a query, a subquery, a CTE or a view | Of 17 that survived and were read, one showed a gap in the tests. For the other 16, the program that reads the rows does not depend on that order. All 17 are from one project. |
+| `count_column` | `count(*)` to `count(x)`, for a column that may be `NULL` | That column is almost never `NULL` in practice. 38 of 39 survived. |
 
 If your program or your users depend on the order of the rows, turn on `query_order_reverse`.
 `order_drop`, which drops a key, is always on.
@@ -212,8 +214,11 @@ We do not know in general. This is what was measured, on small samples:
   match, which a test can notice without seeing the fault. Four are missed: a join on
   another column, a join that repeats rows, a range that ends too early on its last day,
   and a condition too many. For the first three of these,
-  `join_swap`, `group_distinct_drop` and `day_shift` were added, and now make those mistakes. The
+  `join_swap`, `group_distinct_drop` and `day_shift` were added, and now make those mistakes. For the two weak matches, `or_drop` and `count_column` were added, and
+  make those exactly, but `count_column` is off by default. The
   project with the range passes its days as parameters, though, and there `day_shift` does nothing.
+- **`or_drop`.** It made 36 changes in wowperf and sydney-bus-reliability. The tests noticed 31. An AI
+  model read the other 5, and each showed a gap in the tests.
 - **Not measured: `group_distinct_drop`, `join_swap` and `day_shift`.** The projects above have no such `GROUP BY`.
   It is on because it is the same change as `distinct_drop`. They have only one join that
   `join_swap` changes, and one day that `day_shift` changes.

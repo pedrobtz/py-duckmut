@@ -174,6 +174,15 @@ CASES = [
     ("day_shift", "2026-01-03 -> 2026-01-02",
      "SELECT d::VARCHAR FROM (SELECT DATE '2026-01-01' + x AS d FROM a) WHERE d < DATE '2026-01-03'",
      [("2026-01-02",)], []),
+    ("or_drop", "drop alternative 1 of 2", "SELECT x FROM a WHERE x = 1 OR x = 3",
+     [(1,), (3,)], [(3,)]),
+    ("or_drop", "drop alternative 2 of 3", "SELECT x FROM a WHERE x = 1 OR x = 2 OR x = 3",
+     [(1,), (2,), (2,), (3,)], [(1,), (3,)]),
+    ("count_column", "count(*) -> count(b.x)", "SELECT count(*) FROM a LEFT JOIN b ON a.x = b.x",
+     [(4,)], [(2,)]),
+    ("count_column", "count(*) -> count(a.y)", "SELECT count(*) FROM a WHERE x > 0", [(4,)], [(3,)]),
+    ("count_column", "count(*) -> count(a.y)", "SELECT count(*), max(y) FROM a",
+     [(4, 20)], [(3, 20)]),
     ("text", "'two' -> 'two_duckmut'", "SELECT x FROM b WHERE z = 'two'", [(2,)], []),
     ("text", "'' -> '_duckmut'", "SELECT coalesce(z, '') FROM a LEFT JOIN b USING (x)",
      [("",), ("",), ("two",), ("two",)], [("_duckmut",), ("_duckmut",), ("two",), ("two",)]),
@@ -249,6 +258,10 @@ REFUSALS = [
     ("column_swap", "SELECT v.c FROM (SELECT x * 2 AS c, 1 / 2 AS d FROM b) v"),  # what type?
     ("column_swap", "SELECT list_transform([1], lambda x: x + 1) FROM a"),
     ("query_order_reverse", "SELECT count(*) FROM (SELECT x FROM a ORDER BY x)"),
+    ("or_drop", "SELECT x FROM a WHERE x > 1 AND y > 1"),
+    ("count_column", "SELECT count(x) FROM a"),
+    ("count_column", "SELECT count(*) FROM (VALUES (1)) v"),  # which column can be NULL?
+    ("count_column", "SELECT x, y, count(*) FROM a GROUP BY x, y"),
     ("text", "SELECT x FROM b WHERE z <> 'two' AND z NOT IN ('four')"),  # filter_drop
     ("text", "SELECT x FROM b WHERE z LIKE '%o%' AND regexp_matches(z, 'o')"),
     ("text", "SELECT date_trunc('month', DATE '2020-01-01'), strftime(DATE '2020-01-01', '%Y')"),
@@ -963,3 +976,14 @@ def test_a_named_argument_of_a_table_function_is_not_a_comparison(con):
     assert {path[-1] for path in paths} == {"where_clause"}
     assert "comparison" in {m.operator for m in everything(con, "SELECT coalesce(x = 1) FROM a")}
     assert "comparison" in {m.operator for m in everything(con, "FROM range(if(1 = 2, 3, 4))")}
+
+
+def test_a_count_of_a_column_that_is_never_null_is_not_tried(con):
+    con.execute(
+        "CREATE TABLE sure (id INTEGER NOT NULL, n INTEGER); CREATE TABLE key (id INTEGER NOT NULL)"
+    )
+    found = {
+        t: [m.change for m in everything(con, f"SELECT count(*) FROM {t}")] for t in ("sure", "key")
+    }
+    assert "count(*) -> count(sure.n)" in found["sure"]
+    assert not [change for change in found["key"] if change.startswith("count(*)")]

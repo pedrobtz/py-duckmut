@@ -9,6 +9,9 @@
   by the id. It is on by default, for a join with one condition.
 - A third, `day_shift`, moves the first or last day of a range by one, such as `< '2026-01-03'` to
   `<= '2026-01-02'` for a timestamp. It is on by default, for days that are written in the query.
+- A fourth, `or_drop`, drops one alternative of an `OR`. It is on by default.
+- A fifth, `count_column`, makes `count(*)` count the values of a column. It is off by default,
+  because it gave almost only noise: `--duckmut-with count_column` turns it on.
 
 ## 0.1.0 (2026-12-29)
 

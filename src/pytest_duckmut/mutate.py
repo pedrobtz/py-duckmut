@@ -27,7 +27,7 @@ from pytest_duckmut.columns import Schema
 from pytest_duckmut.days import day_shift
 from pytest_duckmut.names import uses_session
 from pytest_duckmut.rules import Rules
-from pytest_duckmut.swaps import Kinds, column_swap, join_swap, text
+from pytest_duckmut.swaps import Kinds, column_swap, count_column, join_swap, text
 from pytest_duckmut.tree import (
     ROOT,
     Path_,
@@ -267,6 +267,15 @@ def logic(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
         yield {**node, "type": f"CONJUNCTION_{new}"}, f"{old} -> {new}"
 
 
+def or_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    if node.get("type") == "CONJUNCTION_OR":
+        parts = node["children"]
+        for i in range(len(parts)):
+            kept = parts[:i] + parts[i + 1 :]
+            new = {**node, "children": kept} if len(kept) > 1 else kept[0]
+            yield new, f"drop alternative {i + 1} of {len(parts)}"
+
+
 def arithmetic(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
     name = function(node)
     if name in ("+", "-") and node["is_operator"] and len(node["arguments"]) == 2:
@@ -483,7 +492,7 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
         order_reverse,
         query_order_reverse,
     ),
-    "operator": (comparison, logic, arithmetic, between, like),
+    "operator": (comparison, logic, or_drop, arithmetic, between, like),
     "null": (is_null, null_as_value, coalesce_drop),
     "duckdb": (
         frame_mode,
@@ -494,14 +503,23 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
         qualify_drop,
         asof_reverse,
     ),
-    "identifier": (constant, column_swap, text, join_swap, day_shift),
+    "identifier": (constant, column_swap, text, join_swap, day_shift, count_column),
 }
 # These also ask for the type of a column, or for the direction of a key that says none.
-NEED_KINDS = (column_swap, text, join_swap, day_shift, order_reverse, query_order_reverse)
+NEED_KINDS = (
+    column_swap,
+    text,
+    join_swap,
+    day_shift,
+    count_column,
+    order_reverse,
+    query_order_reverse,
+)
 # Stage 0: a DISTINCT rarely changes anything, and a dropped key is still selected.
 # Stage 4: two matter only where rows tie, and no test noticed one (0 of 11). `=` that also
 # matches NULL with NULL was never noticed either, and of 11 labelled none was a hole.
 # Stage 11: the ORDER BY of a query, where 1 of 17 was a hole. A test often compares sorted rows.
+# After 0.1.0: the column that `count(*)` counts is almost never NULL. Tests noticed 1 of 39.
 OFF_BY_DEFAULT = (
     "distinct_add",
     "group_drop",
@@ -509,6 +527,7 @@ OFF_BY_DEFAULT = (
     "frame_mode",
     "null_as_value",
     "query_order_reverse",
+    "count_column",
 )
 NAMES = tuple(o.__name__ for operators in OPERATORS.values() for o in operators)
 
