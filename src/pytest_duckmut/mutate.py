@@ -30,8 +30,10 @@ from pytest_duckmut.swaps import Kinds, column_swap, text
 from pytest_duckmut.tree import (
     ROOT,
     Path_,
+    aggregates,
     get,
     has_modifier,
+    has_window,
     ignores_duplicates,
     ignores_frame,
     integer,
@@ -154,6 +156,25 @@ def group_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
             {**node, "group_expressions": kept, "group_sets": [list(range(len(kept)))]},
             f"drop GROUP BY key {i + 1}",
         )
+
+
+def group_distinct_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
+    """Drop a GROUP BY that only does what a DISTINCT does: there is no aggregate."""
+    if node.get("type") != "SELECT_NODE" or node["having"]:
+        return
+    groups = node["group_expressions"]
+    if groups:
+        if node["group_sets"] != [list(range(len(groups)))]:  # ROLLUP and the like
+            return
+    elif node["aggregate_handling"] != "FORCE_AGGREGATES":  # GROUP BY ALL
+        return
+    if aggregates([node["select_list"], node["qualify"], node["modifiers"]]):
+        return
+    unseen = has_modifier(node, "DISTINCT_MODIFIER") or ignores_duplicates(tree, path)
+    if unseen and not has_window(node):
+        return
+    plain = {"group_expressions": [], "group_sets": [], "aggregate_handling": "STANDARD_HANDLING"}
+    yield {**node, **plain}, "drop GROUP BY"
 
 
 def order_drop(tree: dict, path: Path_, node: dict) -> Iterator[Edit]:
@@ -455,6 +476,7 @@ OPERATORS: dict[str, tuple[Operator, ...]] = {
         aggregate,
         set_operation,
         group_drop,
+        group_distinct_drop,
         order_drop,
         filter_drop,
         order_reverse,

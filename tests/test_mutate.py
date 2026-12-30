@@ -1919,6 +1919,7 @@ def big():
         found = mutate(suite)
         assert found.verdicts(sql=BY_K) == {
             "drop WHERE": "survived",
+            "drop GROUP BY": "killed",
             ">= -> >": "killed",  # without the row with 0, the first row is another
             ">= -> =": "killed",
             "0 -> -1": "survived",

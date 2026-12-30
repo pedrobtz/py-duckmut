@@ -152,7 +152,7 @@ Then ask: for which rows would the two queries give different results?
 The third kind is noise, and you will see some. We read two samples of survivors:
 
 - 42 from one public project. For 6 there are no such rows, and for 1 they should not occur.
-- 58 from two public projects, only of the three kinds of change that were added last: another
+- 58 from two public projects, only of three kinds of change that were added later: another
   column, another text and another order in a window. For 3 there are no such rows, and
   for 5 they should not occur or the difference does not matter.
 
@@ -161,7 +161,7 @@ These are small samples, not a rate to expect. So do not aim for a score of 100%
 A high score does not prove that a query is right, either. We took ten real mistakes that
 public projects had fixed in their DuckDB queries. For four, duckmut makes exactly that change.
 For two, it makes one that is only partly the same, which a test can notice without seeing the
-mistake. Four it misses.
+mistake. Four it missed; for one of them we have since added the change.
 
 ## Check a pull request
 

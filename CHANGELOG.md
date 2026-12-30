@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A new kind of change, `group_distinct_drop`, drops a `GROUP BY` in a query without aggregates,
+  where it does the same as a `DISTINCT`. It is on by default, so the score of a project with such
+  a query can change.
+
 ## 0.1.0 (2026-12-29)
 
 The first release.

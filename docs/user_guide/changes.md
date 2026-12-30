@@ -11,6 +11,7 @@ the [JSON file](reference.md#the-json-file), as `operator`.
 | --- | --- |
 | `join_type` | `INNER`, `LEFT`, `RIGHT` or `FULL JOIN` to each of the others; `SEMI` to `ANTI JOIN` and back |
 | `distinct_drop` | drop a `DISTINCT` or `DISTINCT ON` |
+| `group_distinct_drop` | drop a `GROUP BY` in a query without aggregates, where it does the same as a `DISTINCT` |
 | `aggregate` | `sum` to `avg` and `min` to `max`, and back; `count(x)` to `count(*)`; drop the `DISTINCT` in `count`, `sum` or `avg` |
 | `set_operation` | `UNION`, `UNION ALL`, `INTERSECT` or `EXCEPT` to each of the others |
 | `order_drop` | drop one key of an `ORDER BY`, where the order can be seen in the result |
@@ -179,7 +180,7 @@ We do not know in general. This is what was measured, on small samples:
   [wowperf](https://github.com/Dudesons/wowperf) were read. 35 showed a gap in the tests, 8 were
   equivalent and 1 was neither: it differs only for rows that should not occur. A rule for joins
   that was added afterwards removes 2 of the 8, which leaves 6 of 42, counted on the same sample.
-- **The same for the last three kinds.** 58 survivors from wowperf and
+- **The same for three later kinds.** 58 survivors from wowperf and
   [sydney-bus-reliability](https://github.com/pashri/sydney-bus-reliability) were read:
 
   | Name | Read | A gap in the tests | Neither | Equivalent |
@@ -196,4 +197,7 @@ We do not know in general. This is what was measured, on small samples:
   the changes that duckmut makes to the fixed query. Four are made exactly. For two there is a weak
   match, which a test can notice without seeing the fault. Four are missed: a join on
   another column, a join that repeats rows, a range that ends too early on its last day,
-  and a condition too many.
+  and a condition too many. `group_distinct_drop` was added because of the second of these, and
+  now makes that mistake.
+- **Not measured: `group_distinct_drop`.** The projects above have no such `GROUP BY`. It is on
+  because it is the same change as `distinct_drop`.

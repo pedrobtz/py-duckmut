@@ -71,6 +71,10 @@ savage-labs both columns of the join are wrong, and a mutant changes only one:
 other mutants do that already. `text` and `order_reverse` give the faulty rows for none of the
 ten. Nor does `query_order_reverse`, which is off by default.
 
+`group_distinct_drop` came after 0.1.0, because of the fault in msgvault, and makes it: a
+`GROUP BY` without aggregates is dropped, and the join repeats rows. The table above stays as it
+was found. That an operator catches the fault it was made for says nothing about others.
+
 ## Changes to the queries
 
 The queries are cut down to the part with the fault. Columns that do not matter are gone,

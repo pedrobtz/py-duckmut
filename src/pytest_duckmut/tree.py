@@ -223,6 +223,39 @@ def ignores_frame(window: dict) -> bool:
     return window["type"].removeprefix("WINDOW_") in kinds and not window["arg_orders"]
 
 
+# DuckDB's aggregates. Its tree calls them functions, as it does `upper`.
+AGGREGATES = frozenset(re.findall(r"\w+", """
+    any_value approx_count_distinct approx_quantile approx_top_k arbitrary arg_max arg_max_null
+    arg_max_nulls_last arg_min arg_min_null arg_min_nulls_last argmax argmin array_agg avg bit_and
+    bit_or bit_xor bitstring_agg bool_and bool_or combine_aggr corr count count_if count_star
+    countif covar_pop covar_samp decimal_average entropy favg first fsum group_concat histogram
+    histogram_exact kahan_sum kurtosis kurtosis_pop last list listagg lttb mad max max_by mean
+    median min min_by mode product quantile quantile_cont quantile_disc regr_avgx regr_avgy
+    regr_count regr_intercept regr_r2 regr_slope regr_sxx regr_sxy regr_syy reservoir_quantile sem
+    skewness stddev stddev_pop stddev_samp string_agg sum sum_no_overflow sumkahan var_pop
+    var_samp variance variant_group_object
+"""))  # fmt: skip
+
+
+def aggregates(node: Any) -> bool:
+    """Whether an expression has an aggregate of its own SELECT, not of a subquery in it."""
+    if isinstance(node, list):
+        return any(map(aggregates, node))
+    if not isinstance(node, dict):
+        return False
+    if node.get("class") == "FUNCTION" and node["function_name"].lower() in AGGREGATES:
+        return True
+    if node.get("type") == "GROUPING_FUNCTION":  # needs a GROUP BY as well
+        return True
+    return any(aggregates(child) for key, child in node.items() if key != "subquery")
+
+
+def has_window(select: dict) -> bool:
+    """Whether a SELECT counts or ranks its rows, before a DISTINCT but after a GROUP BY."""
+    parts = [select[key] for key in ("select_list", "qualify", "modifiers")]
+    return any(node.get("class") == "WINDOW" for _, node in walk(parts))
+
+
 def has_modifier(node: dict, kind: str) -> bool:
     return any(m["type"] == kind for m in node["modifiers"])
 
