@@ -78,8 +78,12 @@ jobs:
             found
           ' CHANGELOG.md > "$NOTES"
           if ! grep -q '[^[:space:]]' "$NOTES"; then
-            echo "::error::CHANGELOG.md has no section for $VERSION"
-            exit 1
+            # Only a tag makes a release. A version such as 0.1.1.dev0 has no section yet.
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              echo "::error::CHANGELOG.md has no section for $VERSION"
+              exit 1
+            fi
+            echo "CHANGELOG.md has no section for $VERSION" | tee "$NOTES"
           fi
           printf '\n---\n\nInstall: `pip install pytest-duckmut==%s`. On PyPI: https://pypi.org/project/pytest-duckmut/%s/\n' \
             "$VERSION" "$VERSION" >> "$NOTES"
