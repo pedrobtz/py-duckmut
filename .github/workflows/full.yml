@@ -41,69 +41,19 @@ jobs:
       - run: uv run --frozen ruff check .
       - run: uv run --frozen ruff format --check .
 
-  system:
-    name: ${{ matrix.os }} (${{ matrix.python }})
+  # Few macOS runners are free at a time, for all repositories together, so two jobs share the
+  # Pythons there.
+  tests:
     needs: wanted
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [linux, windows]
-        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-    runs-on: ${{ matrix.os == 'linux' && 'ubuntu' || matrix.os }}-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          python-version: ${{ matrix.python }}
-      - run: uv run --frozen pytest -n auto
-
-  # Few of these runners are free at a time, for all repositories together, so two jobs share
-  # the Pythons. A Python runs also after one that failed.
-  macos:
-    name: macos (${{ matrix.pythons }})
-    needs: wanted
-    strategy:
-      fail-fast: false
-      matrix:
-        pythons: ["3.11 3.12 3.13", "3.14 3.15"]
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Test with each Python
-        env:
-          PYTHONS: ${{ matrix.pythons }}
-        run: |
-          failed=""
-          for python in $PYTHONS; do
-            echo "::group::Python $python"
-            uv run --frozen --python "$python" pytest -n auto || failed="$failed $python"
-            echo "::endgroup::"
-          done
-          if [ -n "$failed" ]; then echo "::error::failed with Python$failed"; exit 1; fi
-
-  dependencies:
-    name: ${{ matrix.versions }} dependencies
-    needs: wanted
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {versions: lowest, python: "3.11", resolution: lowest-direct}
-          - {versions: newest, python: "3.15", resolution: highest}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          python-version: ${{ matrix.python }}
-      - run: uv lock --upgrade --resolution ${{ matrix.resolution }}
-      - run: uv sync --frozen
-      - run: uv pip list
-      - run: uv run --no-sync pytest -n auto
+    uses: pedrobtz/py-actions/.github/workflows/tests.yml@v1
+    with:
+      lint: false # `wanted` did that
+      linux: '["3.11", "3.12", "3.13", "3.14", "3.15"]'
+      windows: '["3.11", "3.12", "3.13", "3.14", "3.15"]'
+      macos: '["3.11 3.12 3.13", "3.14 3.15"]'
+      lowest: "3.11"
+      newest: "3.15"
+      pytest-args: -n auto
 
   wheel:
     needs: wanted
